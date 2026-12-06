@@ -20,7 +20,7 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
-from backend.auth import router as auth_router, init_auth
+from backend.auth import router as auth_router, init_auth, current_user
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = "https://deluxhacktools.onrender.com"
@@ -217,7 +217,7 @@ async def status():
 
 
 @app.post("/api/v1/inspect")
-async def inspect(request: Request, payload: InspectRequest):
+async def inspect(request: Request, payload: InspectRequest, user=Depends(current_user)):
     if payload.authorized is not True:
         raise HTTPException(status_code=403, detail="Yalnızca açıkça izin verilen hedefler kontrol edilebilir.")
     await enforce_rate_limit(request)
