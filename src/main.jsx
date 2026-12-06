@@ -286,7 +286,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
           <div className="entry-login-art-bottom"><span>ACCESS LEVEL</span><b>{chosen.label}</b></div>
         </div>
         <div className="entry-login-form">
-          {stage === "credentials" ? <>
+          <>
             <div className="entry-kicker"><span/> SECURE AUTHENTICATION</div>
             <h2>{mode === "register" ? "HESAP OLUŞTUR" : chosen.title}</h2>
             <p className="entry-login-subtitle">{chosen.description}</p>
@@ -303,7 +303,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
               {mode === "login" ? <>Hesabın yok mu? <button onClick={()=>{setMode("register");setError("");loadCaptcha();}}>Üye ol</button></> : <>Zaten hesabın var mı? <button onClick={()=>{setMode("login");setError("");loadCaptcha();}}>Giriş yap</button></>}
             </div>}
             {chosen.id !== "member" && <div className="auth-switch">Bu erişim seviyesi yalnızca yetkili hesaplara açıktır.</div>}
-          </>}
+          </>
           <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + Matematik CAPTCHA</span><span>DELUX AUTH CORE</span></div>
         </div>
       </div>
