@@ -278,9 +278,10 @@ function CrosshairStudio({ notify }) {
     const canvas = document.createElement("canvas"); canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext("2d"); const c = config.color; const s = Number(config.size); const g = Number(config.gap); const t = Number(config.thickness);
     ctx.translate(128, 128); ctx.lineCap = "square";
-    if (config.outline) { ctx.strokeStyle = "#111111"; ctx.lineWidth = t + 3; }
-    else { ctx.strokeStyle = c; ctx.lineWidth = t; }
-    [[0,-g-s,0,-g],[0,g,0,g+s],[-g-s,0,-g,0],[g,0,g+s,0]].forEach(a => {ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.stroke();});
+    const segments = [[0,-g-s,0,-g],[0,g,0,g+s],[-g-s,0,-g,0],[g,0,g+s,0]];
+    const drawSegments = () => segments.forEach(a => {ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(a[2],a[3]);ctx.stroke();});
+    if (config.outline) { ctx.strokeStyle = "#111111"; ctx.lineWidth = t + 3; drawSegments(); }
+    ctx.strokeStyle = c; ctx.lineWidth = t; drawSegments();
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(128,128,Math.max(1,t/2),0,Math.PI*2); ctx.fill();
     const link = document.createElement("a"); link.download = "delux-crosshair.png"; link.href = canvas.toDataURL("image/png"); link.click();
     notify("Nişangâh PNG olarak dışa aktarıldı.");
