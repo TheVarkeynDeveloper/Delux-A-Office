@@ -157,22 +157,22 @@ const ACCESS_OPTIONS = [
   {
     id: "member", title: "ÜYE GİRİŞİ", subtitle: "Standart hesap",
     description: "Delux platformunun temel araçlarına ve kişisel çalışma alanına eriş.",
-    label: "COMMUNITY", icon: UserRound, accent: "red"
+    label: "COMMUNITY", icon: UserRound, accent: "green"
   },
   {
     id: "vip", title: "VIP GİRİŞİ", subtitle: "Özel üyelik",
     description: "VIP üyeler için ayrılmış özel alan ve ayrıcalıklı içerik bölümü.",
-    label: "EXCLUSIVE", icon: Crown, accent: "purple"
+    label: "EXCLUSIVE", icon: Crown, accent: "yellow"
   },
   {
-    id: "admin", title: "YÖNETİCİ GİRİŞİ", subtitle: "Platform yönetimi",
+    id: "admin", title: "ADMIN GİRİŞİ", subtitle: "Platform yönetimi",
     description: "İçerik, talepler ve platform yönetimi için yetkili erişim alanı.",
-    label: "CONTROL", icon: ShieldCheck, accent: "white"
+    label: "ADMIN CONTROL", icon: ShieldCheck, accent: "red"
   },
   {
-    id: "developer", title: "DEVELOPER GİRİŞİ", subtitle: "Geliştirici alanı",
+    id: "developer", title: "YÖNETİCİ GİRİŞİ", subtitle: "Geliştirici alanı",
     description: "Araç geliştirme ve teknik yönetim için ayrılmış çalışma alanı.",
-    label: "CORE ACCESS", icon: Code2, accent: "violet"
+    label: "DEVELOPER CORE", icon: Code2, accent: "rainbow"
   }
 ];
 
