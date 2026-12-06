@@ -205,7 +205,8 @@ async def init_auth() -> None:
     global pool
     if not JWT_SECRET or len(JWT_SECRET) < 40:
         raise RuntimeError("JWT_SECRET must be a random secret with at least 40 characters.")
-    dsn = os.getenv("DATABASE_URL", "").strip()
+    # asyncpg receives TLS explicitly below; discard libpq-only URL query flags.
+    dsn = os.getenv("DATABASE_URL", "").strip().split("?", 1)[0]
     if not dsn:
         raise RuntimeError("DATABASE_URL is required for persistent account storage.")
     pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=5, command_timeout=12, ssl="require")
