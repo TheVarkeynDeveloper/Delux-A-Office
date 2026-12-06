@@ -114,7 +114,7 @@ async def _verify_captcha(request: Request, token: str | None, answer: str | Non
             data = result.json()
             if not data.get("success"):
                 raise HTTPException(status_code=400, detail="Cloudflare doğrulaması başarısız. Tekrar dene.")
-            expected = os.getenv("TURNSTILE_EXPECTED_HOSTNAME", "").strip()
+            expected = os.getenv("TURNSTILE_EXPECTED_HOSTNAME", "deluxhacktools.onrender.com").strip()
             if expected and data.get("hostname") != expected:
                 raise HTTPException(status_code=400, detail="CAPTCHA alan adı eşleşmedi.")
             return
@@ -263,9 +263,11 @@ async def auth_config():
 
 
 @router.get("/captcha")
-async def captcha_challenge():
+async def captcha_challenge(request: Request):
+    await _rate_limit(request, "captcha")
     sitekey, secret = await _captcha_config()
     if sitekey and secret:
+        await _record_attempt(request, "captcha", False)
         return {"mode": "turnstile", "site_key": sitekey}
     left, right = secrets.randbelow(8) + 2, secrets.randbelow(8) + 2
     salt = secrets.token_urlsafe(12)
@@ -276,6 +278,7 @@ async def captcha_challenge():
         challenge_id, salt, answer_hash,
     )
     await _db().execute("DELETE FROM delux_auth.captcha_challenges WHERE expires_at < now()")
+    await _record_attempt(request, "captcha", False)
     return {"mode": "math", "question": f"{left} + {right} = ?", "token": _token({"purpose": "captcha", "jti": challenge_id}, 5)}
 
 
