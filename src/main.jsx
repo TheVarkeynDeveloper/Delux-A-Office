@@ -261,8 +261,8 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
         <div className="entry-brand-mark"><Terminal size={24}/></div>
         <div><b>DELUX <i>HACK TOOLS</i></b><small>SECURE ACCESS TERMINAL</small></div>
       </div>
+      <span className="entry-system-online entry-online-left"><i className="entry-live-dot"/> SYSTEM ONLINE</span>
       <div className="entry-top-right">
-        <span className="entry-system-online"><i className="entry-live-dot"/> SYSTEM ONLINE</span>
         <span className="entry-clock">{clock.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span>
         <span className="entry-ping">PING <b>{sitePing === null ? "—" : sitePing + " ms"}</b></span>
       </div>
