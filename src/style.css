@@ -840,3 +840,8 @@ body{
  .entry-ping{font-size:8px}
 }
 @media(max-width:390px){.entry-top-right{gap:9px}.entry-brand b{font-size:14px}}
+
+
+/* Keep online indicator anchored to the top-left */
+.entry-online-left{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:3;display:flex;align-items:center;gap:8px;font:10px 'DM Mono';letter-spacing:1.1px;color:#9affc3;text-shadow:0 0 10px #00e87977;white-space:nowrap}
+@media(max-width:760px){.entry-online-left{left:0;top:14px;transform:none;font-size:8px}.entry-top-right{margin-left:auto}}
