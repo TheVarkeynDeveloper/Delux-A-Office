@@ -292,9 +292,8 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "İşlem tamamlanamadı.");
-      if (data.next === "totp_setup") await loadTotpSetup();
-      else if (data.next === "totp_verify") setStage("totp_verify");
-      else throw new Error("Beklenmeyen giriş yanıtı.");
+      if (data.user) onAuthenticated(data.user);
+      else throw new Error("Giriş yanıtı geçersiz.");
     } catch (e) {
       setError(e.message);
       await loadCaptcha();
@@ -389,8 +388,8 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
             </div>}
             {chosen.id !== "member" && <div className="auth-switch">Bu erişim seviyesi yalnızca yetkili hesaplara açıktır.</div>}
           </> : stage === "totp_setup" ? <>
-            <div className="entry-kicker"><span/> SECOND FACTOR ENROLLMENT</div>
-            <h2>2FA KURULUMU</h2>
+            <div className="entry-kicker"><span/> ACCOUNT SECURITY</div>
+            <h2>GÜVENLİ GİRİŞ</h2>
             <p className="entry-login-subtitle">Hesabın için doğrulama uygulamasını bağla. QR kodunu okut veya gizli anahtarı elle ekle.</p>
             {totpSetup && <div className="totp-setup">
               <img src={totpSetup.qr_data_uri} alt="İki aşamalı doğrulama QR kodu"/>
@@ -400,19 +399,19 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
             <form onSubmit={submitTotp} className="auth-form">
               <label>6 HANELİ DOĞRULAMA KODU<div><ShieldCheck size={16}/><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000"/></div></label>
               {error && <div className="auth-error">{error}</div>}
-              <button className="entry-login-submit auth-submit" disabled={busy || code.length!==6}>{busy?"DOĞRULANIYOR...":"2FA'YI ETKİNLEŞTİR"}</button>
+              <button className="entry-login-submit auth-submit" disabled={busy || code.length!==6}>{busy?"DOĞRULANIYOR...":"GİRİŞİ TAMAMLA"}</button>
             </form>
           </> : <>
-            <div className="entry-kicker"><span/> TWO-FACTOR VERIFICATION</div>
-            <h2>GİRİŞİ ONAYLA</h2>
+            <div className="entry-kicker"><span/> ACCOUNT SECURITY</div>
+            <h2>GİRİŞİ TAMAMLA</h2>
             <p className="entry-login-subtitle">Doğrulama uygulamandaki güncel 6 haneli kodu gir.</p>
             <form onSubmit={submitTotp} className="auth-form">
-              <label>AUTHENTICATOR KODU<div><ShieldCheck size={16}/><input required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000"/></div></label>
+              <label>GÜVENLİK KODU<div><ShieldCheck size={16}/><input required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000"/></div></label>
               {error && <div className="auth-error">{error}</div>}
               <button className="entry-login-submit auth-submit" disabled={busy || code.length!==6}>{busy?"DOĞRULANIYOR...":"GİRİŞİ TAMAMLA"}</button>
             </form>
           </>}
-          <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + TOTP</span><span>DELUX AUTH CORE</span></div>
+          <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + Matematik CAPTCHA</span><span>DELUX AUTH CORE</span></div>
         </div>
       </div>
     </section>}
