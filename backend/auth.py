@@ -4,13 +4,11 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
 
 import asyncpg
-import httpx
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,8 +28,6 @@ class RegisterBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=3, max_length=24)
     password: str = Field(min_length=12, max_length=128)
-    captcha_token: Optional[str] = Field(default=None, max_length=4096)
-    captcha_answer: Optional[str] = Field(default=None, max_length=12)
 
 
 class LoginBody(BaseModel):
@@ -39,8 +35,6 @@ class LoginBody(BaseModel):
     username: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=1, max_length=128)
     access_type: str = Field(default="member", pattern="^(member|vip|admin|developer)$")
-    captcha_token: Optional[str] = Field(default=None, max_length=4096)
-    captcha_answer: Optional[str] = Field(default=None, max_length=12)
 
 
 def _db() -> asyncpg.Pool:
@@ -81,47 +75,6 @@ def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if origin and origin.rstrip("/") != FRONTEND_ORIGIN.rstrip("/"):
         raise HTTPException(status_code=403, detail="İstek kaynağı doğrulanamadı.")
-
-
-async def _captcha_config() -> tuple[str, str]:
-    sitekey = os.getenv("TURNSTILE_SITE_KEY", "").strip()
-    secret = os.getenv("TURNSTILE_SECRET_KEY", "").strip()
-    return sitekey, secret
-
-
-async def _verify_captcha(request: Request, token: str | None, answer: str | None) -> None:
-    sitekey, secret = await _captcha_config()
-    if sitekey and secret:
-        if not token:
-            raise HTTPException(status_code=400, detail="Cloudflare doğrulamasını tamamla.")
-        try:
-            async with httpx.AsyncClient(timeout=6.0) as client:
-                result = await client.post(
-                    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-                    data={"secret": secret, "response": token},
-                )
-            data = result.json()
-            if not data.get("success"):
-                raise HTTPException(status_code=400, detail="Cloudflare doğrulaması başarısız. Tekrar dene.")
-            expected = os.getenv("TURNSTILE_EXPECTED_HOSTNAME", "deluxhacktools.onrender.com").strip()
-            if expected and data.get("hostname") != expected:
-                raise HTTPException(status_code=400, detail="CAPTCHA alan adı eşleşmedi.")
-            return
-        except httpx.HTTPError:
-            raise HTTPException(status_code=503, detail="Cloudflare doğrulama servisine ulaşılamıyor.") from None
-
-    if not token or not answer:
-        raise HTTPException(status_code=400, detail="Güvenlik sorusunu cevapla.")
-    challenge = _decode(token, "captcha")
-    row = await _db().fetchrow(
-        "DELETE FROM delux_auth.captcha_challenges WHERE id=$1 AND expires_at > now() RETURNING answer_hash,salt",
-        challenge["jti"],
-    )
-    if not row:
-        raise HTTPException(status_code=400, detail="Güvenlik sorusu süresi doldu veya kullanıldı. Yeni soru al.")
-    digest = hashlib.sha256((row["salt"] + answer.strip()).encode()).hexdigest()
-    if not secrets.compare_digest(digest, row["answer_hash"]):
-        raise HTTPException(status_code=400, detail="Güvenlik cevabı yanlış. Yeni soru al.")
 
 
 def _request_fingerprint(request: Request) -> str:
@@ -205,14 +158,6 @@ async def init_auth() -> None:
         """)
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_created_idx ON delux_auth.auth_attempts(created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
-        await conn.execute("""
-            CREATE TABLE IF NOT EXISTS delux_auth.captcha_challenges (
-                id text PRIMARY KEY,
-                salt text NOT NULL,
-                answer_hash text NOT NULL,
-                expires_at timestamptz NOT NULL
-            )
-        """)
         # One-time role account provisioning; remove BOOTSTRAP_ACCOUNTS_JSON after successful boot.
         import json
         raw_accounts = os.getenv("BOOTSTRAP_ACCOUNTS_JSON", "").strip()
@@ -232,28 +177,11 @@ async def init_auth() -> None:
 
 @router.get("/config")
 async def auth_config():
-    sitekey, secret = await _captcha_config()
-    return {"captcha_mode": "turnstile" if sitekey and secret else "math", "turnstile_site_key": sitekey or None, "two_factor": "disabled"}
+@router.get("/config")
+async def auth_config():
+    return {"captcha_mode": "disabled", "two_factor": "disabled"}
 
 
-@router.get("/captcha")
-async def captcha_challenge(request: Request):
-    await _rate_limit(request, "captcha")
-    sitekey, secret = await _captcha_config()
-    if sitekey and secret:
-        await _record_attempt(request, "captcha", False)
-        return {"mode": "turnstile", "site_key": sitekey}
-    left, right = secrets.randbelow(8) + 2, secrets.randbelow(8) + 2
-    salt = secrets.token_urlsafe(12)
-    challenge_id = secrets.token_urlsafe(18)
-    answer_hash = hashlib.sha256((salt + str(left + right)).encode()).hexdigest()
-    await _db().execute(
-        "INSERT INTO delux_auth.captcha_challenges(id,salt,answer_hash,expires_at) VALUES($1,$2,$3,now()+interval '5 minutes')",
-        challenge_id, salt, answer_hash,
-    )
-    await _db().execute("DELETE FROM delux_auth.captcha_challenges WHERE expires_at < now()")
-    await _record_attempt(request, "captcha", False)
-    return {"mode": "math", "question": f"{left} + {right} = ?", "token": _token({"purpose": "captcha", "jti": challenge_id}, 5)}
 
 
 @router.post("/register")
@@ -264,7 +192,6 @@ async def register(body: RegisterBody, request: Request, response: Response):
         raise HTTPException(status_code=400, detail="Kullanıcı adı 3-24 karakter olmalı; harf, rakam, nokta, tire kullan.")
     if len(body.password) < 12:
         raise HTTPException(status_code=400, detail="Parola en az 12 karakter olmalı.")
-    await _verify_captcha(request, body.captcha_token, body.captcha_answer)
     await _rate_limit(request, username)
     try:
         row = await _db().fetchrow(
@@ -282,7 +209,6 @@ async def register(body: RegisterBody, request: Request, response: Response):
 async def login(body: LoginBody, request: Request, response: Response):
     _check_origin(request)
     username = body.username.strip().lower()
-    await _verify_captcha(request, body.captcha_token, body.captcha_answer)
     await _rate_limit(request, username)
     user = await _db().fetchrow(
         "SELECT id, username, password_hash, role FROM delux_auth.users WHERE username=$1",
