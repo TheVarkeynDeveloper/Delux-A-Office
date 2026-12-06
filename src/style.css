@@ -845,3 +845,38 @@ body{
 /* Keep online indicator anchored to the top-left */
 .entry-online-left{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:3;display:flex;align-items:center;gap:8px;font:10px 'DM Mono';letter-spacing:1.1px;color:#9affc3;text-shadow:0 0 10px #00e87977;white-space:nowrap}
 @media(max-width:760px){.entry-online-left{left:0;top:14px;transform:none;font-size:8px}.entry-top-right{margin-left:auto}}
+
+
+/* Entry gate heading — neon access insignia */
+.entry-heading{position:relative;isolation:isolate;margin:10px 0 36px}
+.entry-heading h1{
+  position:relative;display:inline-block;margin:21px 0 11px;
+  font-size:clamp(42px,6.4vw,74px);line-height:1.02;
+  letter-spacing:-2.8px;font-weight:900;color:#f7edff;
+  -webkit-text-stroke:.45px #f1caff;
+  text-shadow:0 2px 0 #54206b,0 0 12px #c54cff66,0 0 38px #8c32c944;
+}
+.entry-heading h1 em{
+  display:inline-block;position:relative;margin-top:8px;padding:5px 23px 9px;
+  color:#fff;font-style:normal;letter-spacing:5px;
+  -webkit-text-stroke:0 transparent;
+  background:linear-gradient(100deg,#ff477d 0%,#d64cff 48%,#8f6bff 100%);
+  clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);
+  filter:drop-shadow(0 0 13px #c13cff99);text-shadow:0 2px 12px #3b124c;
+}
+.entry-heading h1:before,.entry-heading h1:after{
+  content:"";position:absolute;top:3px;width:12px;height:12px;
+  border-top:2px solid #e96aff;border-left:2px solid #e96aff;
+  filter:drop-shadow(0 0 5px #d34aff);
+}
+.entry-heading h1:before{left:-18px}
+.entry-heading h1:after{right:-18px;transform:rotate(180deg)}
+.entry-heading p{font-size:12px;letter-spacing:.65px;color:#c3b2cd;margin-top:17px}
+.entry-heading-line{width:190px;height:1px;margin:24px auto 0;background:linear-gradient(90deg,transparent,#ffffff30,transparent)}
+.entry-heading-line span{width:62px;height:2px;background:linear-gradient(90deg,#ff477d,#d64cff,#8f6bff);box-shadow:0 0 16px #d34aff}
+@media(max-width:760px){
+  .entry-heading{margin-bottom:28px}
+  .entry-heading h1{letter-spacing:-1.8px}
+  .entry-heading h1:before{left:-10px}
+  .entry-heading h1:after{right:-10px}
+}
