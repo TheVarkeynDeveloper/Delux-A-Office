@@ -20,6 +20,7 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
+from backend.auth import router as auth_router, init_auth
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = "https://deluxhacktools.onrender.com"
@@ -33,14 +34,22 @@ RATE_LOCK = asyncio.Lock()
 app = FastAPI(
     title="Delux Hack Tools API",
     version=APP_VERSION,
-    description="Read-only HTTP security-header and TLS inspection API.",
+    description="Delux platform API with persistent account authentication, TOTP MFA and read-only security inspection.",
     docs_url=None,
     redoc_url=None,
 )
+app.include_router(auth_router)
+
+
+@app.on_event("startup")
+async def startup_auth_database():
+    await init_auth()
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_ORIGIN, "http://localhost:5173"],
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
@@ -199,9 +208,11 @@ async def status():
         "platform": "DELUX HACK TOOLS",
         "api": "online",
         "inspection": "read-only GET",
-        "authentication": False,
-        "database": False,
-        "message": "Hesap, VIP ve yönetim modülleri etkin değildir.",
+        "authentication": True,
+        "database": True,
+        "two_factor": "TOTP required",
+        "captcha": "Cloudflare Turnstile when configured; signed challenge fallback otherwise",
+        "message": "Kalıcı hesap doğrulaması ve iki aşamalı doğrulama etkin.",
     }
 
 
