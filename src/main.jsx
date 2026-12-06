@@ -178,6 +178,7 @@ const ACCESS_OPTIONS = [
 
 function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [clock, setClock] = useState(() => new Date());
+  const [sitePing, setSitePing] = useState(null);
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -189,6 +190,23 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const measure = async () => {
+      const started = performance.now();
+      try {
+        const response = await fetch(window.location.origin + "/?ping=" + Date.now(), { method: "HEAD", cache: "no-store" });
+        if (!response.ok) throw new Error("Ping failed");
+        if (active) setSitePing(Math.round(performance.now() - started));
+      } catch {
+        if (active) setSitePing(null);
+      }
+    };
+    measure();
+    const timer = window.setInterval(measure, 5000);
+    return () => { active = false; window.clearInterval(timer); };
   }, []);
 
   const chosen = ACCESS_OPTIONS.find(option => option.id === access?.id) || ACCESS_OPTIONS[0];
@@ -244,8 +262,9 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
         <div><b>DELUX <i>HACK TOOLS</i></b><small>SECURE ACCESS TERMINAL</small></div>
       </div>
       <div className="entry-top-right">
-        <span><i className="entry-live-dot"/> SYSTEM ONLINE</span>
+        <span className="entry-system-online"><i className="entry-live-dot"/> SYSTEM ONLINE</span>
         <span className="entry-clock">{clock.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span>
+        <span className="entry-ping">PING <b>{sitePing === null ? "—" : sitePing + " ms"}</b></span>
       </div>
     </header>
 
