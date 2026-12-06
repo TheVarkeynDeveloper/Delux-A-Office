@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronRight,
@@ -45,6 +45,7 @@ function App() {
   const [toast, setToast] = useState("");
   const [portal, setPortal] = useState("welcome");
   const [accessType, setAccessType] = useState(null);
+  const [user, setUser] = useState(null);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -52,6 +53,17 @@ function App() {
     setPortal("transition");
     window.setTimeout(() => setPortal("login"), 820);
   };
+
+  useEffect(() => {
+    let alive = true;
+    fetch(API_BASE + "/api/v1/auth/me", { credentials: "include" })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (alive && data?.authenticated) { setUser(data.user); setPortal("open"); }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -88,7 +100,7 @@ function App() {
       access={accessType}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
-      onGuest={() => setPortal("open")}
+      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); }}
     />;
   }
 
@@ -119,6 +131,11 @@ function App() {
           <span className={"api-indicator " + (apiState === "online" ? "api-online" : apiState === "checking" ? "api-checking" : "api-offline")}>
             <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API KONTROL EDİLİYOR" : "ANALİZ API UYKUDA"}
           </span>
+          {user && <span className="signed-user">{user.username}</span>}
+          <button className="logout-mini" onClick={async () => {
+            await fetch(API_BASE + "/api/v1/auth/logout", { method:"POST", credentials:"include" }).catch(()=>{});
+            setUser(null); setPortal("welcome"); setAccessType(null);
+          }}>ÇIKIŞ</button>
           <span className="avatar"><ShieldCheck size={16}/></span>
         </div>
       </header>
@@ -159,8 +176,24 @@ const ACCESS_OPTIONS = [
   }
 ];
 
-function EntryGate({ screen, access, onSelect, onBack, onGuest }) {
+function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [clock, setClock] = useState(() => new Date());
+  const [mode, setMode] = useState("login");
+  const [stage, setStage] = useState("credentials");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [captcha, setCaptcha] = useState(null);
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [captchaMode, setCaptchaMode] = useState("math");
+  const [siteKey, setSiteKey] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [totpSetup, setTotpSetup] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const turnstileRef = useRef(null);
+  const turnstileWidget = useRef(null);
+
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
     return () => window.clearInterval(timer);
@@ -168,6 +201,123 @@ function EntryGate({ screen, access, onSelect, onBack, onGuest }) {
 
   const chosen = ACCESS_OPTIONS.find(option => option.id === access?.id) || ACCESS_OPTIONS[0];
   const ChosenIcon = chosen.icon;
+
+  const loadCaptcha = async () => {
+    try {
+      const response = await fetch(API_BASE + "/api/v1/auth/captcha");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "CAPTCHA alınamadı.");
+      setCaptcha(data);
+      setCaptchaMode(data.mode);
+      setCaptchaAnswer("");
+      setTurnstileToken("");
+      if (data.mode === "turnstile") setSiteKey(data.site_key || "");
+    } catch (e) { setError(e.message); }
+  };
+
+  useEffect(() => {
+    fetch(API_BASE + "/api/v1/auth/config")
+      .then(r => r.json())
+      .then(data => {
+        if (data.captcha_mode === "turnstile" && data.turnstile_site_key) {
+          setCaptchaMode("turnstile");
+          setSiteKey(data.turnstile_site_key);
+        }
+      })
+      .catch(() => {});
+    loadCaptcha();
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "credentials" || captchaMode !== "turnstile" || !siteKey || !turnstileRef.current) return;
+    let cancelled = false;
+    const renderWidget = () => {
+      if (cancelled || !window.turnstile || !turnstileRef.current) return;
+      if (turnstileWidget.current !== null) {
+        try { window.turnstile.remove(turnstileWidget.current); } catch {}
+      }
+      turnstileWidget.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: siteKey,
+        callback: token => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken("")
+      });
+    };
+    if (window.turnstile) renderWidget();
+    else {
+      let script = document.querySelector('script[data-turnstile-script="true"]');
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstileScript = "true";
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", renderWidget);
+    }
+    return () => {
+      cancelled = true;
+      if (turnstileWidget.current !== null && window.turnstile) {
+        try { window.turnstile.remove(turnstileWidget.current); } catch {}
+        turnstileWidget.current = null;
+      }
+    };
+  }, [stage, captchaMode, siteKey]);
+
+  const loadTotpSetup = async () => {
+    const response = await fetch(API_BASE + "/api/v1/auth/totp/setup", { credentials: "include" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "2FA kurulumu açılamadı.");
+    setTotpSetup(data);
+    setStage("totp_setup");
+  };
+
+  const submitCredentials = async (event) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const endpoint = mode === "register" ? "/register" : "/login";
+      const body = {
+        username, password,
+        access_type: chosen.id,
+        captcha_token: captchaMode === "turnstile" ? turnstileToken : captcha?.token,
+        captcha_answer: captchaMode === "math" ? captchaAnswer : undefined
+      };
+      const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
+        method: "POST", credentials: "include",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "İşlem tamamlanamadı.");
+      if (data.next === "totp_setup") await loadTotpSetup();
+      else if (data.next === "totp_verify") setStage("totp_verify");
+      else throw new Error("Beklenmeyen giriş yanıtı.");
+    } catch (e) {
+      setError(e.message);
+      await loadCaptcha();
+    } finally { setBusy(false); }
+  };
+
+  const submitTotp = async (event) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      const endpoint = stage === "totp_setup" ? "/totp/verify-setup" : "/totp/verify";
+      const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
+        method:"POST", credentials:"include",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({code})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Kod doğrulanamadı.");
+      onAuthenticated(data.user);
+    } catch (e) { setError(e.message); setCode(""); }
+    finally { setBusy(false); }
+  };
 
   return <main className="entry-shell">
     <div className="entry-bg-grid"/>
@@ -196,13 +346,10 @@ function EntryGate({ screen, access, onSelect, onBack, onGuest }) {
         {ACCESS_OPTIONS.map((option,index) => {
           const Icon = option.icon;
           const active = access?.id === option.id;
-          return <button
-            key={option.id}
+          return <button key={option.id}
             className={"entry-option accent-" + option.accent + (active ? " entry-option-selected" : "") + (screen === "transition" && !active ? " entry-option-dimmed" : "")}
-            onClick={() => onSelect(option)}
-            disabled={screen !== "welcome"}
-            style={{"--entry-delay": (index * 90) + "ms"}}
-          >
+            onClick={() => onSelect(option)} disabled={screen !== "welcome"}
+            style={{"--entry-delay": (index * 90) + "ms"}}>
             <div className="entry-option-top"><span className="entry-option-index">0{index+1}</span><span className="entry-option-label">{option.label}</span></div>
             <div className="entry-option-icon"><Icon size={27}/><span/></div>
             <div className="entry-option-copy"><small>{option.subtitle}</small><b>{option.title}</b><p>{option.description}</p></div>
@@ -223,16 +370,49 @@ function EntryGate({ screen, access, onSelect, onBack, onGuest }) {
           <div className="entry-login-art-bottom"><span>ACCESS LEVEL</span><b>{chosen.label}</b></div>
         </div>
         <div className="entry-login-form">
-          <div className="entry-kicker"><span/> SECURE AUTHENTICATION</div>
-          <h2>{chosen.title}</h2>
-          <p className="entry-login-subtitle">{chosen.description}</p>
-          <div className="entry-login-fields">
-            <label>HESAP / KULLANICI ADI<div><UserRound size={16}/><input disabled placeholder="Giriş sistemi etkinleşince açılacak"/></div></label>
-            <label>PAROLA<div><LockKeyhole size={16}/><input disabled type="password" placeholder="Kimlik doğrulama henüz etkin değil"/></div></label>
-          </div>
-          <div className="entry-login-status"><span className="entry-status-indicator"/> KİMLİK DOĞRULAMA MODÜLÜ HENÜZ AKTİF DEĞİL</div>
-          <button className="entry-login-submit" disabled><LockKeyhole size={16}/> GİRİŞ SİSTEMİ HAZIRLANIYOR</button>
-          <div className="entry-login-bottom"><span>Bu ekran şu an arayüz önizlemesidir.</span><button onClick={onGuest}>PLATFORM ÖNİZLEMESİNİ AÇ <ArrowUpRight size={14}/></button></div>
+          {stage === "credentials" ? <>
+            <div className="entry-kicker"><span/> SECURE AUTHENTICATION</div>
+            <h2>{mode === "register" ? "HESAP OLUŞTUR" : chosen.title}</h2>
+            <p className="entry-login-subtitle">{chosen.description}</p>
+            <form onSubmit={submitCredentials} className="auth-form">
+              <label>KULLANICI ADI<div><UserRound size={16}/><input required minLength={3} maxLength={24} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Kullanıcı adın"/></div></label>
+              <label>PAROLA<div><LockKeyhole size={16}/><input required minLength={mode==="register"?12:1} maxLength={128} type="password" autoComplete={mode==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"En az 12 karakter":"Parolan"}/></div></label>
+              {captchaMode === "turnstile" ? <div className="auth-captcha"><small>CLOUDFLARE TURNSTILE</small><div ref={turnstileRef}/></div> :
+                <label className="math-captcha">GÜVENLİK KONTROLÜ · {captcha?.question || "Soru yükleniyor"}<div><ShieldCheck size={16}/><input inputMode="numeric" value={captchaAnswer} onChange={e=>setCaptchaAnswer(e.target.value)} placeholder="Cevap"/></div></label>}
+              {error && <div className="auth-error">{error}</div>}
+              <button className="entry-login-submit auth-submit" disabled={busy || !captcha || (captchaMode==="math" && !captchaAnswer) || (captchaMode==="turnstile" && !turnstileToken)}>
+                {busy ? "İŞLENİYOR..." : mode==="register" ? "HESAP OLUŞTUR" : "GÜVENLİ GİRİŞ YAP"} <ArrowUpRight size={16}/>
+              </button>
+            </form>
+            {chosen.id === "member" && <div className="auth-switch">
+              {mode === "login" ? <>Hesabın yok mu? <button onClick={()=>{setMode("register");setError("");loadCaptcha();}}>Üye ol</button></> : <>Zaten hesabın var mı? <button onClick={()=>{setMode("login");setError("");loadCaptcha();}}>Giriş yap</button></>}
+            </div>}
+            {chosen.id !== "member" && <div className="auth-switch">Bu erişim seviyesi yalnızca yetkili hesaplara açıktır.</div>}
+          </> : stage === "totp_setup" ? <>
+            <div className="entry-kicker"><span/> SECOND FACTOR ENROLLMENT</div>
+            <h2>2FA KURULUMU</h2>
+            <p className="entry-login-subtitle">Hesabın için doğrulama uygulamasını bağla. QR kodunu okut veya gizli anahtarı elle ekle.</p>
+            {totpSetup && <div className="totp-setup">
+              <img src={totpSetup.qr_data_uri} alt="İki aşamalı doğrulama QR kodu"/>
+              <small>MANUEL KURULUM ANAHTARI</small>
+              <code>{totpSetup.secret}</code>
+            </div>}
+            <form onSubmit={submitTotp} className="auth-form">
+              <label>6 HANELİ DOĞRULAMA KODU<div><ShieldCheck size={16}/><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000"/></div></label>
+              {error && <div className="auth-error">{error}</div>}
+              <button className="entry-login-submit auth-submit" disabled={busy || code.length!==6}>{busy?"DOĞRULANIYOR...":"2FA'YI ETKİNLEŞTİR"}</button>
+            </form>
+          </> : <>
+            <div className="entry-kicker"><span/> TWO-FACTOR VERIFICATION</div>
+            <h2>GİRİŞİ ONAYLA</h2>
+            <p className="entry-login-subtitle">Doğrulama uygulamandaki güncel 6 haneli kodu gir.</p>
+            <form onSubmit={submitTotp} className="auth-form">
+              <label>AUTHENTICATOR KODU<div><ShieldCheck size={16}/><input required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,""))} placeholder="000000"/></div></label>
+              {error && <div className="auth-error">{error}</div>}
+              <button className="entry-login-submit auth-submit" disabled={busy || code.length!==6}>{busy?"DOĞRULANIYOR...":"GİRİŞİ TAMAMLA"}</button>
+            </form>
+          </>}
+          <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + TOTP</span><span>DELUX AUTH CORE</span></div>
         </div>
       </div>
     </section>}
