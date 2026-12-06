@@ -717,3 +717,58 @@ body{
   .entry-login-form{gap:2px}
   .auth-captcha{overflow:hidden}
 }
+
+
+/* ACCESS GATE — rotating neon halos and luminous title */
+.entry-heading{margin:0 0 29px;transform:translateY(-9px)}
+.entry-heading h1{
+  margin:15px 0 8px;
+  color:#fff;
+  text-shadow:0 0 8px #fff,0 0 22px #ffffffb8,0 0 48px #c74cff70,0 8px 35px #000;
+  letter-spacing:-3px;
+}
+.entry-heading h1 em{
+  color:#fff;
+  text-shadow:0 0 7px #fff,0 0 18px #f0d9ff,0 0 38px #cf4bff,0 0 70px #9e35ff99;
+}
+.entry-heading p{color:#d6c7df;text-shadow:0 0 12px #fff2}
+.entry-heading-line{margin-top:18px;background:#ffffff30;box-shadow:0 0 14px #ffffff30}
+.entry-heading-line span{width:72px;height:2px;background:#fff;box-shadow:0 0 8px #fff,0 0 20px #cf4bff,0 0 35px #a72bff}
+.entry-option{overflow:hidden}
+.entry-option>*:not(.entry-card-orbit){position:relative;z-index:2}
+.entry-card-orbit{
+  position:absolute;left:50%;top:43%;width:125%;height:47%;
+  border:1px solid color-mix(in srgb,var(--option-color) 55%,transparent);
+  border-radius:50%;pointer-events:none;z-index:0;
+  opacity:.34;box-shadow:0 0 13px color-mix(in srgb,var(--option-glow) 35%,transparent),inset 0 0 12px color-mix(in srgb,var(--option-glow) 13%,transparent);
+}
+.entry-card-orbit-one{transform:translate(-50%,-50%) rotate(-18deg);animation:entry-card-orbit-a 17s linear infinite}
+.entry-card-orbit-two{
+  width:108%;height:64%;border-style:dashed;opacity:.22;
+  transform:translate(-50%,-50%) rotate(28deg);
+  animation:entry-card-orbit-b 23s linear infinite reverse;
+}
+.entry-option:hover .entry-card-orbit{opacity:.7;filter:brightness(1.5)}
+.entry-option-icon{z-index:2}
+.entry-option-icon:before,.entry-option-icon:after{
+  content:"";position:absolute;left:50%;top:50%;width:83px;height:83px;
+  border:1px solid color-mix(in srgb,var(--option-color) 55%,transparent);
+  border-radius:50%;transform:translate(-50%,-50%) rotateX(62deg);
+  box-shadow:0 0 12px color-mix(in srgb,var(--option-glow) 30%,transparent);
+  pointer-events:none;
+}
+.entry-option-icon:before{animation:entry-icon-orbit 9s linear infinite}
+.entry-option-icon:after{width:98px;height:98px;border-style:dashed;opacity:.55;animation:entry-icon-orbit 14s linear infinite reverse}
+@keyframes entry-card-orbit-a{to{transform:translate(-50%,-50%) rotate(342deg)}}
+@keyframes entry-card-orbit-b{to{transform:translate(-50%,-50%) rotate(388deg)}}
+@keyframes entry-icon-orbit{to{transform:translate(-50%,-50%) rotateX(62deg) rotate(360deg)}}
+@media(max-width:650px){
+  .entry-heading{transform:translateY(-3px);margin-bottom:21px}
+  .entry-heading h1{font-size:clamp(39px,10vw,49px);letter-spacing:-2px}
+  .entry-card-orbit{width:145%;height:48%}
+  .entry-option-icon:before{width:68px;height:68px}
+  .entry-option-icon:after{width:79px;height:79px}
+}
+@media(prefers-reduced-motion:reduce){
+  .entry-card-orbit,.entry-option-icon:before,.entry-option-icon:after{animation:none!important}
+}
