@@ -188,7 +188,7 @@ async def current_user(request: Request) -> asyncpg.Record:
     data = _decode(token, "session")
     user = await _db().fetchrow(
         "SELECT id, username, role, totp_enabled FROM delux_auth.users WHERE id=$1",
-        data["sub"],
+        UUID(data["sub"]),
     )
     if not user or not user["totp_enabled"]:
         raise HTTPException(status_code=401, detail="İki aşamalı doğrulama gerekli.")
@@ -339,7 +339,7 @@ async def totp_verify(body: TotpBody, request: Request, response: Response):
     data = _decode(token, "totp_login")
     user = await _db().fetchrow(
         "SELECT id, username, role, totp_secret, totp_enabled FROM delux_auth.users WHERE id=$1",
-        data["sub"],
+        UUID(data["sub"]),
     )
     if not user or not user["totp_enabled"] or not pyotp.TOTP(user["totp_secret"]).verify(body.code, valid_window=1):
         raise HTTPException(status_code=401, detail="İki aşamalı doğrulama kodu hatalı.")
