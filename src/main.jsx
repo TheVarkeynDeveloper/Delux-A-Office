@@ -2,9 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronRight,
-  CircleHelp, Clipboard, Cpu, Crosshair, Download, ExternalLink, FileCode2, FolderOpen,
+  CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gauge, Globe2, HardDrive, LayoutDashboard, LockKeyhole, Menu, Network, Plus,
-  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Trash2, X, Zap
+  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserRound, X, Zap
 } from "lucide-react";
 import "./style.css";
 
@@ -43,6 +43,15 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [apiState, setApiState] = useState("checking");
   const [toast, setToast] = useState("");
+  const [portal, setPortal] = useState("welcome");
+  const [accessType, setAccessType] = useState(null);
+
+  const chooseAccess = (entry) => {
+    if (portal !== "welcome") return;
+    setAccessType(entry);
+    setPortal("transition");
+    window.setTimeout(() => setPortal("login"), 820);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -72,6 +81,16 @@ function App() {
     ["local", "Yerel Kayıtlar", HardDrive],
     ["about", "Platform Bilgisi", CircleHelp]
   ];
+
+  if (portal !== "open") {
+    return <EntryGate
+      screen={portal}
+      access={accessType}
+      onSelect={chooseAccess}
+      onBack={() => { setPortal("welcome"); setAccessType(null); }}
+      onGuest={() => setPortal("open")}
+    />;
+  }
 
   return <div className="shell">
     <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
@@ -114,6 +133,116 @@ function App() {
     </main>
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
+}
+
+
+const ACCESS_OPTIONS = [
+  {
+    id: "member", title: "ÜYE GİRİŞİ", subtitle: "Standart hesap",
+    description: "Delux platformunun temel araçlarına ve kişisel çalışma alanına eriş.",
+    label: "COMMUNITY", icon: UserRound, accent: "red"
+  },
+  {
+    id: "vip", title: "VIP GİRİŞİ", subtitle: "Özel üyelik",
+    description: "VIP üyeler için ayrılmış özel alan ve ayrıcalıklı içerik bölümü.",
+    label: "EXCLUSIVE", icon: Crown, accent: "purple"
+  },
+  {
+    id: "admin", title: "YÖNETİCİ GİRİŞİ", subtitle: "Platform yönetimi",
+    description: "İçerik, talepler ve platform yönetimi için yetkili erişim alanı.",
+    label: "CONTROL", icon: ShieldCheck, accent: "white"
+  },
+  {
+    id: "developer", title: "DEVELOPER GİRİŞİ", subtitle: "Geliştirici alanı",
+    description: "Araç geliştirme ve teknik yönetim için ayrılmış çalışma alanı.",
+    label: "CORE ACCESS", icon: Code2, accent: "violet"
+  }
+];
+
+function EntryGate({ screen, access, onSelect, onBack, onGuest }) {
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const chosen = ACCESS_OPTIONS.find(option => option.id === access?.id) || ACCESS_OPTIONS[0];
+  const ChosenIcon = chosen.icon;
+
+  return <main className="entry-shell">
+    <div className="entry-bg-grid"/>
+    <div className="entry-glow entry-glow-red"/>
+    <div className="entry-glow entry-glow-purple"/>
+    <div className="entry-scanline"/>
+    <header className="entry-top">
+      <div className="entry-brand">
+        <div className="entry-brand-mark"><Terminal size={24}/></div>
+        <div><b>DELUX <i>HACK TOOLS</i></b><small>SECURE ACCESS TERMINAL</small></div>
+      </div>
+      <div className="entry-top-right">
+        <span><i className="entry-live-dot"/> SYSTEM ONLINE</span>
+        <span className="entry-clock">{clock.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span>
+      </div>
+    </header>
+
+    {screen === "welcome" || screen === "transition" ? <section className={"entry-content " + (screen === "transition" ? "entry-is-transitioning" : "")}>
+      <div className="entry-heading">
+        <div className="entry-kicker"><span/> AUTHENTICATION GATE <span/></div>
+        <h1>GİRİŞ <em>KAPISINI</em><br/>SEÇ.</h1>
+        <p>Delux dünyasına açılan erişim alanını belirle.</p>
+        <div className="entry-heading-line"><span/></div>
+      </div>
+      <div className="entry-options">
+        {ACCESS_OPTIONS.map((option,index) => {
+          const Icon = option.icon;
+          const active = access?.id === option.id;
+          return <button
+            key={option.id}
+            className={"entry-option accent-" + option.accent + (active ? " entry-option-selected" : "") + (screen === "transition" && !active ? " entry-option-dimmed" : "")}
+            onClick={() => onSelect(option)}
+            disabled={screen !== "welcome"}
+            style={{"--entry-delay": (index * 90) + "ms"}}
+          >
+            <div className="entry-option-top"><span className="entry-option-index">0{index+1}</span><span className="entry-option-label">{option.label}</span></div>
+            <div className="entry-option-icon"><Icon size={27}/><span/></div>
+            <div className="entry-option-copy"><small>{option.subtitle}</small><b>{option.title}</b><p>{option.description}</p></div>
+            <div className="entry-option-bottom"><span>ACCESS PORTAL</span><span className="entry-option-arrow"><ArrowUpRight size={18}/></span></div>
+            <div className="entry-option-shine"/>
+          </button>;
+        })}
+      </div>
+      <div className="entry-footer-note"><LockKeyhole size={14}/> ŞİFRELİ ERİŞİM ARAYÜZÜ <span/> FOUR ACCESS LEVELS <span/> DELUX CORE</div>
+      {screen === "transition" && <div className="entry-transition-label"><span className="entry-loading-orb"/><b>{chosen.title}</b><small>ERİŞİM EKRANI HAZIRLANIYOR</small></div>}
+    </section> : <section className="entry-login-wrap">
+      <button className="entry-back" onClick={onBack}><ArrowLeft size={16}/> ERİŞİM SEÇİMİNE DÖN</button>
+      <div className={"entry-login-card accent-" + chosen.accent}>
+        <div className="entry-login-art">
+          <div className="entry-login-orbit orbit-a"/><div className="entry-login-orbit orbit-b"/>
+          <div className="entry-login-emblem"><ChosenIcon size={42}/></div>
+          <div className="entry-login-art-label">DELUX IDENTITY SYSTEM</div>
+          <div className="entry-login-art-bottom"><span>ACCESS LEVEL</span><b>{chosen.label}</b></div>
+        </div>
+        <div className="entry-login-form">
+          <div className="entry-kicker"><span/> SECURE AUTHENTICATION</div>
+          <h2>{chosen.title}</h2>
+          <p className="entry-login-subtitle">{chosen.description}</p>
+          <div className="entry-login-fields">
+            <label>HESAP / KULLANICI ADI<div><UserRound size={16}/><input disabled placeholder="Giriş sistemi etkinleşince açılacak"/></div></label>
+            <label>PAROLA<div><LockKeyhole size={16}/><input disabled type="password" placeholder="Kimlik doğrulama henüz etkin değil"/></div></label>
+          </div>
+          <div className="entry-login-status"><span className="entry-status-indicator"/> KİMLİK DOĞRULAMA MODÜLÜ HENÜZ AKTİF DEĞİL</div>
+          <button className="entry-login-submit" disabled><LockKeyhole size={16}/> GİRİŞ SİSTEMİ HAZIRLANIYOR</button>
+          <div className="entry-login-bottom"><span>Bu ekran şu an arayüz önizlemesidir.</span><button onClick={onGuest}>PLATFORM ÖNİZLEMESİNİ AÇ <ArrowUpRight size={14}/></button></div>
+        </div>
+      </div>
+    </section>}
+
+    <footer className="entry-bottom">
+      <span>© 2026 DELUX HACK TOOLS</span>
+      <span>BLACK / CRIMSON / ULTRAVIOLET</span>
+      <span>SECURE ACCESS ENVIRONMENT <i/></span>
+    </footer>
+  </main>;
 }
 
 function HomePage({ apiState, openTool, setPage }) {
