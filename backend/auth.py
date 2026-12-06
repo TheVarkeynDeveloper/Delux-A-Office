@@ -276,6 +276,7 @@ async def register(body: RegisterBody, request: Request, response: Response):
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten kullanılıyor.") from None
+    await _record_attempt(request, username, True)
     _set_cookie(response, ENROLL_COOKIE, _token({"purpose": "totp_enroll", "sub": str(row["id"])}, 10), 10)
     return {"ok": True, "next": "totp_setup", "message": "Hesap oluşturuldu. Giriş için 2FA kurulumu zorunlu."}
 
@@ -320,8 +321,11 @@ async def totp_setup(request: Request):
 async def totp_verify_setup(body: TotpBody, request: Request, response: Response):
     user = await _enroll_user(request)
     secret = user["pending_totp_secret"]
+    await _rate_limit(request, user["username"])
     if not secret or not pyotp.TOTP(secret).verify(body.code, valid_window=1):
+        await _record_attempt(request, user["username"], False)
         raise HTTPException(status_code=400, detail="Kod doğrulanamadı. Telefonundaki güncel 6 haneli kodu gir.")
+    await _record_attempt(request, user["username"], True)
     await _db().execute(
         "UPDATE delux_auth.users SET totp_secret=$1,pending_totp_secret=NULL,totp_enabled=true WHERE id=$2",
         secret, user["id"],
@@ -341,8 +345,13 @@ async def totp_verify(body: TotpBody, request: Request, response: Response):
         "SELECT id, username, role, totp_secret, totp_enabled FROM delux_auth.users WHERE id=$1",
         UUID(data["sub"]),
     )
-    if not user or not user["totp_enabled"] or not pyotp.TOTP(user["totp_secret"]).verify(body.code, valid_window=1):
+    if not user or not user["totp_enabled"]:
         raise HTTPException(status_code=401, detail="İki aşamalı doğrulama kodu hatalı.")
+    await _rate_limit(request, user["username"])
+    if not pyotp.TOTP(user["totp_secret"]).verify(body.code, valid_window=1):
+        await _record_attempt(request, user["username"], False)
+        raise HTTPException(status_code=401, detail="İki aşamalı doğrulama kodu hatalı.")
+    await _record_attempt(request, user["username"], True)
     _clear_auth_cookies(response)
     _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(user["id"]), "role": user["role"]}, 720), 720)
     return {"ok": True, "user": {"username": user["username"], "role": user["role"]}}
