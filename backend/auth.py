@@ -1,4 +1,4 @@
-"""Delux account authentication: Argon2 passwords, signed sessions and CAPTCHA."""
+"""Delux account authentication: Argon2 passwords and signed sessions."""
 from __future__ import annotations
 
 import hashlib
@@ -175,8 +175,6 @@ async def init_auth() -> None:
                         username, password_hasher.hash(password), role,
                     )
 
-@router.get("/config")
-async def auth_config():
 @router.get("/config")
 async def auth_config():
     return {"captcha_mode": "disabled", "two_factor": "disabled"}

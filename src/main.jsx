@@ -216,10 +216,9 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     setBusy(true);
     try {
       const endpoint = mode === "register" ? "/register" : "/login";
-      const body = {
-        username, password,
-        access_type: chosen.id
-      };
+      const body = mode === "register"
+        ? { username, password }
+        : { username, password, access_type: chosen.id };
       const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
         method: "POST", credentials: "include",
         headers: {"Content-Type":"application/json"},
@@ -590,7 +589,7 @@ function LocalDataPage({ notify }) {
 function AboutPage({ apiState }) {
   return <div className="about-grid">
     <div className="about-card"><div className="eyebrow">PLATFORM STATUS</div><h2>DELUX HACK TOOLS</h2><p>Bu sürümde altı modül çalışır durumdadır. Web kontrolleri salt okunur GET isteğiyle sınırlıdır; diğer yardımcılar tarayıcıda yerel çalışır.</p><div className="about-status"><span className="live-dot"/>{apiState === "online" ? "Analiz API bağlantısı aktif" : "Analiz API yanıt vermiyor / ücretsiz sunucu uykuya geçmiş olabilir"}</div></div>
-    <div className="about-card"><div className="eyebrow">NOT ACTIVE</div><h2>Hesap, VIP ve yönetim</h2><p>Üyelik, ödeme, yönetici girişi, moderasyon kuyruğu ve sunucuya bağlı kullanıcı hesabı bu sürümde etkin değil. Gerçek kimlik doğrulama ve veri tabanı kurulmadan parola veya ödeme bilgisi istenmez.</p><span className="status-pill status-muted">ETKİN DEĞİL · SAHTE GİRİŞ YOK</span></div>
+    <div className="about-card"><div className="eyebrow">ACCOUNT ACCESS</div><h2>Üyelik ve güvenli giriş</h2><p>Üye kaydı ve rol bazlı giriş API üzerinden çalışır. VIP, Admin ve Developer hesapları yalnızca önceden yetkilendirilmiş hesaplarla giriş yapabilir. Rol panelleri ve yönetim araçları ayrı geliştirme aşamasındadır.</p><span className="status-pill">KAYIT / GİRİŞ ETKİN</span></div>
     <div className="about-card"><div className="eyebrow">PRIVACY</div><h2>Veri kullanımı</h2><p>Yerel listeler cihazındaki tarayıcı depolamasında saklanır. Web analiz API'si yalnızca gönderdiğin URL'ye sınırlı GET isteği yapar; sayfa içeriğini indirmez veya kimlik bilgisi istemez.</p></div>
     <div className="about-card"><div className="eyebrow">SAFE USE</div><h2>Yetkili kullanım</h2><p>Web incelemesini yalnızca sahibi olduğun veya açıkça test iznin bulunan sitelerde çalıştır. Bu araç güvenlik denetiminin yerini tutmaz ve bir sitenin güvenli olduğunu garanti etmez.</p></div>
   </div>;
