@@ -272,6 +272,8 @@ async def inspect(request: Request, payload: InspectRequest):
         raise HTTPException(status_code=502, detail="Hedefe güvenli bağlantı kurulamadı.") from exc
 
     checks, score, cookie_flags = evaluate_headers(selected_headers)
+    # Cookie values can contain session identifiers; expose flags only.
+    selected_headers.pop("set-cookie", None)
     return {
         "status_code": status_code,
         "final_url": current_url,
