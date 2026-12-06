@@ -224,8 +224,8 @@ async def status():
         "authentication": True,
         "database": True,
         "two_factor": "disabled",
-        "captcha": "Cloudflare Turnstile when configured; signed challenge fallback otherwise",
-        "message": "Kalıcı hesap doğrulaması ve matematik CAPTCHA etkin.",
+        "captcha": "disabled",
+        "message": "Kalıcı hesap doğrulaması ve istek sınırı etkin.",
     }
 
 
