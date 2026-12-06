@@ -772,3 +772,8 @@ body{
 @media(prefers-reduced-motion:reduce){
   .entry-card-orbit,.entry-option-icon:before,.entry-option-icon:after{animation:none!important}
 }
+
+.role-chip{font-style:normal;margin-left:7px;padding:4px 6px;border:1px solid #8e45a7;border-radius:4px;color:#e7a0ff;font-size:8px;letter-spacing:.8px;text-shadow:0 0 9px #cf49ff66}
+.role-admin{border-color:#f2eaff;color:#fff}
+.role-vip{border-color:#d35cff;color:#e9a2ff}
+.role-developer{border-color:#9363ff;color:#b99aff}
