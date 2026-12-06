@@ -301,7 +301,7 @@ async def login(body: LoginBody, request: Request, response: Response):
 
 @router.get("/me")
 async def me(user: asyncpg.Record = Depends(current_user)):
-    return {"authenticated": True, "user": {"username": user["username"], "role": user["role"], "two_factor_enabled": user["totp_enabled"]}}
+    return {"authenticated": True, "user": {"username": user["username"], "role": user["role"]}}
 
 
 @router.post("/logout")
