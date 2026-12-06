@@ -777,3 +777,39 @@ body{
 .role-admin{border-color:#f2eaff;color:#fff}
 .role-vip{border-color:#d35cff;color:#e9a2ff}
 .role-developer{border-color:#9363ff;color:#b99aff}
+
+
+/* Requested access palette */
+.accent-green{--option-color:#45ff9a;--option-glow:#00e879}
+.accent-yellow{--option-color:#ffe16b;--option-glow:#ffb800}
+.accent-red{--option-color:#ff4b59;--option-glow:#ff1738}
+.entry-login-card.accent-green{--option-color:#45ff9a;--option-glow:#00e879}
+.entry-login-card.accent-yellow{--option-color:#ffe16b;--option-glow:#ffb800}
+.entry-login-card.accent-red{--option-color:#ff4b59;--option-glow:#ff1738}
+.accent-rainbow{--option-color:#c879ff;--option-glow:#ff58c8}
+.entry-option.accent-rainbow:before{
+  inset:1px;border-radius:12px;opacity:.28;
+  background:conic-gradient(from 0deg,#ff3b65,#ffb83f,#f8ff61,#42f59b,#42cfff,#8c5bff,#ff3bcb,#ff3b65);
+  filter:blur(13px);animation:delux-rainbow-spin 7s linear infinite;
+}
+.entry-option.accent-rainbow:after{
+  left:0;right:0;top:0;height:2px;border-radius:12px 12px 0 0;
+  background:linear-gradient(90deg,#ff4568,#ffb83f,#f8ff61,#42f59b,#42cfff,#9b62ff,#ff4fc4);
+  background-size:220% 100%;animation:delux-rainbow-flow 4s linear infinite;
+}
+.entry-option.accent-rainbow .entry-option-icon{
+  border-color:#d98cff;
+  background:linear-gradient(135deg,#ff4c9b38,#6d45ff38,#21d8ff25);
+  box-shadow:0 0 18px #d24dff55,inset 0 0 16px #8b5cff33;
+}
+.entry-option.accent-rainbow .entry-card-orbit{
+  border-color:#d77cff;
+  box-shadow:0 0 15px #d24dff55,inset 0 0 14px #45d9ff22;
+  animation-duration:10s;
+}
+.entry-option.accent-rainbow .entry-card-orbit-two{border-color:#51dcff;animation-duration:14s}
+@keyframes delux-rainbow-spin{to{transform:rotate(360deg)}}
+@keyframes delux-rainbow-flow{to{background-position:220% 0}}
+@media(prefers-reduced-motion:reduce){
+ .entry-option.accent-rainbow:before,.entry-option.accent-rainbow:after{animation:none!important}
+}
