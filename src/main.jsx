@@ -179,14 +179,10 @@ const ACCESS_OPTIONS = [
 function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [clock, setClock] = useState(() => new Date());
   const [mode, setMode] = useState("login");
-  const [stage, setStage] = useState("credentials");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [captcha, setCaptcha] = useState(null);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
-  const [captchaMode, setCaptchaMode] = useState("math");
-  const [siteKey, setSiteKey] = useState("");
-  const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -204,62 +200,12 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "CAPTCHA alınamadı.");
       setCaptcha(data);
-      setCaptchaMode(data.mode);
+      setCaptchaMode("math");
       setCaptchaAnswer("");
-      setTurnstileToken("");
-      if (data.mode === "turnstile") setSiteKey(data.site_key || "");
     } catch (e) { setError(e.message); }
   };
 
-  useEffect(() => {
-    fetch(API_BASE + "/api/v1/auth/config")
-      .then(r => r.json())
-      .then(data => {
-        if (data.captcha_mode === "turnstile" && data.turnstile_site_key) {
-          setCaptchaMode("turnstile");
-          setSiteKey(data.turnstile_site_key);
-        }
-      })
-      .catch(() => {});
-    loadCaptcha();
-  }, []);
-
-  useEffect(() => {
-    if (stage !== "credentials" || captchaMode !== "turnstile" || !siteKey || !turnstileRef.current) return;
-    let cancelled = false;
-    const renderWidget = () => {
-      if (cancelled || !window.turnstile || !turnstileRef.current) return;
-      if (turnstileWidget.current !== null) {
-        try { window.turnstile.remove(turnstileWidget.current); } catch {}
-      }
-      turnstileWidget.current = window.turnstile.render(turnstileRef.current, {
-        sitekey: siteKey,
-        callback: token => setTurnstileToken(token),
-        "expired-callback": () => setTurnstileToken(""),
-        "error-callback": () => setTurnstileToken("")
-      });
-    };
-    if (window.turnstile) renderWidget();
-    else {
-      let script = document.querySelector('script[data-turnstile-script="true"]');
-      if (!script) {
-        script = document.createElement("script");
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        script.async = true;
-        script.defer = true;
-        script.dataset.turnstileScript = "true";
-        document.head.appendChild(script);
-      }
-      script.addEventListener("load", renderWidget);
-    }
-    return () => {
-      cancelled = true;
-      if (turnstileWidget.current !== null && window.turnstile) {
-        try { window.turnstile.remove(turnstileWidget.current); } catch {}
-        turnstileWidget.current = null;
-      }
-    };
-  }, [stage, captchaMode, siteKey]);
+  useEffect(() => { loadCaptcha(); }, []);
 
   const submitCredentials = async (event) => {
     event.preventDefault();
@@ -270,8 +216,8 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       const body = {
         username, password,
         access_type: chosen.id,
-        captcha_token: captchaMode === "turnstile" ? turnstileToken : captcha?.token,
-        captcha_answer: captchaMode === "math" ? captchaAnswer : undefined
+        captcha_token: captcha?.token,
+        captcha_answer: captchaAnswer
       };
       const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
         method: "POST", credentials: "include",
@@ -286,24 +232,6 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       setError(e.message);
       await loadCaptcha();
     } finally { setBusy(false); }
-  };
-
-  const submitTotp = async (event) => {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
-      const endpoint = stage === "totp_setup" ? "/totp/verify-setup" : "/totp/verify";
-      const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
-        method:"POST", credentials:"include",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({code})
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Kod doğrulanamadı.");
-      onAuthenticated(data.user);
-    } catch (e) { setError(e.message); setCode(""); }
-    finally { setBusy(false); }
   };
 
   return <main className="entry-shell">
@@ -365,10 +293,9 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
             <form onSubmit={submitCredentials} className="auth-form">
               <label>KULLANICI ADI<div><UserRound size={16}/><input required minLength={3} maxLength={24} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Kullanıcı adın"/></div></label>
               <label>PAROLA<div><LockKeyhole size={16}/><input required minLength={mode==="register"?12:1} maxLength={128} type="password" autoComplete={mode==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"En az 12 karakter":"Parolan"}/></div></label>
-              {captchaMode === "turnstile" ? <div className="auth-captcha"><small>CLOUDFLARE TURNSTILE</small><div ref={turnstileRef}/></div> :
-                <label className="math-captcha">GÜVENLİK KONTROLÜ · {captcha?.question || "Soru yükleniyor"}<div><ShieldCheck size={16}/><input inputMode="numeric" value={captchaAnswer} onChange={e=>setCaptchaAnswer(e.target.value)} placeholder="Cevap"/></div></label>}
+              <label className="math-captcha">GÜVENLİK KONTROLÜ · {captcha?.question || "Soru yükleniyor"}<div><ShieldCheck size={16}/><input inputMode="numeric" value={captchaAnswer} onChange={e=>setCaptchaAnswer(e.target.value)} placeholder="Cevap"/></div></label>
               {error && <div className="auth-error">{error}</div>}
-              <button className="entry-login-submit auth-submit" disabled={busy || !captcha || (captchaMode==="math" && !captchaAnswer) || (captchaMode==="turnstile" && !turnstileToken)}>
+              <button className="entry-login-submit auth-submit" disabled={busy || !captcha || !captchaAnswer}>
                 {busy ? "İŞLENİYOR..." : mode==="register" ? "HESAP OLUŞTUR" : "GÜVENLİ GİRİŞ YAP"} <ArrowUpRight size={16}/>
               </button>
             </form>
