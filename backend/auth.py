@@ -124,8 +124,14 @@ async def _verify_captcha(request: Request, token: str | None, answer: str | Non
     if not token or not answer:
         raise HTTPException(status_code=400, detail="Güvenlik sorusunu cevapla.")
     challenge = _decode(token, "captcha")
-    digest = hashlib.sha256((challenge["salt"] + answer.strip()).encode()).hexdigest()
-    if not secrets.compare_digest(digest, challenge["answer_hash"]):
+    row = await _db().fetchrow(
+        "DELETE FROM delux_auth.captcha_challenges WHERE id=$1 AND expires_at > now() RETURNING answer_hash,salt",
+        challenge["jti"],
+    )
+    if not row:
+        raise HTTPException(status_code=400, detail="Güvenlik sorusu süresi doldu veya kullanıldı. Yeni soru al.")
+    digest = hashlib.sha256((row["salt"] + answer.strip()).encode()).hexdigest()
+    if not secrets.compare_digest(digest, row["answer_hash"]):
         raise HTTPException(status_code=400, detail="Güvenlik cevabı yanlış. Yeni soru al.")
 
 
@@ -230,6 +236,14 @@ async def init_auth() -> None:
         """)
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_created_idx ON delux_auth.auth_attempts(created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.captcha_challenges (
+                id text PRIMARY KEY,
+                salt text NOT NULL,
+                answer_hash text NOT NULL,
+                expires_at timestamptz NOT NULL
+            )
+        """)
         # Optional one-time seed. Remove these Render variables after the first successful boot.
         seed_user = os.getenv("BOOTSTRAP_MEMBER_USERNAME", "").strip()
         seed_password = os.getenv("BOOTSTRAP_MEMBER_PASSWORD", "")
@@ -255,8 +269,14 @@ async def captcha_challenge():
         return {"mode": "turnstile", "site_key": sitekey}
     left, right = secrets.randbelow(8) + 2, secrets.randbelow(8) + 2
     salt = secrets.token_urlsafe(12)
+    challenge_id = secrets.token_urlsafe(18)
     answer_hash = hashlib.sha256((salt + str(left + right)).encode()).hexdigest()
-    return {"mode": "math", "question": f"{left} + {right} = ?", "token": _token({"purpose": "captcha", "salt": salt, "answer_hash": answer_hash}, 5)}
+    await _db().execute(
+        "INSERT INTO delux_auth.captcha_challenges(id,salt,answer_hash,expires_at) VALUES($1,$2,$3,now()+interval '5 minutes')",
+        challenge_id, salt, answer_hash,
+    )
+    await _db().execute("DELETE FROM delux_auth.captcha_challenges WHERE expires_at < now()")
+    return {"mode": "math", "question": f"{left} + {right} = ?", "token": _token({"purpose": "captcha", "jti": challenge_id}, 5)}
 
 
 @router.post("/register")
@@ -368,7 +388,3 @@ async def logout(response: Response):
     return {"ok": True}
 
 
-@router.get("/bootstrap-status")
-async def bootstrap_status():
-    row = await _db().fetchrow("SELECT count(*) AS members FROM delux_auth.users WHERE role='member'")
-    return {"member_accounts": row["members"], "persistent_database": True, "two_factor": "required"}
