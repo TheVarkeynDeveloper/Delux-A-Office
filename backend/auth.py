@@ -9,6 +9,7 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 
 import asyncpg
 import httpx
@@ -173,7 +174,7 @@ async def _enroll_user(request: Request) -> asyncpg.Record:
     data = _decode(token, "totp_enroll")
     user = await _db().fetchrow(
         "SELECT id, username, role, pending_totp_secret FROM delux_auth.users WHERE id=$1",
-        data["sub"],
+        UUID(data["sub"]),
     )
     if not user:
         raise HTTPException(status_code=401, detail="Hesap bulunamadı.")
