@@ -182,8 +182,6 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [captcha, setCaptcha] = useState(null);
-  const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -212,18 +210,6 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const chosen = ACCESS_OPTIONS.find(option => option.id === access?.id) || ACCESS_OPTIONS[0];
   const ChosenIcon = chosen.icon;
 
-  const loadCaptcha = async () => {
-    try {
-      const response = await fetch(API_BASE + "/api/v1/auth/captcha");
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "CAPTCHA alınamadı.");
-      setCaptcha(data);
-      setCaptchaAnswer("");
-    } catch (e) { setError(e.message); }
-  };
-
-  useEffect(() => { loadCaptcha(); }, []);
-
   const submitCredentials = async (event) => {
     event.preventDefault();
     setError("");
@@ -232,9 +218,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       const endpoint = mode === "register" ? "/register" : "/login";
       const body = {
         username, password,
-        access_type: chosen.id,
-        captcha_token: captcha?.token,
-        captcha_answer: captchaAnswer
+        access_type: chosen.id
       };
       const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
         method: "POST", credentials: "include",
@@ -247,7 +231,6 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       else throw new Error("Giriş yanıtı geçersiz.");
     } catch (e) {
       setError(e.message);
-      await loadCaptcha();
     } finally { setBusy(false); }
   };
 
@@ -311,18 +294,17 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
             <form onSubmit={submitCredentials} className="auth-form">
               <label>KULLANICI ADI<div><UserRound size={16}/><input required minLength={3} maxLength={24} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Kullanıcı adın"/></div></label>
               <label>PAROLA<div><LockKeyhole size={16}/><input required minLength={mode==="register"?12:1} maxLength={128} type="password" autoComplete={mode==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"En az 12 karakter":"Parolan"}/></div></label>
-              <label className="math-captcha">GÜVENLİK KONTROLÜ · {captcha?.question || "Soru yükleniyor"}<div><ShieldCheck size={16}/><input inputMode="numeric" value={captchaAnswer} onChange={e=>setCaptchaAnswer(e.target.value)} placeholder="Cevap"/></div></label>
               {error && <div className="auth-error">{error}</div>}
-              <button className="entry-login-submit auth-submit" disabled={busy || !captcha || !captchaAnswer}>
+              <button className="entry-login-submit auth-submit" disabled={busy}>
                 {busy ? "İŞLENİYOR..." : mode==="register" ? "HESAP OLUŞTUR" : "GÜVENLİ GİRİŞ YAP"} <ArrowUpRight size={16}/>
               </button>
             </form>
             {chosen.id === "member" && <div className="auth-switch">
-              {mode === "login" ? <>Hesabın yok mu? <button onClick={()=>{setMode("register");setError("");loadCaptcha();}}>Üye ol</button></> : <>Zaten hesabın var mı? <button onClick={()=>{setMode("login");setError("");loadCaptcha();}}>Giriş yap</button></>}
+              {mode === "login" ? <>Hesabın yok mu? <button onClick={()=>{setMode("register");setError("");}}>Üye ol</button></> : <>Zaten hesabın var mı? <button onClick={()=>{setMode("login");setError("");}}>Giriş yap</button></>}
             </div>}
             {chosen.id !== "member" && <div className="auth-switch">Bu erişim seviyesi yalnızca yetkili hesaplara açıktır.</div>}
           </>
-          <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + Matematik CAPTCHA</span><span>DELUX AUTH CORE</span></div>
+          <div className="entry-login-bottom"><span>Hesap güvenliği · Argon2 + Oturum koruması</span><span>DELUX AUTH CORE</span></div>
         </div>
       </div>
     </section>}
