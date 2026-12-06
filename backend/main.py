@@ -34,7 +34,7 @@ RATE_LOCK = asyncio.Lock()
 app = FastAPI(
     title="Delux Hack Tools API",
     version=APP_VERSION,
-    description="Delux platform API with persistent account authentication, TOTP MFA and read-only security inspection.",
+    description="Delux platform API with persistent account authentication, CAPTCHA and read-only security inspection.",
     docs_url=None,
     redoc_url=None,
 )
@@ -223,9 +223,9 @@ async def status():
         "inspection": "read-only GET",
         "authentication": True,
         "database": True,
-        "two_factor": "TOTP required",
+        "two_factor": "disabled",
         "captcha": "Cloudflare Turnstile when configured; signed challenge fallback otherwise",
-        "message": "Kalıcı hesap doğrulaması ve iki aşamalı doğrulama etkin.",
+        "message": "Kalıcı hesap doğrulaması ve matematik CAPTCHA etkin.",
     }
 
 
