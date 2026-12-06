@@ -813,3 +813,30 @@ body{
 @media(prefers-reduced-motion:reduce){
  .entry-option.accent-rainbow:before,.entry-option.accent-rainbow:after{animation:none!important}
 }
+
+
+/* DELUX ENTRY HEADER — centered brand, white clock and live green status */
+.entry-top{position:relative;justify-content:flex-end;min-height:96px}
+.entry-brand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);gap:15px;white-space:nowrap}
+.entry-brand-mark{width:53px;height:53px}
+.entry-brand b{font-size:clamp(18px,2.2vw,25px);letter-spacing:2px;text-shadow:0 0 8px #fff,0 0 19px #ffffffbd,0 0 34px #c9a8ff88}
+.entry-brand b i{color:#fff;text-shadow:0 0 8px #fff,0 0 18px #fff,0 0 30px #d8c5ff}
+.entry-brand small{font-size:9px;letter-spacing:3px;color:#d7d0df}
+.entry-top-right{position:relative;z-index:2;gap:17px;font-size:10px}
+.entry-live-dot{background:#28ff83;box-shadow:0 0 8px #28ff83,0 0 18px #00e879,0 0 28px #00e87999}
+.entry-system-online{color:#9affc3;text-shadow:0 0 10px #00e87977}
+.entry-clock{color:#fff;font-size:12px;font-weight:700;text-shadow:0 0 7px #fff,0 0 16px #ffffffaa}
+.entry-ping{color:#9babb0;font:9px 'DM Mono';letter-spacing:.8px;white-space:nowrap}
+.entry-ping b{color:#fff;font-size:11px;text-shadow:0 0 8px #fff,0 0 15px #b5d7ff}
+@media(max-width:760px){
+ .entry-top{min-height:108px;align-items:flex-end;padding-bottom:12px}
+ .entry-brand{top:12px;transform:translateX(-50%);gap:9px}
+ .entry-brand-mark{width:37px;height:37px;border-radius:10px}
+ .entry-brand-mark svg{width:19px;height:19px}
+ .entry-brand b{font-size:16px;letter-spacing:1.5px}
+ .entry-brand small{font-size:7px;letter-spacing:2px;margin-top:2px}
+ .entry-top-right{width:100%;justify-content:center;gap:15px;font-size:8px}
+ .entry-clock{font-size:10px}
+ .entry-ping{font-size:8px}
+}
+@media(max-width:390px){.entry-top-right{gap:9px}.entry-brand b{font-size:14px}}
