@@ -1,38 +1,36 @@
-# HACKING FOR ME
+# DELUX HACK TOOLS
 
-A Turkish-first cyber tools directory and moderation platform foundation.
+Turkish-first, defensive and local-first tool platform.
 
-## Current status
-This repository was empty at inspection. The initial foundation is being added on a dedicated `hfm-foundation` branch; the default `main` branch is kept as the untouched starting point.
+## Working modules
+- HIRA SENTINEL: bounded, read-only HTTP GET inspection of security headers and TLS details for public URLs the operator owns or is authorized to assess.
+- HTTP Header Inspector: selected response header inspection, using the same restricted GET endpoint.
+- Local Network Notes: manual device inventory stored only in browser local storage. No network discovery.
+- FPS Overlay Demo: measures this page's animation-frame rate only; it is not an overlay for other applications.
+- Crosshair Studio: browser preview and PNG export.
+- Mod Organizer: local mod list and notes; does not download or modify game files.
 
 ## Stack
 - Frontend: React + Vite
-- Backend: FastAPI
-- Database: PostgreSQL (configured later through environment variables)
-- Deployment: static frontend + API service
+- API: FastAPI + aiohttp
+- Hosting: Render static site + free web service
 
 ## Local development
-### Frontend
-```bash
-npm install
-npm run dev
-```
+Frontend:
+\`npm install\`
+\`npm run dev\`
 
-### Backend
-```bash
-python -m venv .venv
-# activate the virtual environment
-pip install -r backend/requirements.txt
-uvicorn backend.main:app --reload
-```
+API:
+\`python -m venv .venv\`
+\`pip install -r backend/requirements.txt\`
+\`uvicorn backend.main:app --reload\`
 
-## Security principles
-- Never commit passwords, bot tokens, API keys, database URLs, or production user data.
-- Passwords must be stored using a modern password hashing algorithm, never as readable text.
-- Collect only data necessary for a clearly stated security purpose and retention period.
-- Admin and developer actions must be audited.
-- Developer access must be explicitly provisioned; it is not automatically granted based on claimed public office.
-- Tool listings are moderated and limited to lawful, authorized defensive/security and benign game customization uses.
+## API configuration
+Set \`VITE_API_BASE_URL\` on the static-site build to the API service origin. If omitted, the app uses \`https://deluxhacktools-api.onrender.com\`.
 
-## Deployment
-See `DEPLOYMENT.md`. Configure secrets in the hosting provider's environment settings, not in source files.
+## Safety and privacy
+- API requests use GET only, no login, no form submission, no crawling, no port scanning, and no response-body download.
+- The API rejects private, local, non-global IP targets and non-standard ports, validates redirect destinations, and applies per-IP rate limiting.
+- Local tool records remain in browser local storage unless exported by the user.
+- No account, admin, VIP, payment, or server-side user database is enabled in this version.
+- Never commit API keys, credentials, or private user data.
