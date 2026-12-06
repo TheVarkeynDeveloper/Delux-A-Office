@@ -509,6 +509,7 @@ function WebInspector({ mode, notify }) {
     try {
       const response = await fetch(API_BASE + "/api/v1/inspect", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim(), authorized: true })
       });
