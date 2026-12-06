@@ -131,7 +131,7 @@ function App() {
           <span className={"api-indicator " + (apiState === "online" ? "api-online" : apiState === "checking" ? "api-checking" : "api-offline")}>
             <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API KONTROL EDİLİYOR" : "ANALİZ API UYKUDA"}
           </span>
-          {user && <span className="signed-user">{user.username}</span>}
+          {user && <span className="signed-user">{user.username} <i className={"role-chip role-" + user.role}>{({member:"ÜYE",vip:"VIP",admin:"YÖNETİCİ",developer:"DEVELOPER"})[user.role] || user.role}</i></span>}
           <button className="logout-mini" onClick={async () => {
             await fetch(API_BASE + "/api/v1/auth/logout", { method:"POST", credentials:"include" }).catch(()=>{});
             setUser(null); setPortal("welcome"); setAccessType(null);
@@ -200,7 +200,6 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || "CAPTCHA alınamadı.");
       setCaptcha(data);
-      setCaptchaMode("math");
       setCaptchaAnswer("");
     } catch (e) { setError(e.message); }
   };
