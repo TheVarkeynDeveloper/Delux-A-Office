@@ -195,7 +195,8 @@ async def admin_logs(limit: int = Query(100, ge=1, le=300), before: int = Query(
     } for r in rows]}
 
 @router.delete("/admin/messages/{message_id}")
-async def delete_message(message_id: int, user=Depends(current_user)):
+async def delete_message(message_id: int, request: Request, user=Depends(current_user)):
+    _check_origin(request)
     if user["role"] not in {"admin", "developer"}:
         raise HTTPException(status_code=403, detail="Yönetici yetkisi gerekli.")
     db = _db()
