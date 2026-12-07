@@ -263,6 +263,9 @@ async def status():
 def _public_client_ip(request: Request) -> str | None:
     """Read the public client address from the hosting proxy headers."""
     candidates = []
+    # Render/Uvicorn provides the connecting client on request.client.
+    if request.client and request.client.host:
+        candidates.append(request.client.host)
     for header in ("cf-connecting-ip", "true-client-ip", "x-real-ip"):
         value = request.headers.get(header)
         if value:
@@ -270,8 +273,6 @@ def _public_client_ip(request: Request) -> str | None:
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
         candidates.extend(part.strip() for part in forwarded.split(","))
-    if request.client and request.client.host:
-        candidates.append(request.client.host)
 
     for candidate in candidates:
         try:
@@ -398,7 +399,7 @@ async def network_ip_info(request: Request):
 
 @app.get("/api/v1/network/ping")
 async def network_ping(request: Request):
-    await _enforce_network_limit(request, "speed-test", limit=12)
+    await _enforce_network_limit(request, "speed-test", limit=24)
     return {"ok": True, "time": datetime.now(timezone.utc).isoformat()}
 
 
@@ -407,7 +408,7 @@ async def network_speed_download(
     request: Request,
     size: int = Query(default=4 * 1024 * 1024, ge=64 * 1024, le=MAX_SPEED_DOWNLOAD_BYTES),
 ):
-    await _enforce_network_limit(request, "speed-test", limit=12)
+    await _enforce_network_limit(request, "speed-test", limit=24)
 
     async def stream_random_bytes():
         remaining = size
@@ -431,7 +432,7 @@ async def network_speed_download(
 
 @app.post("/api/v1/network/speed/upload")
 async def network_speed_upload(request: Request):
-    await _enforce_network_limit(request, "speed-test", limit=12)
+    await _enforce_network_limit(request, "speed-test", limit=24)
     content_length = request.headers.get("content-length")
     if content_length:
         try:
