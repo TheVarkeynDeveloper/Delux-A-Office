@@ -25,7 +25,7 @@ const TOOLS = [
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
   { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." },
-  { id: "username-search", name: "KULLANICI ADI ARA", category: "Araştırma", type: "ONLINE", icon: Search, description: "Seçili platformlarda herkese açık profil URL’lerini gerçek HTTP kontrolleriyle araştır; özel bilgi toplamaz." }
+  { id: "username-search", name: "KULLANICI ADI ARA", category: "Araştırma", type: "ONLINE", icon: Search, description: "Seçili platformlarda herkese açık profil bağlantılarını gerçek HTTP kontrolleriyle araştır; özel iletişim bilgilerini toplamaz." }
 ];
 
 function readStore(key, fallback) {
@@ -203,31 +203,19 @@ function App() {
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
     ["tools-platform", "TOOLLAR", Wrench],
-    ["vip-tools-platform", "VIP TOOLLAR", Crown],
+    ["vip-features", "VIP ÖZELLİKLERİ", Crown],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
-    ["vip-termux-tools", "VIP TERMUX TOOLLARI", Crown],
     ["python-tools", "PYTHON TOOLLARI", Code2],
-    ["vip-python-tools", "VIP PYTHON TOOLLARI", Crown],
     ["mc-server", "MC SERVER", Gamepad2],
-    ["vip-mc-server", "VIP MC SERVER", Crown],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
-    ["vip-mc-server-cheats", "VIP MC SERVER HİLELERİ", Crown],
     ["steam-games", "STEAM GAMES", Gamepad2],
-    ["vip-steam-games", "VIP STEAM GAMES", Crown],
     ["steam-cheats", "STEAM HİLELERİ", Crosshair],
-    ["vip-steam-cheats", "VIP STEAM HİLELERİ", Crown],
     ["epic-games", "EPIC GAMES", Gamepad2],
-    ["vip-epic-games", "VIP EPIC GAMES", Crown],
     ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
-    ["vip-epic-cheats", "VIP EPIC GAME HİLELERİ", Crown],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
-    ["vip-rockstar-games", "VIP ROCKSTAR GAMES", Crown],
     ["rockstar-cheats", "ROCKSTAR HİLELERİ", Crosshair],
-    ["vip-rockstar-cheats", "VIP ROCKSTAR HİLELERİ", Crown],
     ["other-games", "OTHER GAMES", Gamepad2],
-    ["vip-other-games", "VIP OTHER GAMES", Crown],
     ["other-games-cheats", "OTHER GAMES HİLELERİ", Crosshair],
-    ["vip-other-games-cheats", "VIP OTHER GAMES HİLELERİ", Crown],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
@@ -262,7 +250,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (id.startsWith("vip-") ? "nav-sub-link nav-vip-link " : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "")) + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (id.startsWith("vip-") && id !== "vip-features" ? "nav-sub-link nav-vip-link " : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "")) + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
@@ -2515,127 +2503,319 @@ function UsernameSearch() {
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
+  const abortRef = useRef(null);
 
   async function startScan(event) {
     event.preventDefault();
-    setError(""); setItems([]); setSummary(null); setFilter("all"); setProgress(1); setBusy(true);
+    const cleanUsername = username.trim().replace(/^@/, "");
+    if (!/^[A-Za-z0-9._-]{2,30}$/.test(cleanUsername)) {
+      setError("Kullanıcı adı 2–30 karakter olmalı; harf, rakam, nokta, alt çizgi veya tire kullan.");
+      return;
+    }
+
+    setError("");
+    setItems([]);
+    setSummary(null);
+    setFilter("all");
+    setProgress(1);
+    setStage("Tarama hazırlanıyor...");
+    setBusy(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
       const response = await fetch(API_BASE + "/api/v1/username-search", {
-        method: "POST", credentials: "include",
+        method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson" },
-        body: JSON.stringify({ username: username.trim() })
+        body: JSON.stringify({ username: cleanUsername }),
+        signal: controller.signal
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.detail || "Tarama başlatılamadı.");
       }
       if (!response.body) throw new Error("Sunucu akış yanıtı vermedi.");
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
+
+      const handleLine = (line) => {
+        if (!line.trim()) return;
+        const eventData = JSON.parse(line);
+        if (eventData.type === "progress") {
+          const percent = Number(eventData.percent);
+          setProgress(Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0);
+          setStage(String(eventData.stage || "Platformlar kontrol ediliyor...").slice(0, 120));
+        } else if (eventData.type === "item") {
+          const raw = eventData.data || {};
+          const allowedStates = ["possible", "not_found", "blocked", "unknown", "error"];
+          let safeUrl = "";
+          try {
+            const parsed = new URL(String(raw.url || ""));
+            if (parsed.protocol === "https:" || parsed.protocol === "http:") safeUrl = parsed.href;
+          } catch { /* invalid profile links are not rendered */ }
+
+          const safeItem = {
+            platform: String(raw.platform || "Platform").slice(0, 48),
+            detail: String(raw.detail || "Herkese açık profil bağlantısı kontrol edildi.").slice(0, 180),
+            state: allowedStates.includes(raw.state) ? raw.state : "unknown",
+            status: String(raw.status || "").slice(0, 24),
+            url: safeUrl
+          };
+          setItems(current => [...current, safeItem]);
+        } else if (eventData.type === "result") {
+          const raw = eventData.data || {};
+          setSummary({
+            note: String(raw.note || "Kontroller tamamlandı. Sonuçlar yalnızca herkese açık profil adreslerinin yanıtlarına dayanır.").slice(0, 320)
+          });
+          setProgress(100);
+          setStage("Tarama tamamlandı.");
+        } else if (eventData.type === "error") {
+          throw new Error(String(eventData.message || "Tarama sırasında hata oluştu."));
+        }
+      };
+
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const eventData = JSON.parse(line);
-          if (eventData.type === "progress") {
-            setProgress(eventData.percent);
-            setStage(eventData.stage);
-          } else if (eventData.type === "item") {
-            setItems(current => [...current, eventData.data]);
-          } else if (eventData.type === "result") {
-            setSummary(eventData.data);
-            setProgress(100);
-          } else if (eventData.type === "error") {
-            throw new Error(eventData.message || "Tarama sırasında hata oluştu.");
-          }
-        }
+        for (const line of lines) handleLine(line);
       }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
     } catch (err) {
-      setError(err.message || "API bağlantısı kurulamadı.");
+      if (err?.name === "AbortError") setError("Tarama durduruldu.");
+      else setError(err?.message || "API bağlantısı kurulamadı.");
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
     }
   }
 
-  const stateLabel = state => ({
-    possible: "OLASI PROFİL", not_found: "BULUNAMADI", blocked: "ERİŞİM KISITLI",
-    unknown: "DOĞRULANAMADI", error: "HATA"
-  }[state] || "BİLİNMİYOR");
-  const counts = {
-    possible: items.filter(x => x.state === "possible").length,
-    not_found: items.filter(x => x.state === "not_found").length,
-    blocked: items.filter(x => x.state === "blocked").length,
-    uncertain: items.filter(x => ["unknown", "error"].includes(x.state)).length
+  const stopScan = () => abortRef.current?.abort();
+  const resetSearch = () => {
+    if (busy) stopScan();
+    setUsername("");
+    setItems([]);
+    setSummary(null);
+    setError("");
+    setProgress(0);
+    setStage("");
+    setFilter("all");
   };
-  const filters = [
-    {id:"all",label:"TÜMÜ",count:items.length},
-    {id:"possible",label:"OLASI PROFİLLER",count:counts.possible},
-    {id:"not_found",label:"BULUNAMAYAN",count:counts.not_found},
-    {id:"blocked",label:"ERİŞİM KISITLI",count:counts.blocked},
-    {id:"uncertain",label:"BELİRSİZ / HATA",count:counts.uncertain}
-  ];
-  const visibleItems = items.filter(item => filter === "all" ||
-    (filter === "uncertain" ? ["unknown","error"].includes(item.state) : item.state === filter));
 
-  return <div className="work-card username-scan-card">
+  const stateLabel = state => ({
+    possible: "OLASI PROFİL",
+    not_found: "BULUNAMADI",
+    blocked: "ERİŞİM KISITLI",
+    unknown: "DOĞRULANAMADI",
+    error: "HATA"
+  }[state] || "BİLİNMİYOR");
+
+  const counts = {
+    possible: items.filter(item => item.state === "possible").length,
+    not_found: items.filter(item => item.state === "not_found").length,
+    blocked: items.filter(item => item.state === "blocked").length,
+    uncertain: items.filter(item => ["unknown", "error"].includes(item.state)).length
+  };
+
+  const filters = [
+    { id: "all", label: "TÜMÜ", count: items.length },
+    { id: "possible", label: "OLASI PROFİLLER", count: counts.possible },
+    { id: "not_found", label: "BULUNAMAYAN", count: counts.not_found },
+    { id: "blocked", label: "ERİŞİM KISITLI", count: counts.blocked },
+    { id: "uncertain", label: "BELİRSİZ / HATA", count: counts.uncertain }
+  ];
+
+  const visibleItems = items.filter(item =>
+    filter === "all" ||
+    (filter === "uncertain" ? ["unknown", "error"].includes(item.state) : item.state === filter)
+  );
+
+  return <div className="work-card username-scan-card username-redesign">
     <div className="username-hero">
-      <div className="username-hero-orb"><Search size={27}/></div>
+      <div className="username-hero-orb"><Search size={25}/></div>
       <div className="username-hero-copy">
         <span className="username-kicker">DELUX INTELLIGENCE / PUBLIC SEARCH</span>
-        <h2>KULLANICI ADI <em>ARA</em></h2>
-        <p>Bir kullanıcı adının herkese açık profil bağlantılarını seçili platformlarda kontrol et.</p>
+        <h2>PROFİL <em>KEŞİF</em></h2>
+        <p>Kullanıcı adının seçili platformlardaki herkese açık profil bağlantılarını kontrol et.</p>
       </div>
-      <span className="username-live-tag"><i/> LIVE CHECK</span>
+      <span className="username-live-tag"><ShieldCheck size={13}/> PUBLIC ONLY</span>
     </div>
+
     <form className="username-search-form" onSubmit={startScan}>
-      <label htmlFor="username-scan-input">ARAMA HEDEFİ</label>
+      <div className="username-form-heading">
+        <label htmlFor="username-scan-input">KULLANICI ADI</label>
+        <span>50 PLATFORM KONTROLÜ</span>
+      </div>
       <div className="username-input-wrap">
         <span className="username-at">@</span>
-        <input id="username-scan-input" required minLength={2} maxLength={30} pattern="[A-Za-z0-9._-]+" value={username} onChange={e=>setUsername(e.target.value)} placeholder="kullanici_adi" disabled={busy}/>
-        <button type="submit" disabled={busy || username.trim().length < 2}>
-          {busy ? <><RefreshCw className="spin" size={15}/> TARAMA SÜRÜYOR</> : <>TARAMAYI BAŞLAT <ArrowUpRight size={15}/></>}
+        <input
+          id="username-scan-input"
+          required
+          minLength={2}
+          maxLength={30}
+          pattern="[A-Za-z0-9._-]+"
+          autoComplete="off"
+          spellCheck="false"
+          value={username}
+          onChange={event => setUsername(event.target.value.replace(/^@/, ""))}
+          placeholder="kullanici_adi"
+          disabled={busy}
+        />
+        <button type="submit" disabled={busy || username.trim().replace(/^@/, "").length < 2}>
+          {busy ? <><RefreshCw className="spin" size={15}/> TARAMA SÜRÜYOR</> : <>PROFİLLERİ ARA <ArrowUpRight size={15}/></>}
+        </button>
+        {busy && <button type="button" className="username-stop-button" onClick={stopScan}>DURDUR</button>}
+      </div>
+      <div className="username-form-meta">
+        <small>{username.replace(/^@/, "").length}/30 karakter</small>
+        <button type="button" onClick={resetSearch} disabled={busy && !abortRef.current}>ARAMAYI TEMİZLE <RotateCcw size={12}/></button>
+      </div>
+      <div className="username-scope-note">
+        <ShieldCheck size={15}/>
+        <span>Yalnızca herkese açık profil adresleri kontrol edilir. E-posta, telefon, özel hesap veya gizli iletişim bilgileri aranmaz.</span>
+      </div>
+    </form>
+
+    {(busy || items.length > 0 || summary) && <div className="username-progress">
+      <div className="username-progress-head">
+        <b><i className={busy ? "username-pulse" : ""}/> {busy ? "CANLI TARAMA" : "TARAMA DURUMU"}</b>
+        <strong>{progress}%</strong>
+      </div>
+      <div className="username-progress-track"><span style={{ width: progress + "%" }}/></div>
+      <div className="username-progress-meta">
+        <small>{stage || "Platformlar kontrol ediliyor..."}</small>
+        <small>{items.length} / 50 sonuç</small>
+      </div>
+    </div>}
+
+    {error && <div className="error-box"><AlertCircle size={15}/>{error}</div>}
+
+    {!busy && !items.length && !summary && !error && <div className="username-empty-start">
+      <div><Globe2 size={20}/></div>
+      <b>Profil araması hazır</b>
+      <small>Yukarıya bir kullanıcı adı yaz. Sonuçlar geldikçe platform platform listelenecek.</small>
+    </div>}
+
+    {(items.length > 0 || summary) && <div className="username-dashboard">
+      <div className="username-section-title">
+        <div><span>SCAN OVERVIEW</span><b>Tarama Özeti</b></div>
+        <small>{summary ? "TAMAMLANDI" : "DEVAM EDİYOR"}</small>
+      </div>
+      <div className="username-summary-grid">
+        <button type="button" className={filter === "possible" ? "active" : ""} onClick={() => setFilter("possible")}>
+          <b>{counts.possible}</b><small>Olası profiller</small><i>URL yanıt verdi</i>
+        </button>
+        <button type="button" className={filter === "not_found" ? "active" : ""} onClick={() => setFilter("not_found")}>
+          <b>{counts.not_found}</b><small>Bulunamadı</small><i>Profil işareti yok</i>
+        </button>
+        <button type="button" className={filter === "blocked" ? "active" : ""} onClick={() => setFilter("blocked")}>
+          <b>{counts.blocked}</b><small>Erişim kısıtlı</small><i>Platform engeli</i>
+        </button>
+        <button type="button" className={filter === "uncertain" ? "active" : ""} onClick={() => setFilter("uncertain")}>
+          <b>{counts.uncertain}</b><small>Belirsiz / hata</small><i>Kesin sonuç yok</i>
         </button>
       </div>
-      <small>50 platform · Herkese açık profil URL'leri · Oturumsuz HTTP kontrolleri</small>
-    </form>
-    {(busy || items.length > 0 || summary) && <div className="username-progress">
-      <div className="username-progress-head"><b><i className={busy ? "username-pulse" : ""}/> CANLI TARAMA</b><strong>{progress}%</strong></div>
-      <div className="username-progress-track"><span style={{width: progress + "%"}}/></div>
-      <div className="username-progress-meta"><small>{stage || "Platformlar kontrol ediliyor..."}</small><small>{items.length} / 50 kontrol edildi</small></div>
-    </div>}
-    {error && <div className="error-box">{error}</div>}
-    {(items.length > 0 || summary) && <div className="username-dashboard">
-      <div className="username-section-title"><div><span>SCAN OVERVIEW</span><b>Tarama Özeti</b></div><small>{summary ? "TAMAMLANDI" : "DEVAM EDİYOR"}</small></div>
-      <div className="username-summary-grid">
-        <button type="button" className={filter==="possible" ? "active" : ""} onClick={()=>setFilter("possible")}><b>{counts.possible}</b><small>Olası profiller</small><i>URL yanıt verdi</i></button>
-        <button type="button" className={filter==="not_found" ? "active" : ""} onClick={()=>setFilter("not_found")}><b>{counts.not_found}</b><small>Bulunamadı</small><i>404 / bulunamadı işareti</i></button>
-        <button type="button" className={filter==="blocked" ? "active" : ""} onClick={()=>setFilter("blocked")}><b>{counts.blocked}</b><small>Erişim kısıtlı</small><i>Koruma / engel</i></button>
-        <button type="button" className={filter==="uncertain" ? "active" : ""} onClick={()=>setFilter("uncertain")}><b>{counts.uncertain}</b><small>Belirsiz / hata</small><i>Kesin sonuç yok</i></button>
-      </div>
+
       <div className="username-filter-bar">
-        <div className="username-section-title"><div><span>RESULT EXPLORER</span><b>Sonuçları Filtrele</b></div><small>{visibleItems.length} SONUÇ</small></div>
+        <div className="username-section-title">
+          <div><span>RESULT EXPLORER</span><b>Platform Sonuçları</b></div>
+          <small>{visibleItems.length} SONUÇ</small>
+        </div>
         <div className="username-filter-tabs">
-          {filters.map(option=><button type="button" key={option.id} className={filter===option.id ? "active" : ""} onClick={()=>setFilter(option.id)}>{option.label}<span>{option.count}</span></button>)}
+          {filters.map(option => <button
+            type="button"
+            key={option.id}
+            className={filter === option.id ? "active" : ""}
+            onClick={() => setFilter(option.id)}
+          >{option.label}<span>{option.count}</span></button>)}
         </div>
       </div>
+
       <div className="username-results">
-        {visibleItems.length ? visibleItems.map(item=><div className="username-result-row" key={item.platform}>
-          <div className="username-platform-mark">{item.platform.slice(0,1).toUpperCase()}</div>
-          <div className="username-platform-info"><b>{item.platform}</b><small>{item.detail}</small><a href={item.url} target="_blank" rel="noopener noreferrer">PROFİL ADRESİNİ AÇ <ArrowUpRight size={12}/></a></div>
-          <span className={"username-state username-state-" + item.state}>{stateLabel(item.state)}{item.status ? " · " + item.status : ""}</span>
-        </div>) : <div className="username-empty-filter"><Search size={19}/><b>Bu filtrede sonuç yok</b><small>Başka bir sonuç kategorisi seçebilirsin.</small></div>}
+        {visibleItems.length ? visibleItems.map(item => <div className="username-result-row" key={item.platform}>
+          <div className="username-platform-mark"><Globe2 size={17}/></div>
+          <div className="username-platform-info">
+            <b>{item.platform}</b>
+            <small>{item.detail}</small>
+            {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer">HERKESE AÇIK PROFİLİ AÇ <ArrowUpRight size={12}/></a>}
+          </div>
+          <span className={"username-state username-state-" + item.state}>
+            {stateLabel(item.state)}{item.status ? " · " + item.status : ""}
+          </span>
+        </div>) : <div className="username-empty-filter">
+          <Search size={19}/><b>Bu filtrede sonuç yok</b><small>Başka bir sonuç kategorisi seçebilirsin.</small>
+        </div>}
       </div>
     </div>}
-    {summary && <div className="username-disclaimer"><b>SONUÇ NOTU</b>{summary.note} “Olası profil” etiketi kesin hesap doğrulaması veya hesap sahipliği anlamına gelmez.</div>}
+
+    {summary && <div className="username-disclaimer">
+      <b>SONUÇ NOTU</b>
+      {summary.note} “Olası profil” etiketi kesin hesap doğrulaması veya hesap sahipliği anlamına gelmez.
+    </div>}
+  </div>;
+}
+
+function VipFeaturesPage({ setPage, user }) {
+  const canViewVip = ["vip", "admin", "developer"].includes(user?.role);
+  const groups = [
+    { title: "PLATFORM ARAÇLARI", ids: ["vip-tools-platform", "vip-termux-tools", "vip-python-tools"] },
+    { title: "MINECRAFT", ids: ["vip-mc-server", "vip-mc-server-cheats"] },
+    { title: "STEAM", ids: ["vip-steam-games", "vip-steam-cheats"] },
+    { title: "EPIC GAMES", ids: ["vip-epic-games", "vip-epic-cheats"] },
+    { title: "ROCKSTAR", ids: ["vip-rockstar-games", "vip-rockstar-cheats"] },
+    { title: "DİĞER OYUNLAR", ids: ["vip-other-games", "vip-other-games-cheats"] }
+  ];
+
+  const getIcon = id => id.includes("termux") ? Terminal
+    : id.includes("python") ? Code2
+    : id.includes("cheats") ? Crosshair
+    : id.includes("tools") ? Wrench
+    : Gamepad2;
+
+  return <div className="vip-features-page">
+    <div className="page-heading">
+      <div className="eyebrow">DELUX EXCLUSIVE / MEMBERSHIP CENTER</div>
+      <h1>VIP <i>ÖZELLİKLERİ</i></h1>
+      <p>VIP alanlarını tek ekranda keşfet. Kategoriyi seçerek kapsamını ve erişim durumunu görüntüle.</p>
+    </div>
+    <div className="vip-feature-overview">
+      <div className="vip-feature-overview-icon"><Crown size={22}/></div>
+      <div><b>DELUX VIP MERKEZİ</b><small>6 kategori · 13 özel alan</small></div>
+      <span className={canViewVip ? "is-unlocked" : "is-locked"}>
+        {canViewVip ? <><Check size={13}/> VIP ERİŞİMİ AKTİF</> : <><LockKeyhole size={13}/> ÜYELİK GEREKLİ</>}
+      </span>
+    </div>
+    <div className="vip-feature-groups">
+      {groups.map(group => <section className="vip-feature-group" key={group.title}>
+        <div className="vip-feature-group-heading"><span>{group.title}</span><small>{group.ids.length} ALAN</small></div>
+        <div className="vip-feature-grid">
+          {group.ids.map(id => {
+            const feature = VIP_SECTION_CONFIG[id];
+            const Icon = getIcon(id);
+            return <button type="button" className="vip-feature-card" key={id} onClick={() => setPage(id)}>
+              <span className="vip-feature-card-icon"><Icon size={19}/></span>
+              <span className="vip-feature-card-copy"><b>{feature.title}</b><small>{feature.description}</small></span>
+              <span className={"vip-feature-card-state " + (canViewVip ? "is-unlocked" : "is-locked")}>
+                {canViewVip ? <Check size={13}/> : <LockKeyhole size={13}/>}
+              </span>
+              <span className="vip-feature-card-open">İNCELE <ArrowUpRight size={13}/></span>
+            </button>;
+          })}
+        </div>
+      </section>)}
+    </div>
   </div>;
 }
 
 function WorkspaceSectionPage({ page, openTool, setPage, user }) {
+  if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
     ? { eyebrow:"DELUX EXCLUSIVE / VIP AREA", title:vipSection.title, description:vipSection.description }
