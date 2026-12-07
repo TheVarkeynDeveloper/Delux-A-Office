@@ -260,8 +260,6 @@ function App() {
           <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
         </button>;
       })}
-        <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
-      </button>)}
       <div className="sidebar-bottom">
         <div className="mini-shield"><Shield size={18}/></div>
         <div><b>Önce güvenlik</b><small>Yalnızca izinli kullanım</small></div>
