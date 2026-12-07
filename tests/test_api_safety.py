@@ -1,6 +1,11 @@
+import asyncio
 import unittest
+from unittest.mock import patch
 
 from fastapi import HTTPException
+from starlette.requests import Request
+
+from backend import auth
 from pydantic import ValidationError
 
 from backend.auth import LoginBody
@@ -76,6 +81,50 @@ class ApiContractTests(unittest.TestCase):
         self.assertEqual(score, 50)
         self.assertEqual(len(checks), 6)
         self.assertEqual(flags, ["Secure", "HttpOnly", "SameSite"])
+
+
+class AuthRateLimitTests(unittest.TestCase):
+    class FakeDatabase:
+        def __init__(self):
+            self.query = ""
+            self.args = ()
+
+        async def fetchrow(self, query, *args):
+            self.query = query
+            self.args = args
+            return {"attempts": 12}
+
+    def _request(self):
+        return Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/api/v1/auth/login",
+            "raw_path": b"/api/v1/auth/login",
+            "query_string": b"",
+            "headers": [],
+            "client": ("203.0.113.10", 12345),
+            "server": ("example.com", 443),
+        })
+
+    def test_registration_counts_successful_and_failed_attempts(self):
+        db = self.FakeDatabase()
+        with patch.object(auth, "_db", return_value=db):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(auth._rate_limit(self._request(), "tester", "register"))
+        self.assertEqual(caught.exception.status_code, 429)
+        self.assertIn("($3 = 'register' OR success = false)", db.query)
+        self.assertEqual(db.args[2], "register")
+
+    def test_login_rate_limit_counts_only_failed_attempts(self):
+        db = self.FakeDatabase()
+        with patch.object(auth, "_db", return_value=db):
+            with self.assertRaises(HTTPException) as caught:
+                asyncio.run(auth._rate_limit(self._request(), "tester", "login"))
+        self.assertEqual(caught.exception.status_code, 429)
+        self.assertIn("success = false", db.query)
+        self.assertEqual(db.args[2], "login")
 
 
 if __name__ == "__main__":
