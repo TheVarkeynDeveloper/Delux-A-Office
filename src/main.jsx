@@ -677,7 +677,7 @@ function IpIntelligence({ notify }) {
   async function lookupOwnIp(force = false) {
     setBusy(true);
     setError("");
-    const cacheKey = "dht.ipintel.geojs.v1";
+    const cacheKey = "dht.ipintel.api.v2";
     try {
       if (!force) {
         const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
@@ -777,11 +777,19 @@ function IpIntelligence({ notify }) {
     ["IP doğruluk yarıçapı", data.accuracy != null ? data.accuracy + " km" : null],
     ["Tahmini enlem", data.latitude],
     ["Tahmini boylam", data.longitude],
-    ["Ağ organizasyonu / ISS kaydı", data.organization_name],
-    ["ASN", data.asn != null ? "AS" + data.asn : null],
-    ["ASN ve organizasyon", data.organization],
-    ["Saat dilimi", data.timezone],
-    ["Alan kodu", data.area_code]
+    ["İnternet sağlayıcısı", data.connection?.isp],
+    ["Ağ organizasyonu", data.connection?.org],
+    ["ASN", data.connection?.asn != null ? (String(data.connection.asn).startsWith("AS") ? data.connection.asn : "AS" + data.connection.asn) : null],
+    ["Sağlayıcı alan adı", data.connection?.domain],
+    ["Saat dilimi", data.timezone?.id],
+    ["UTC farkı", data.timezone?.utc],
+    ["Yerel saat", data.timezone?.current_time],
+    ["Para birimi", data.currency?.name],
+    ["Para birimi kodu", data.currency?.code],
+    ["VPN işareti", data.security?.vpn == null ? null : (data.security.vpn ? "Evet" : "Hayır")],
+    ["Proxy işareti", data.security?.proxy == null ? null : (data.security.proxy ? "Evet" : "Hayır")],
+    ["Tor işareti", data.security?.tor == null ? null : (data.security.tor ? "Evet" : "Hayır")],
+    ["Hosting ağı", data.security?.hosting == null ? null : (data.security.hosting ? "Evet" : "Hayır")]
   ].filter(([, value]) => value !== null && value !== undefined && value !== "") : [];
 
   const networkInfo = typeof navigator !== "undefined"
@@ -808,7 +816,7 @@ function IpIntelligence({ notify }) {
     <div className="ip-lookup-action">
       <div>
         <b>Genel IP ve ağ bilgileri</b>
-        <p>GeoJS, isteği gönderen ziyaretçinin genel IP adresini tespit eder. Sonuçlar bu tarayıcıda 10 dakika önbelleğe alınır.</p>
+        <p>Delux API, IPWho.is ve GeoJS kaynaklarından bağlantı bilgilerini alır. Sonuçlar bu tarayıcıda 10 dakika önbelleğe alınır.</p>
       </div>
       <button className="btn-primary ip-lookup-button" onClick={() => lookupOwnIp(Boolean(data))} disabled={busy}>
         {busy ? <><RefreshCw className="spin" size={16}/> BİLGİLER ALINIYOR</> : <><Globe2 size={16}/> {data ? "IP BİLGİLERİNİ YENİLE" : "IP ADRESİMİ ÖĞREN"}</>}
@@ -870,12 +878,12 @@ function IpIntelligence({ notify }) {
         <summary>HAM GEO API YANITINI GÖSTER <ArrowRight size={13}/></summary>
         <pre>{JSON.stringify(data, null, 2)}</pre>
       </details>
-      <div className="ip-result-footer"><CheckCircle2 size={15}/><span>GeoJS canlı yanıtı · {checkedAt?.toLocaleString("tr-TR")}</span></div>
+      <div className="ip-result-footer"><CheckCircle2 size={15}/><span>Kaynak: {data.sources?.join(" + ") || "Delux IP API"} · {checkedAt?.toLocaleString("tr-TR")}</span></div>
     </>}
 
     <NetworkSpeedTest/>
 
-    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Genel IP ve yaklaşık şehir/koordinatlar GeoJS servisine yapılan istekten öğrenilir. Kesin konum yalnızca tarayıcı izniyle alınır ve Delux'a gönderilmez. MAC adresi ve cihazın özel ağ IP'si web tarayıcısı tarafından güvenilir biçimde sunulmaz. Hız testi Cloudflare sunucularına gerçek veri gönderip indirir; Cloudflare ölçüm tamamlandığında sonuçları toplu internet kalitesi istatistikleri için toplar.</p></div>
+    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Genel IP, IPWho.is ve GeoJS servislerine Delux API üzerinden iletilerek yaklaşık şehir/ağ bilgisi sorgulanır. Kesin cihaz konumu yalnızca tarayıcı izniyle alınır ve Delux sunucusuna gönderilmez. MAC adresi ve özel ağ IP'si web tarayıcısından güvenilir biçimde okunamaz. Hız testi gerçek veri aktarımıyla Delux API sunucusuna olan bağlantıyı ölçer; bu, en yakın ISS hız test noktasıyla aynı sonuç olmak zorunda değildir.</p></div>
   </div>;
 }
 
@@ -1022,8 +1030,6 @@ function NetworkSpeedTest() {
       <div className="ip-speed-metric ip-speed-upload"><Upload size={17}/><small>UPLOAD</small><strong>{speed(result.upload)}</strong></div>
       <div className="ip-speed-metric"><Activity size={17}/><small>API PING</small><strong>{latency(result.latency)}</strong></div>
       <div className="ip-speed-metric"><Activity size={17}/><small>JITTER</small><strong>{latency(result.jitter)}</strong></div>
-      <div className="ip-speed-metric"><Download size={17}/><small>DOWNLOAD PING</small><strong>{latency(result.loadedDownloadLatency)}</strong></div>
-      <div className="ip-speed-metric"><Upload size={17}/><small>UPLOAD PING</small><strong>{latency(result.loadedUploadLatency)}</strong></div>
       <div className="ip-speed-extra"><span>Aktarılan veri <b>{volume(result.bytes)}</b></span><span>Test süresi <b>{(result.duration / 1000).toFixed(1)} sn</b></span><span>Ölçüm noktası <b>{result.server}</b></span></div>
     </div>}
     <p className="ip-speed-disclosure"><ShieldCheck size={14}/> Test yalnızca sen başlattığında çalışır. Yükleme verisi sunucuda kaydedilmez; hız testi sonucu bu oturumda görüntülenir.</p>
