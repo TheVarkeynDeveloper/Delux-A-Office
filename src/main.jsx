@@ -2633,6 +2633,7 @@ function PythonCodeAnalyzer({ notify }) {
           <h3>Kontrol kapsamı</h3>
           {[
             ["Sözdizimi", "Parantez, girinti ve Python parser kontrolü"],
+            ["Derleyici kontrolü", "Kod çalıştırılmadan Python derleme doğrulaması"],
             ["İsim / import", "Tanımsız isim, kullanılmayan import ve değişken"],
             ["Hata yönetimi", "Geniş veya sessiz exception blokları"],
             ["Güvenlik", "eval/exec, shell=True, pickle ve olası sabit sırlar"],
@@ -2644,7 +2645,7 @@ function PythonCodeAnalyzer({ notify }) {
     </div>
 
     {result && <section className="python-results">
-      <div className="python-results-heading"><div><span className="python-analyzer-step">02 / ANALYSIS REPORT</span><h3>Analiz raporu <small>{result.filename}</small></h3></div><span className="python-report-engine">ENGINE VERIFIED</span></div>
+      <div className="python-results-heading"><div><span className="python-analyzer-step">02 / ANALYSIS REPORT</span><h3>Analiz raporu <small>{result.filename}</small></h3></div><span className="python-report-engine">STATIC ANALYSIS COMPLETE</span></div>
       <div className="python-score-layout">
         <div className={"python-score-card score-" + scoreTone}>
           <span>KOD KALİTESİ</span>
@@ -2677,6 +2678,7 @@ function PythonCodeAnalyzer({ notify }) {
             <b>{item.message}</b>
             {codeLine && <pre className="python-finding-code"><span>{String(item.line).padStart(3,"0")}</span>{codeLine}</pre>}
             <div className="python-finding-fix"><CheckCircle2 size={15}/><div><b>NASIL DÜZELTİLİR?</b><p>{item.suggestion}</p></div></div>
+            {item.fix_example && <div className="python-finding-example"><div><b>ÖRNEK DÜZELTME KALIBI</b><small>Bu örnek genel bir kalıptır; kendi değişken ve fonksiyon adlarına uyarlamalısın.</small></div><pre>{item.fix_example}</pre></div>}
           </article>;
         })}
       </div> : <div className="python-empty-findings"><CheckCircle2 size={20}/><b>Bu filtrede bulgu yok.</b><span>Seçili önem seviyesinde tespit bulunmadı.</span></div>}
