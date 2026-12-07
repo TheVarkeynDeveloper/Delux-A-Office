@@ -1566,3 +1566,65 @@ body{
   .ip-loading small{width:100%;margin-left:28px}
 }
 @media(max-width:420px){.ip-info-grid{grid-template-columns:1fr}.ip-lookup-emblem{width:43px;height:43px}.ip-lookup-heading .eyebrow{font-size:7px}.ip-lookup-heading h2{font-size:19px}}
+
+
+/* NETWORK INTELLIGENCE — optional geolocation and real bandwidth test */
+.ip-device-location{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:15px;border:1px solid #623449;border-radius:9px;background:linear-gradient(110deg,#20101b,#120b12)}
+.ip-device-location-copy{min-width:0}
+.ip-device-location-copy .eyebrow{font-size:7px;color:#d98a9a}
+.ip-device-location-copy>b{display:block;margin-top:5px;color:#fff0f3;font-size:12px}
+.ip-device-location-copy p{margin:6px 0 0;color:#b9a1aa;font-size:9px;line-height:1.7}
+.ip-location-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;border:1px solid #c04e67;border-radius:7px;background:#351420;color:#ffd2dc;font:8px 'DM Mono';letter-spacing:.5px;white-space:nowrap}
+.ip-location-button:hover:not(:disabled){border-color:#ff8da1;box-shadow:0 0 14px #ff31564a}
+.ip-location-button:disabled{opacity:.6;cursor:wait}
+.ip-location-error{grid-column:1/-1;padding:8px 10px;border:1px solid #8f384e;border-radius:6px;background:#2b1019;color:#ffadbd;font-size:9px;line-height:1.6}
+.ip-device-location-result{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding-top:12px;border-top:1px solid #533040}
+.ip-device-location-result>div{display:grid;gap:5px}
+.ip-device-location-result small{color:#bb8c9b;font:8px 'DM Mono';letter-spacing:.8px}
+.ip-device-location-result b{color:#ffeaf0;font:10px 'DM Mono';overflow-wrap:anywhere}
+.ip-device-location-result a{grid-column:1/-1;display:inline-flex;align-items:center;gap:6px;color:#ff92a5;font:8px 'DM Mono';letter-spacing:.6px;text-decoration:none}
+.ip-device-location-result a:hover{color:#fff}
+.ip-speed-footnote{margin:-2px 0 0;color:#9e8a92;font-size:8px;line-height:1.6}
+.ip-speedtest{display:grid;gap:15px;padding:17px;border:1px solid #7f354b;border-radius:10px;background:radial-gradient(ellipse at 5% 0%,#4b132b38,transparent 38%),linear-gradient(145deg,#1b1019,#0c0910);box-shadow:inset 0 0 20px #ff294d0a,0 0 20px #ff294d12}
+.ip-speedtest-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ip-speedtest-heading h3{margin:6px 0 4px;color:#fff;font-size:17px}
+.ip-speedtest-heading p{margin:0;color:#b49da6;font-size:9px;line-height:1.6}
+.ip-speedtest-status{display:inline-flex;align-items:center;gap:6px;flex:none;padding:6px 8px;border:1px solid #603144;border-radius:5px;background:#24101a;color:#c8a2af;font:7px 'DM Mono';letter-spacing:.7px}
+.ip-speedtest-status i{width:6px;height:6px;border-radius:50%;background:#a16a7b}
+.ip-speedtest-status.is-testing{color:#ffb5c2;border-color:#ad405b}
+.ip-speedtest-status.is-testing i{background:#ff526f;box-shadow:0 0 9px #ff3156;animation:ip-pulse 1s ease-in-out infinite alternate}
+.ip-speedtest-status.is-done{color:#a9f1c0;border-color:#3a7651}
+.ip-speedtest-status.is-done i{background:#58d58a;box-shadow:0 0 8px #36c978}
+.ip-speedtest-action{display:grid;gap:12px;padding:13px;border:1px solid #593040;border-radius:8px;background:#160d15}
+.ip-speedtest-action p{margin:0;color:#bca6ae;font-size:9px;line-height:1.7}
+.ip-speedtest-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 13px;border:1px solid #ff6d84;border-radius:7px;background:linear-gradient(100deg,#8d1737,#da3158);color:white;box-shadow:0 0 18px #ff315632;font:9px 'DM Mono';letter-spacing:.8px;cursor:pointer}
+.ip-speedtest-button:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 0 23px #ff31566b}
+.ip-speedtest-button:disabled{opacity:.65;cursor:wait}
+.ip-speedtest-progress{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:9px;color:#ffb0bf;font:8px 'DM Mono';letter-spacing:.8px}
+.ip-speedtest-pulse{width:8px;height:8px;border-radius:50%;background:#ff5b76;box-shadow:0 0 11px #ff3659;animation:ip-pulse .75s ease-in-out infinite alternate}
+.ip-speedtest-progress>div{grid-column:1/-1;height:5px;overflow:hidden;border:1px solid #6b3446;border-radius:99px;background:#0b080e}
+.ip-speedtest-progress>div i{display:block;height:100%;width:34%;border-radius:99px;background:linear-gradient(90deg,#df3159,#ff9aaa);box-shadow:0 0 10px #ff3659;animation:ip-progress 1.7s ease-in-out infinite}
+.ip-speedtest-warning{display:flex;align-items:flex-start;gap:7px;padding:9px 10px;border:1px solid #89503e;border-radius:7px;background:#261710;color:#f3c09f;font-size:8px;line-height:1.6}
+.ip-speedtest-warning svg{flex:none}
+.ip-speedtest-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ip-speed-metric{min-width:0;display:grid;gap:6px;padding:12px;border:1px solid #5a2e40;border-radius:8px;background:linear-gradient(145deg,#21111c,#100a11)}
+.ip-speed-metric>svg{color:#ff8397}
+.ip-speed-metric small{color:#b68c9b;font:7px 'DM Mono';letter-spacing:1px}
+.ip-speed-metric strong{color:#fff;font:700 clamp(12px,2vw,17px) 'DM Mono';overflow-wrap:anywhere}
+.ip-speed-download{border-color:#a13b56;box-shadow:inset 0 0 15px #ff31560d}
+.ip-speed-upload{border-color:#803b70;box-shadow:inset 0 0 15px #cb4cff0d}
+.ip-speed-extra{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;border-top:1px solid #50303d;color:#b99da8;font-size:8px}
+.ip-speed-extra span{display:flex;gap:6px;align-items:center}
+.ip-speed-extra b{color:#fce9ee;font:9px 'DM Mono'}
+.ip-speed-disclosure{display:flex;align-items:flex-start;gap:8px;margin:0;color:#a9939d;font-size:8px;line-height:1.7}
+.ip-speed-disclosure svg{flex:none;margin-top:1px;color:#ff91a4}
+@keyframes ip-pulse{from{opacity:.55;transform:scale(.82)}to{opacity:1;transform:scale(1.12)}}
+@keyframes ip-progress{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+@media(max-width:700px){
+  .ip-device-location{grid-template-columns:1fr}
+  .ip-location-button{width:100%}
+  .ip-speedtest-heading{align-items:flex-start;flex-direction:column}
+  .ip-speedtest-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){.ip-speedtest-results{grid-template-columns:1fr}.ip-device-location-result{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.ip-speedtest-progress>div i,.ip-speedtest-pulse,.ip-speedtest-status.is-testing i{animation:none}}
