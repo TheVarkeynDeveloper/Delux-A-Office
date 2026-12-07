@@ -43,6 +43,13 @@ def _db() -> asyncpg.Pool:
     return pool
 
 
+async def database_ready() -> bool:
+    try:
+        return await _db().fetchval("SELECT 1") == 1
+    except Exception:
+        return False
+
+
 def _token(payload: dict, minutes: int) -> str:
     now = datetime.now(timezone.utc)
     data = {**payload, "iat": now, "exp": now + timedelta(minutes=minutes)}
