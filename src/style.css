@@ -4947,3 +4947,132 @@ body{
 @keyframes anonConnectPulse{50%{transform:translateY(-4px);box-shadow:0 0 38px #ff8a3255,inset 0 0 24px #ff8a3228}}
 @keyframes anonConnectDots{50%{opacity:.25;transform:translateY(-3px)}}
 @media(max-width:600px){.anon-connect-screen{min-height:70vh}.anon-connect-card{padding:30px 20px}}
+
+
+/* =========================================================
+   DELUX HACK TOOLS — ELECTRIC AMBER / ORANGE NEON FINISH
+   Scoped visual polish: keeps existing layout and behavior.
+   ========================================================= */
+:root{
+  --delux-orange:#ff8a1f;
+  --delux-orange-hot:#ff6a00;
+  --delux-orange-light:#ffc078;
+  --delux-orange-pale:#ffe0b5;
+  --delux-orange-glow:rgba(255,122,20,.62);
+}
+
+/* Orange navigation accent */
+.sidebar .nav-link.nav-anonymous-orange{
+  color:#ffd09a!important;
+  border-color:rgba(255,142,38,.78)!important;
+  background:linear-gradient(105deg,rgba(255,111,0,.25),rgba(111,40,4,.13))!important;
+  box-shadow:inset 0 0 18px rgba(255,128,24,.18),0 0 12px rgba(255,112,0,.34),0 0 28px rgba(255,112,0,.17)!important;
+  text-shadow:0 0 10px rgba(255,143,48,.42);
+}
+.sidebar .nav-link.nav-anonymous-orange>svg:first-child{
+  color:#ff9b35!important;
+  filter:drop-shadow(0 0 4px #ff8a1f) drop-shadow(0 0 10px rgba(255,112,0,.9))!important;
+}
+.sidebar .nav-link.nav-anonymous-orange:hover,
+.sidebar .nav-link.nav-anonymous-orange.nav-active{
+  color:#fff7eb!important;
+  border-color:#ffad55!important;
+  background:linear-gradient(105deg,rgba(255,111,0,.38),rgba(135,48,3,.22))!important;
+  box-shadow:inset 0 0 22px rgba(255,145,45,.22),0 0 12px #ff8a1f99,0 0 30px #ff720055!important;
+}
+
+/* Anonymous chat — brighter borders, richer orange light, sharper hierarchy */
+.anon-page{--anon-orange:#ff8a1f;--anon-orange-bright:#ffad55}
+.anon-hero{
+  border-color:rgba(255,151,61,.78)!important;
+  background:radial-gradient(ellipse at 88% 8%,rgba(255,119,28,.32),transparent 39%),radial-gradient(ellipse at 4% 100%,rgba(255,91,0,.15),transparent 48%),linear-gradient(135deg,#261207 0%,#171018 55%,#0d111a 100%)!important;
+  box-shadow:0 20px 65px rgba(0,0,0,.48),inset 0 1px rgba(255,205,145,.15),0 0 22px rgba(255,119,28,.2),0 0 48px rgba(255,106,0,.12)!important;
+}
+.anon-hero h1 em{
+  color:#ffad55!important;
+  text-shadow:0 0 8px #ff8a1f,0 0 18px #ff781fbb,0 0 38px #ff650077!important;
+}
+.anon-kicker,.anon-stats span:first-child,.anon-message-meta b,.anon-rules,
+.anon-footnote svg,.anon-admin-content h3{color:#ffb66f!important;text-shadow:0 0 12px rgba(255,132,32,.3)}
+.anon-live-dot,.anon-pulse{
+  background:#ff9a32!important;
+  box-shadow:0 0 7px #ff9a32,0 0 17px #ff8a1f,0 0 30px rgba(255,112,0,.7)!important;
+}
+.anon-panel{
+  border-color:rgba(255,145,48,.38)!important;
+  box-shadow:0 20px 55px #0007,0 0 16px rgba(255,117,20,.1),inset 0 1px rgba(255,190,120,.05)!important;
+}
+.anon-panel-head{border-bottom-color:rgba(255,145,48,.32)!important}
+.anon-avatar{
+  color:#ffd09a!important;
+  border-color:#ff9a45!important;
+  background:linear-gradient(145deg,#5a260d,#2b1715)!important;
+  box-shadow:0 0 8px rgba(255,135,35,.55),0 0 18px rgba(255,110,0,.2)!important;
+}
+.anon-composer textarea:focus{
+  border-color:#ffad55!important;
+  box-shadow:0 0 0 3px rgba(255,138,31,.24),0 0 22px rgba(255,125,20,.32)!important;
+}
+.anon-compose-bottom button{
+  border:1px solid #ffd09a!important;
+  background:linear-gradient(110deg,#ff6a00 0%,#ff922e 48%,#ffc078 100%)!important;
+  color:#241006!important;
+  text-shadow:0 1px rgba(255,255,255,.25);
+  box-shadow:0 0 10px rgba(255,111,0,.55),0 0 24px rgba(255,111,0,.32),inset 0 1px rgba(255,255,255,.7)!important;
+}
+.anon-compose-bottom button:hover{
+  filter:brightness(1.12) saturate(1.08)!important;
+  box-shadow:0 0 14px #ff9a32,0 0 34px rgba(255,111,0,.55),inset 0 1px rgba(255,255,255,.8)!important;
+}
+
+/* Connection / loading screen */
+.anon-connect-screen{
+  border-color:rgba(255,151,61,.58)!important;
+  background:radial-gradient(ellipse at 50% 38%,rgba(255,132,32,.24),transparent 43%),radial-gradient(ellipse at 50% 100%,rgba(255,83,0,.16),transparent 48%),#090b10!important;
+  box-shadow:inset 0 0 42px rgba(255,111,0,.08),0 0 26px rgba(255,111,0,.12)!important;
+}
+.anon-connect-grid{
+  background-image:linear-gradient(rgba(255,154,64,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(255,154,64,.16) 1px,transparent 1px)!important;
+}
+.anon-connect-card{
+  border-color:rgba(255,163,82,.68)!important;
+  box-shadow:0 22px 80px #0009,0 0 18px rgba(255,122,20,.2),0 0 42px rgba(255,105,0,.16),inset 0 1px rgba(255,220,175,.12)!important;
+}
+.anon-connect-symbol{
+  color:#ffd09a!important;
+  border-color:#ffad55!important;
+  background:linear-gradient(145deg,rgba(255,120,20,.25),rgba(255,165,75,.08))!important;
+  box-shadow:0 0 14px rgba(255,132,32,.72),0 0 32px rgba(255,112,0,.35),inset 0 0 22px rgba(255,138,31,.25)!important;
+}
+.anon-connect-card h2 em,.anon-connect-progress-head b,.anon-connect-footer b{color:#ffad55!important;text-shadow:0 0 10px #ff8a1f99,0 0 22px #ff720066!important}
+.anon-connect-track{border-color:rgba(255,155,65,.55)!important}
+.anon-connect-track span{
+  background:linear-gradient(90deg,#ff6500 0%,#ff8a1f 42%,#ffb347 76%,#ffe0a7 100%)!important;
+  box-shadow:0 0 8px #ff8a1f,0 0 18px rgba(255,122,20,.8),0 0 30px rgba(255,105,0,.38)!important;
+}
+.anon-connect-points span{background:#ffad55!important;box-shadow:0 0 8px #ff8a1f,0 0 16px #ff7200!important}
+
+/* Support area — make the existing amber identity crisp and consistent */
+.support-new-ticket-panel{
+  border-color:rgba(255,145,48,.65)!important;
+  box-shadow:inset 0 0 22px rgba(255,120,20,.08),0 0 18px rgba(255,110,0,.14)!important;
+}
+.support-page .support-team-header h2 i,
+.support-page .support-team-kicker,
+.support-page .support-toolbar-kicker{color:#ffb66f!important;text-shadow:0 0 12px rgba(255,132,32,.34)!important}
+.support-page .support-new-button{
+  border-color:#ffb66f!important;
+  background:linear-gradient(110deg,#ff6a00,#ff982f 58%,#ffc078)!important;
+  color:#241006!important;
+  box-shadow:0 0 10px rgba(255,111,0,.52),0 0 24px rgba(255,111,0,.26)!important;
+}
+.support-page .support-new-button:hover{
+  filter:brightness(1.12)!important;
+  box-shadow:0 0 14px #ff922e,0 0 32px rgba(255,111,0,.48)!important;
+}
+
+/* Respect reduced-motion settings */
+@media(prefers-reduced-motion:reduce){
+  .anon-connect-grid,.anon-connect-symbol,.anon-connect-points span{animation:none!important}
+  .anon-connect-track span{transition:none!important}
+}
