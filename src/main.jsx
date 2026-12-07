@@ -8,6 +8,7 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
+import GameCreate from "./GameCreate.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -205,6 +206,7 @@ function App() {
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
     ["anonymous-chat", "ANONİM SOHBET", MessageSquareText],
+    ["game-create", "GAME CREATE", Gamepad2],
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
@@ -296,6 +298,7 @@ function App() {
 
       <section className="page-content">
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
+        {page === "game-create" && <GameCreate apiBase={API_BASE} notify={setToast}/>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
