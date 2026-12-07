@@ -49,9 +49,9 @@ def clean_message(value: str) -> str:
 
 
 def detect_image_type(data: bytes) -> tuple[str, str]:
-    if data.startswith(b"\\xff\\xd8\\xff"):
+    if data.startswith(b"\xff\xd8\xff"):
         return "image/jpeg", ".jpg"
-    if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png", ".png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp", ".webp"
@@ -74,10 +74,9 @@ async def read_attachments(files: list[UploadFile] | None) -> list[dict]:
         if total_size > MAX_TOTAL_ATTACHMENT_BYTES:
             raise HTTPException(status_code=413, detail="Toplam görsel boyutu 5 MB sınırını aşamaz.")
         content_type, extension = detect_image_type(data)
-        raw_name = PurePath((upload.filename or "ek").replace("\\\\", "/")).name
+        raw_name = PurePath((upload.filename or "ek").replace("\\", "/")).name
         base_name = re.sub(r"[^a-zA-Z0-9._-]+", "_", raw_name).strip("._")[:100] or "ek"
-        if not base_name.lower().endswith(extension):
-            base_name = f"{base_name.rsplit('.', 1)[0] if '.' in base_name else base_name}{extension}"
+        base_name = re.sub(r"\.[^.]+$", "", base_name) + extension
         result.append({
             "filename": base_name,
             "content_type": content_type,
