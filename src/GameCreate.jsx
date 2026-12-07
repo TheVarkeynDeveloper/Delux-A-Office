@@ -532,7 +532,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       ctx.fillStyle="rgba(6,13,20,.78)";ctx.fillRect(20,78,320,48);
       ctx.fillStyle=spec.accent_color || "#8bfbff";ctx.font="bold 14px Arial";ctx.fillText("KAYDIR VE DİLİMLE",36,98);
       ctx.fillStyle="rgba(230,240,250,.68)";ctx.font="12px Arial";ctx.fillText("Fare veya parmağınla hedeflerin üzerinden geç",36,116);
-      ctx.textAlign="right";ctx.fillStyle="#f5c875";ctx.font="bold 14px Arial";ctx.fillText("KAÇAN: "+missedItems+"/5",W-28,78);ctx.textAlign="left";
+      ctx.textAlign="right";ctx.fillStyle="#f5c875";ctx.font="bold 14px Arial";ctx.fillText("KAÇAN: "+missedItems+"/5",W-28,78);ctx.fillStyle="#a5f5ff";ctx.fillText("SEVİYE "+(1+Math.floor(score/80))+"  ·  KOMBO x"+Math.max(1,slicerCombo),W-28,102);ctx.textAlign="left";
     };
     const pointToSegmentDistance = (px,py,x1,y1,x2,y2) => {
       const dx=x2-x1,dy=y2-y1,length=dx*dx+dy*dy;
@@ -646,9 +646,11 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       if(!ended)setScore(score);
     };
     const updateSlicer = () => {
-      if(frame%54===0){
+      const level=1+Math.floor(score/80);
+      const spawnEvery=Math.max(30,54-level*3);
+      if(frame%spawnEvery===0){
         const radius=24+Math.random()*9;
-        slicerItems.push({x:110+Math.random()*740,y:H+24,radius,vx:(Math.random()-.5)*3.2,vy:-12-Math.random()*3,rotation:(Math.random()-.5)*.7,spin:(Math.random()-.5)*.08,sliced:false,color:["#fb7185","#facc15","#a3e635","#60a5fa"][Math.floor(Math.random()*4)]});
+        slicerItems.push({x:110+Math.random()*740,y:H+24,radius,vx:(Math.random()-.5)*3.2,vy:-12-Math.random()*3-Math.min(3,level*.25),rotation:(Math.random()-.5)*.7,spin:(Math.random()-.5)*.08,sliced:false,color:["#fb7185","#facc15","#a3e635","#60a5fa"][Math.floor(Math.random()*4)]});
       }
       for(const item of slicerItems){
         item.x+=item.vx;item.y+=item.vy;item.vy+=.19;item.rotation+=item.spin;
