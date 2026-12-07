@@ -557,24 +557,6 @@ function HomePage({ apiState, openTool, setPage, canViewLocal, navItems = [] }) 
       </div>
     </section>
 
-    <section className="hero-panel home-hero">
-      <div className="hero-copy">
-        <div className="eyebrow">DELUX HACK TOOLS</div>
-        <h2>İhtiyacın olan her şey <i>tek merkezde.</i></h2>
-        <p>Pasif web güvenlik kontrolleri, yerel kayıtlar ve oyun yardımcıları. İhtiyacın olan modülü seç ve devam et.</p>
-        <div className="home-hero-actions">
-          <button className="btn-primary" onClick={() => setPage("tools")}>Araçları görüntüle <ArrowUpRight size={16}/></button>
-          {canViewLocal && <button className="home-secondary-link" onClick={() => setPage("local")}>Yerel kayıtlar <ArrowRight size={15}/></button>}
-        </div>
-      </div>
-      <div className="hero-visual" aria-hidden="true">
-        <div className="orbit orbit-one"/><div className="orbit orbit-two"/>
-        <div className="hero-core"><ShieldCheck size={38}/><b>DHT</b></div>
-        <div className="hero-chip chip-one"><LockKeyhole size={13}/> READ ONLY</div>
-        <div className="hero-chip chip-two"><Activity size={13}/> LOCAL TOOLS</div>
-      </div>
-    </section>
-
     <div className="home-section-heading home-nav-heading">
       <div><div className="eyebrow">PLATFORM / NAVIGATION</div><h2>Çalışma alanların</h2><p>Sol menüdeki bütün bölümlere buradan tek dokunuşla ulaş.</p></div>
       <span className="home-nav-count">{navItems.filter(([id]) => id !== "home").length} BÖLÜM</span>
