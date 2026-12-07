@@ -27,6 +27,7 @@ from backend.auth import router as auth_router, init_auth, close_auth, current_u
 from backend.support import router as support_router, init_support
 from backend.database_files import router as database_files_router, init_database_files
 from backend.username_search import router as username_search_router
+from backend.python_analyzer import router as python_analyzer_router
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -68,6 +69,7 @@ app.include_router(auth_router)
 app.include_router(support_router)
 app.include_router(database_files_router)
 app.include_router(username_search_router)
+app.include_router(python_analyzer_router)
 
 
 @app.on_event("startup")
