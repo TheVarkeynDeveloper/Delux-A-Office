@@ -654,9 +654,9 @@ function HomePage({ apiState, openTool, setPage, canViewLocal, navItems = [] }) 
 function Metric({ icon: Icon, label, value, note }) {
   return <div className="metric-card"><div className="metric-label"><Icon size={16}/>{label}</div><strong>{value}</strong><small>{note}</small></div>;
 }
-function ToolCard({ tool, onClick }) {
+function ToolCard({ tool, onClick, className = "" }) {
   const Icon = tool.icon;
-  return <button className="tool-card" onClick={onClick}>
+  return <button className={"tool-card " + className} onClick={onClick}>
     <div className="tool-card-head"><span className="tool-icon"><Icon size={20}/></span><span className={"tool-kind " + (tool.type === "ONLINE" ? "kind-online" : "kind-local")}>{tool.type}</span></div>
     <h3>{tool.name}</h3><p>{tool.description}</p>
     <div className="tool-card-bottom"><span>{tool.category}</span><span className="open-label">AÇ <ArrowUpRight size={14}/></span></div>
@@ -2586,7 +2586,7 @@ function WorkspaceSectionPage({ page, openTool, setPage }) {
     {section.tools?.length > 0 && <div className="tool-grid workspace-tools-grid">
       {section.tools.map(toolId => {
         const tool = TOOLS.find(item => item.id === toolId);
-        return tool ? <ToolCard key={tool.id} tool={tool} onClick={() => openTool(tool.id)}/> : null;
+        return tool ? <ToolCard key={tool.id} tool={tool} className={toolId === "username-search" ? "username-search-tool-card" : ""} onClick={() => openTool(tool.id)}/> : null;
       })}
     </div>}
     {section.status && <div className="workspace-section-empty">
