@@ -20,6 +20,7 @@ const TOOLS = [
   { id: "headers", name: "HTTP Header Inspector", category: "Güvenlik", type: "ONLINE", icon: Globe2, description: "HTTP yanıt durumunu, güvenlik başlıklarını ve yönlendirme bilgisini incele." },
   { id: "network", name: "Local Network Notes", category: "Ağ", type: "LOCAL", icon: Network, description: "Kendi ağındaki cihazları manuel olarak envantere kaydet. Ağ taraması yapmaz." },
   { id: "ddos", name: "DDOS TOOL", category: "Ağ", type: "LOCAL", icon: Activity, description: "Hizmet engelleme saldırılarının etkisini yerel örnek verilerle tanı. Gerçek ağ trafiği oluşturmaz." },
+  { id: "ip-intelligence", name: "IP INTELLIGENCE", category: "Ağ", type: "ONLINE", icon: Globe2, description: "Kendi genel IP adresini, yaklaşık konumunu ve sağlayıcı/ağ bilgilerini gerçek zamanlı görüntüle." },
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
   { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." }
@@ -590,6 +591,7 @@ function ToolsPage({ tools, search, setSearch, category, setCategory, selected, 
     {selected === "headers" && <WebInspector mode="headers" notify={notify}/>}
     {selected === "network" && <NetworkNotes notify={notify}/>}
     {selected === "ddos" && <TrafficAwarenessDemo/>}
+    {selected === "ip-intelligence" && <IpIntelligence notify={notify}/>}
     {selected === "fps" && <FpsDemo/>}
     {selected === "crosshair" && <CrosshairStudio notify={notify}/>}
     {selected === "mods" && <ModOrganizer notify={notify}/>}
@@ -660,6 +662,143 @@ function InspectionResults({ result, detailed }) {
     {result.cookie_flags && <div className="cookie-row"><b>Cookie bayrakları</b><span>{result.cookie_flags.length ? result.cookie_flags.join(" · ") : "Yanıtta Set-Cookie başlığı yok"}</span></div>}
     {detailed && <details className="raw-headers"><summary>Seçili HTTP başlıklarını göster</summary><pre>{JSON.stringify(result.headers, null, 2)}</pre></details>}
     <p className="result-disclaimer">Bu kontrol temel yapılandırma işaretlerini gösterir; kapsamlı güvenlik denetimi veya güvenlik garantisi değildir.</p>
+  </div>;
+}
+
+function IpIntelligence({ notify }) {
+  const [busy, setBusy] = useState(false);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [checkedAt, setCheckedAt] = useState(null);
+
+  async function lookupOwnIp() {
+    setBusy(true);
+    setError("");
+    setData(null);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
+    try {
+      // No IP is supplied: the provider detects the public IP of this browser request.
+      const response = await fetch("https://ipwho.is/?lang=en", {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        cache: "no-store",
+        signal: controller.signal
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || `IP servisi yanıt vermedi (${response.status}).`);
+      if (!result.success || !result.ip) throw new Error(result.message || "IP bilgisi sağlayıcıdan alınamadı.");
+      setData(result);
+      setCheckedAt(new Date());
+      notify("Genel IP bilgileri canlı kaynaktan alındı.");
+    } catch (err) {
+      setError(err.name === "AbortError" ? "İstek zaman aşımına uğradı. Tekrar deneyebilirsin." : (err.message || "IP servisine bağlanılamadı."));
+    } finally {
+      window.clearTimeout(timeout);
+      setBusy(false);
+    }
+  }
+
+  async function copyIp() {
+    if (!data?.ip) return;
+    try {
+      await navigator.clipboard.writeText(data.ip);
+      notify("IP adresi panoya kopyalandı.");
+    } catch {
+      setError("Tarayıcı panoya kopyalamaya izin vermedi. IP adresini seçerek kopyalayabilirsin.");
+    }
+  }
+
+  const rows = data ? [
+    ["IP sürümü", data.type],
+    ["Kıta", data.continent],
+    ["Kıta kodu", data.continent_code],
+    ["Ülke", data.country],
+    ["Ülke kodu", data.country_code],
+    ["Bölge / eyalet", data.region],
+    ["Bölge kodu", data.region_code],
+    ["Şehir", data.city],
+    ["Posta kodu", data.postal],
+    ["Başkent", data.capital],
+    ["Ülke telefon kodu", data.calling_code],
+    ["Sınır komşuları", data.borders],
+    ["Tahmini enlem", data.latitude],
+    ["Tahmini boylam", data.longitude],
+    ["İnternet sağlayıcısı", data.connection?.isp],
+    ["Ağ organizasyonu", data.connection?.org],
+    ["ASN", data.connection?.asn != null ? "AS" + data.connection.asn : null],
+    ["Sağlayıcı alan adı", data.connection?.domain],
+    ["Saat dilimi", data.timezone?.id],
+    ["Saat dilimi kısaltması", data.timezone?.abbr],
+    ["UTC farkı", data.timezone?.utc],
+    ["Yerel saat", data.timezone?.current_time],
+    ["Yaz saati", data.timezone?.is_dst == null ? null : (data.timezone.is_dst ? "Aktif" : "Aktif değil")],
+    ["Para birimi", data.currency?.name],
+    ["Para birimi kodu", data.currency?.code],
+    ["Para birimi sembolü", data.currency?.symbol],
+    ["AB ülkesi", data.is_eu == null ? null : (data.is_eu ? "Evet" : "Hayır")],
+    ["VPN işareti", data.security?.vpn == null ? null : (data.security.vpn ? "Tespit edildi" : "Tespit edilmedi")],
+    ["Proxy işareti", data.security?.proxy == null ? null : (data.security.proxy ? "Tespit edildi" : "Tespit edilmedi")],
+    ["Tor işareti", data.security?.tor == null ? null : (data.security.tor ? "Tespit edildi" : "Tespit edilmedi")],
+    ["Hosting ağı", data.security?.hosting == null ? null : (data.security.hosting ? "Evet" : "Hayır")],
+    ["Mobil ağ", data.security?.mobile == null ? null : (data.security.mobile ? "Evet" : "Hayır")],
+    ["Private Relay", data.security?.relay == null ? null : (data.security.relay ? "Evet" : "Hayır")]
+  ].filter(([, value]) => value !== null && value !== undefined && value !== "") : [];
+
+  return <div className="work-card ip-lookup-shell">
+    <div className="ip-lookup-header">
+      <div className="ip-lookup-emblem"><Globe2 size={25}/><span/></div>
+      <div className="ip-lookup-heading">
+        <div className="eyebrow">DELUX NETWORK INTELLIGENCE / LIVE LOOKUP</div>
+        <h2>IP <i>Intelligence</i></h2>
+        <p>Genel IP adresini ve sağlayıcının sunduğu bağlantı bilgilerini canlı olarak görüntüle.</p>
+      </div>
+      <span className="ip-live-chip"><i/> LIVE API</span>
+    </div>
+
+    <div className="ip-lookup-action">
+      <div>
+        <b>Bağlantı bilgilerini hazırla</b>
+        <p>İşlem yalnızca bu düğmeye bastığında başlar. Harici IP bilgi servisi, isteğin geldiği genel IP adresini görür.</p>
+      </div>
+      <button className="btn-primary ip-lookup-button" onClick={lookupOwnIp} disabled={busy}>
+        {busy ? <><RefreshCw className="spin" size={16}/> BİLGİLER ALINIYOR</> : <><Globe2 size={16}/> IP ADRESİMİ ÖĞREN</>}
+      </button>
+    </div>
+
+    {busy && <div className="ip-loading"><span/><b>CANLI IP KAYNAĞINA BAĞLANILIYOR</b><small>Genel IP ve ağ meta verileri sorgulanıyor</small></div>}
+    {error && <div className="ip-error"><AlertCircle size={16}/><span>{error}</span></div>}
+
+    {data && <>
+      <section className="ip-address-hero">
+        <div className="ip-address-orbit"/>
+        <div className="ip-address-copy">
+          <span>YOUR PUBLIC IP ADDRESS</span>
+          <strong>{data.ip}</strong>
+          <small>{data.flag?.emoji || "🌐"} {data.country || "Ülke bilgisi yok"} · {data.type || "IP"}</small>
+        </div>
+        <button className="ip-copy-button" onClick={copyIp}><Clipboard size={15}/> IP'Yİ KOPYALA</button>
+      </section>
+
+      <div className="ip-location-strip">
+        <div className="ip-location-icon"><Globe2 size={18}/></div>
+        <div><small>IP TABANLI YAKLAŞIK KONUM</small><b>{[data.city, data.region, data.country].filter(Boolean).join(" · ") || "Konum bilgisi sağlanmadı"}</b></div>
+        <span>{data.flag?.emoji || "🌐"}</span>
+      </div>
+
+      <div className="ip-info-heading"><div><span className="eyebrow">NETWORK / GEO / TIMEZONE</span><h3>Bağlantı detayları</h3></div><span>{rows.length} VERİ ALANI</span></div>
+      <div className="ip-info-grid">
+        {rows.map(([label, value]) => <div className="ip-info-item" key={label}><small>{label}</small><b>{String(value)}</b></div>)}
+      </div>
+
+      <details className="ip-raw-data">
+        <summary>HAM API YANITINI GÖSTER <ArrowRight size={13}/></summary>
+        <pre>{JSON.stringify(data, null, 2)}</pre>
+      </details>
+      <div className="ip-result-footer"><CheckCircle2 size={15}/><span>Gerçek API yanıtı · {checkedAt?.toLocaleString("tr-TR")}</span></div>
+    </>}
+
+    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Bu araç yalnızca genel IP adresini sorgular; MAC adresini veya ev adresini bulmaz. Şehir ve koordinat bilgileri IP veri tabanından tahmin edilir, kesin konum değildir. Sonuçlar bu sayfada görüntülenir, Delux hesabına kaydedilmez.</p></div>
   </div>;
 }
 
@@ -1274,7 +1413,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "TERMUX / TOOLKIT",
     title: "Termux Toolları",
     description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
-    tools: ["ddos"]
+    tools: ["ddos", "ip-intelligence"]
   },
   support: {
     eyebrow: "HELP DESK",
