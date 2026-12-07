@@ -4880,3 +4880,32 @@ body{
 .anon-log-list{max-height:65vh;overflow:auto;padding:12px}.anon-log-row{display:flex;justify-content:space-between;gap:15px;padding:13px;border-bottom:1px solid #ffffff0c}.anon-log-row b{color:#ffd777;font-size:12px}.anon-log-row small{display:block;color:#778982;font-size:9px;margin-top:4px;overflow-wrap:anywhere}.anon-log-row p{font-size:12px;color:#d5e1dc;white-space:pre-wrap}.anon-log-row button{align-self:center;background:#ff555510;border:1px solid #ff666633;color:#ff9b9b;border-radius:7px;padding:8px;font-size:9px;white-space:nowrap}
 @keyframes anonPulse{50%{opacity:.35;box-shadow:0 0 3px #39fca4}}@keyframes anonIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @media(max-width:650px){.anon-hero{padding:25px 18px}.anon-stats span{font-size:8px}.anon-panel-head{align-items:flex-start;flex-direction:column}.anon-message-list{padding:12px;height:55vh}.anon-compose-bottom{align-items:flex-end}.anon-compose-bottom small{max-width:45%}.anon-log-row{flex-direction:column}.anon-log-row button{align-self:flex-start}}
+
+/* DELUX requested accents: electric navy home + vivid orange anonymous chat */
+.sidebar .nav-link.nav-home-blue{color:#9dbbff!important;border:1px solid rgba(73,126,255,.24)!important;background:linear-gradient(100deg,rgba(35,82,205,.14),rgba(10,24,65,.06))!important;box-shadow:inset 0 0 14px rgba(65,112,255,.06),0 0 12px rgba(55,105,255,.12)!important;text-shadow:0 0 9px rgba(80,135,255,.78)!important}
+.sidebar .nav-link.nav-home-blue>svg:first-child{color:#6798ff!important;filter:drop-shadow(0 0 7px rgba(70,125,255,.95))!important}
+.sidebar .nav-link.nav-home-blue:hover,.sidebar .nav-link.nav-home-blue.nav-active{color:#e4edff!important;border-color:#5488ff!important;background:linear-gradient(100deg,rgba(39,91,235,.28),rgba(13,33,90,.16))!important;box-shadow:inset 0 0 16px rgba(69,120,255,.13),0 0 17px rgba(58,110,255,.34)!important}
+.sidebar .nav-link.nav-anonymous-orange{color:#ffb15c!important;border:1px solid rgba(255,135,35,.48)!important;background:linear-gradient(105deg,rgba(255,105,20,.19),rgba(115,38,5,.09))!important;box-shadow:inset 0 0 16px rgba(255,115,25,.09),0 0 13px rgba(255,105,20,.19)!important;text-shadow:0 0 8px rgba(255,125,35,.82),0 0 17px rgba(255,95,10,.38)!important}
+.sidebar .nav-link.nav-anonymous-orange>svg:first-child{color:#ff8b32!important;filter:drop-shadow(0 0 7px rgba(255,120,30,.98))!important}
+.sidebar .nav-link.nav-anonymous-orange:hover,.sidebar .nav-link.nav-anonymous-orange.nav-active{color:#fff0dc!important;border-color:#ff8b32!important;background:linear-gradient(105deg,rgba(255,105,20,.31),rgba(125,42,5,.18))!important;box-shadow:inset 0 0 18px rgba(255,125,35,.15),0 0 20px rgba(255,105,20,.38)!important}
+/* Premium ember-orange anonymous chat */
+.anon-page{color:#fff0e2!important}
+.anon-hero{border:1px solid rgba(255,139,50,.42)!important;border-radius:24px!important;background:radial-gradient(ellipse at 88% 8%,rgba(255,119,28,.24),transparent 38%),radial-gradient(ellipse at 5% 100%,rgba(151,52,8,.18),transparent 48%),linear-gradient(135deg,#211008 0%,#171018 53%,#0d111a 100%)!important;box-shadow:0 20px 65px rgba(0,0,0,.48),inset 0 1px rgba(255,190,120,.08),0 0 30px rgba(255,112,24,.11)!important}
+.anon-hero-orb{border-color:#ff9b4b35!important;box-shadow:0 0 80px #ff741f30,inset 0 0 55px #ff8b3020!important}
+.anon-kicker{color:#ffad65!important}.anon-live-dot,.anon-pulse{background:#ff8a32!important;box-shadow:0 0 6px #ff8a32,0 0 15px #ff8a32!important}
+.anon-hero h1 em{color:#ff9a43!important;text-shadow:0 0 12px #ff812d88,0 0 30px #ff6b1f55!important}.anon-hero p{color:#d1b9a8!important}
+.anon-stats span{color:#e8c5a8!important;border-color:#ff96352e!important;background:linear-gradient(135deg,#29170fbb,#17131ab8)!important}.anon-stats span:first-child{color:#ffad65!important}
+.anon-panel{border:1px solid #ff96352d!important;border-radius:20px!important;background:linear-gradient(155deg,#1c1717,#11131a 72%)!important;box-shadow:0 20px 55px #0007,0 0 25px #ff7a1b0b!important}
+.anon-panel-head{border-bottom-color:#ff96351e!important;background:linear-gradient(90deg,#ff8b320c,transparent)!important}.anon-panel-head b{color:#ffe0c3!important}.anon-panel-head small{color:#b99b87!important}
+.anon-admin-toggle{border-color:#ff9a4a66!important;background:#ff8a3218!important;color:#ffc18d!important;box-shadow:0 0 12px #ff8a3214!important}
+.anon-message-list{background:radial-gradient(ellipse at 50% 0%,#ff8b3208,transparent 60%)!important}
+.anon-avatar{color:#ffad65!important;background:linear-gradient(145deg,#49220f,#251a1b)!important;border-color:#ff96355c!important;box-shadow:0 0 13px #ff81201a!important}
+.anon-message-body{background:linear-gradient(120deg,#ffffff08,#ff963506)!important;border-color:#ff96351c!important;border-radius:4px 14px 14px 14px!important}
+.anon-message-meta b{color:#ffad65!important}.anon-message-meta time{color:#9a8375!important}.anon-message-body p{color:#f1e2d7!important}.anon-empty{color:#bd8b68!important}
+.anon-composer{border-top:1px solid #ff963526!important;background:linear-gradient(135deg,#1c1514,#11131a)!important}.anon-rules{color:#ffad65!important}
+.anon-composer textarea{background:#171719!important;border:1px solid #a9572e66!important;color:#fff0e5!important;border-radius:12px!important}
+.anon-composer textarea:focus{border-color:#ff963d!important;box-shadow:0 0 0 3px #ff8a321c,0 0 18px #ff8a321c!important}
+.anon-compose-bottom small{color:#b69c8c!important}.anon-compose-bottom button{background:linear-gradient(110deg,#d85b17,#ffad54 58%,#ffd09b)!important;color:#261006!important;box-shadow:0 0 17px #ff812044,inset 0 1px #fff4!important}
+.anon-compose-bottom button:hover{filter:brightness(1.09);box-shadow:0 0 24px #ff812066!important}
+.anon-error{color:#ffaaaa!important;background:#ff44440b!important}.anon-footnote{color:#b69c8c!important}.anon-footnote svg{color:#ff9b4a!important}
+.anon-log-row{border-bottom-color:#ff96351c!important}.anon-log-row b{color:#ffbd83!important}.anon-log-row small{color:#b19785!important}.anon-log-row p{color:#f1e2d7!important}.anon-log-row button{background:#ff555510!important;border-color:#ff8a3244!important;color:#ffad8c!important}
