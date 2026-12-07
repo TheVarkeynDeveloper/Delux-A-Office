@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Room, RoomEvent } from "livekit-client";
 import { createRoot } from "react-dom/client";
 import {
   Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
@@ -330,7 +331,7 @@ function AnonymousChatEntry({ user, notify }) {
     }, 32);
     return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
   }, []);
-  if (ready) return <AnonymousChatPage user={user} notify={notify}/>;
+  if (ready) return <AnonymousChatHub user={user} notify={notify}/>;
   return <section className="anon-connect-screen">
     <div className="anon-connect-grid"/>
     <div className="anon-connect-card">
@@ -345,6 +346,118 @@ function AnonymousChatEntry({ user, notify }) {
     </div>
     <div className="anon-connect-footer">DELUX HACK TOOLS <b>·</b> ANONYMOUS NETWORK</div>
   </section>;
+}
+
+
+function AnonymousChatHub({ user, notify }) {
+  const [mode, setMode] = useState("choose");
+  return <section className="anon-page anon-hub">
+    <div className="anon-hero"><div className="anon-hero-orb"/><div className="anon-kicker"><span className="anon-live-dot"/> DELUX COMMUNITY / LIVE NETWORK</div>
+      <h1>ANONİM <em>SOHBET</em></h1><p>Mesajla veya mikrofonla katıl. Sohbet sırasında gerçek kimliğin diğer katılımcılara gösterilmez.</p>
+      <div className="anon-stats"><span>● CANLI TOPLULUK</span><span>GÜVENLİ OTURUM</span><span>MODERASYON AKTİF</span></div>
+    </div>
+    {mode === "choose" ? <div className="anon-mode-grid">
+      <button className="anon-mode-card anon-mode-text" onClick={()=>setMode("text")}><span className="anon-mode-icon"><MessageSquareText size={30}/></span><span className="anon-mode-kicker">GLOBAL TEXT NETWORK</span><b>ANONİM MESAJ SOHBETİ</b><small>Canlı ortak mesaj akışına katıl. Mesaj kuralları ve gönderim aralığı korunur.</small><i>SOHBETE GİR <ArrowUpRight size={16}/></i></button>
+      <button className="anon-mode-card anon-mode-voice" onClick={()=>setMode("voice")}><span className="anon-mode-icon"><Volume2 size={30}/></span><span className="anon-mode-kicker">LIVE AUDIO ROOMS</span><b>ANONİM SESLİ SOHBET</b><small>2, 3 veya 4 kişilik ses odası seç. Mikrofon izni yalnızca katılınca istenir.</small><i>SESLİ ODALARI AÇ <ArrowUpRight size={16}/></i></button>
+    </div> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":"DELUX TEXT NETWORK"}</span></div>}
+    {mode === "text" && <AnonymousChatPage user={user} notify={notify}/>}
+    {mode === "voice" && <AnonymousVoicePage user={user}/>}
+  </section>;
+}
+
+function AnonymousVoicePage({ user }) {
+  const [capacity, setCapacity] = useState(2);
+  const [rooms, setRooms] = useState([]);
+  const [session, setSession] = useState(null);
+  const [liveRoom, setLiveRoom] = useState(null);
+  const [members, setMembers] = useState([]);
+  const [micOn, setMicOn] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState("");
+  const audioRef = useRef(null);
+  const roomRef = useRef(null);
+  const refreshRooms = async () => {
+    try {
+      const response = await fetch(API_BASE + "/api/v1/anonymous-voice/rooms", {credentials:"include",cache:"no-store"});
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Oda listesi alınamadı.");
+      setRooms(data.rooms || []);
+    } catch(e) { setError(e.message || "Ses odalarına ulaşılamadı."); }
+  };
+  useEffect(() => { refreshRooms(); const t=window.setInterval(refreshRooms,5000); return ()=>window.clearInterval(t); }, []);
+  const syncMembers = room => {
+    if (!room) return;
+    const all=[{identity:room.localParticipant.identity,name:room.localParticipant.name||"Sen",local:true},...Array.from(room.remoteParticipants.values()).map(p=>({identity:p.identity,name:p.name||"Gezgin",local:false}))];
+    setMembers(all);
+  };
+  const joinRoom = async () => {
+    if (connecting || session) return;
+    setConnecting(true); setError("");
+    let room;
+    try {
+      const response=await fetch(API_BASE+"/api/v1/anonymous-voice/rooms/join",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({capacity})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.detail||"Odaya katılınamadı.");
+      room=new Room({adaptiveStream:true,dynacast:false});
+      room.on(RoomEvent.ParticipantConnected,()=>syncMembers(room));
+      room.on(RoomEvent.ParticipantDisconnected,()=>syncMembers(room));
+      room.on(RoomEvent.ActiveSpeakersChanged,()=>syncMembers(room));
+      room.on(RoomEvent.TrackSubscribed,(track)=>{const el=track.attach();el.autoplay=true;el.setAttribute("playsinline","");audioRef.current?.appendChild(el);});
+      room.on(RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
+      room.on(RoomEvent.Disconnected,()=>{setLiveRoom(null);setMembers([]);setMicOn(false);});
+      roomRef.current=room;
+      await room.connect(data.url,data.token);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      setSession({roomId:data.room_id,identity:data.identity,alias:data.alias,capacity:data.capacity});
+      setMicOn(true);setLiveRoom(room);syncMembers(room);refreshRooms();
+    } catch(e) {
+      if(room){try{await room.disconnect();}catch{}}
+      roomRef.current=null;
+      setError(e.message||"Ses bağlantısı kurulamadı.");
+    } finally { setConnecting(false); }
+  };
+  const leaveRoom = async () => {
+    const current=session;
+    const room=roomRef.current;
+    roomRef.current=null;setSession(null);setLiveRoom(null);setMembers([]);setMicOn(false);
+    if(room){try{await room.localParticipant.setMicrophoneEnabled(false);await room.disconnect();}catch{}}
+    if(current){await fetch(API_BASE+"/api/v1/anonymous-voice/rooms/leave",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({room_id:current.roomId,identity:current.identity})}).catch(()=>{});}
+    refreshRooms();
+  };
+  useEffect(()=>{
+    if(!session) return undefined;
+    const heartbeat=()=>fetch(API_BASE+"/api/v1/anonymous-voice/rooms/heartbeat",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({room_id:session.roomId,identity:session.identity})}).catch(()=>{});
+    heartbeat();const t=window.setInterval(heartbeat,15000);
+    return ()=>window.clearInterval(t);
+  },[session]);
+  useEffect(()=>()=>{const room=roomRef.current;if(room) room.disconnect();},[]);
+  const toggleMic=async()=>{
+    if(!liveRoom)return;
+    try{const next=!micOn;await liveRoom.localParticipant.setMicrophoneEnabled(next);setMicOn(next);}catch(e){setError("Mikrofon değiştirilemedi. Tarayıcı izinlerini kontrol et.");}
+  };
+  const report=async target=>{
+    const reason=window.prompt("Bu katılımcıyı neden bildiriyorsun? (Kişisel bilgi, taciz, uygunsuz davranış vb.)");
+    if(!reason||!session)return;
+    try{
+      const r=await fetch(API_BASE+"/api/v1/anonymous-voice/rooms/report",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({room_id:session.roomId,target_identity:target,reason})});
+      const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Bildirim gönderilemedi.");setError("Bildirim moderasyon ekibine iletildi.");
+    }catch(e){setError(e.message);}
+  };
+  return <div className="voice-workspace">
+    {!session ? <>
+      <div className="voice-intro"><div><span className="voice-kicker">REALTIME WEBRTC AUDIO</span><h2>SESLİ <em>ODALAR</em></h2><p>Oda kapasitesini seç, uygun odaya katıl. Ses aktarımı LiveKit üzerinden yapılır.</p></div><span className="voice-online"><i/> LIVEKIT AĞI</span></div>
+      <div className="voice-capacity-grid">{[2,3,4].map(size=><button key={size} className={"voice-capacity "+(capacity===size?"selected":"")} onClick={()=>setCapacity(size)}><Users size={20}/><b>{size} KİŞİ</b><small>{size===2?"İkili sohbet":size===3?"Üçlü sohbet":"Dörtlü sohbet"}</small><span>{rooms.filter(r=>r.capacity===size).reduce((n,r)=>n+r.occupancy,0)} / {rooms.filter(r=>r.capacity===size).length*size} KOLTUK</span></button>)}</div>
+      <div className="voice-join-panel"><div><b>{capacity} KİŞİLİK ODA</b><small>Uygun oda varsa katılırsın; yoksa yeni oda açılır. Dolu odaya giriş engellenir.</small></div><button onClick={joinRoom} disabled={connecting}>{connecting?<><RefreshCw className="spin" size={15}/> BAĞLANIYOR</>:<>ODAYA KATIL <ArrowUpRight size={16}/></>}</button></div>
+      <div className="voice-safety-note"><ShieldCheck size={16}/><span>Anonim takma ad kullanılır; güvenlik ve kötüye kullanım incelemesi için platform hesabı sunucuda tutulur. Ses kaydı yapılmaz. Rahatsız edici davranışları bildir.</span></div>
+    </> : <div className="voice-live-panel">
+      <div className="voice-live-top"><span><i/> BAĞLANTI AKTİF</span><b>{session.alias}</b><small>{session.capacity} kişilik oda</small></div>
+      <div className="voice-orbit"><div className="voice-orbit-ring"/><div className="voice-orbit-core"><Volume2 size={31}/><small>LIVE AUDIO</small></div></div>
+      <div className="voice-member-list">{members.map(member=><div key={member.identity} className={"voice-member "+(member.local?"is-local":"")}><span className="voice-member-avatar"><UserRound size={17}/></span><b>{member.name}{member.local?" (Sen)":""}</b>{!member.local&&<button onClick={()=>report(member.identity)} title="Katılımcıyı bildir"><Flag size={14}/></button>}</div>)}</div>
+      <div className="voice-controls"><button className={micOn?"voice-mic-on":"voice-mic-off"} onClick={toggleMic}>{micOn?<Volume2 size={19}/>:<VolumeX size={19}/>} {micOn?"MİKROFONU KAPAT":"MİKROFONU AÇ"}</button><button className="voice-leave" onClick={leaveRoom}><DoorOpen size={18}/> ODADAN AYRIL</button></div>
+    </div>}
+    <div ref={audioRef} className="voice-audio-mount" aria-hidden="true"/>
+    {error&&<div className="voice-error"><AlertCircle size={15}/>{error}</div>}
+  </div>;
 }
 
 function AnonymousChatPage({ user, notify }) {
