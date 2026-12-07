@@ -1826,3 +1826,48 @@ body{
 .database-footnote{display:flex;align-items:flex-start;gap:8px;margin:0;color:#a9919a;font-size:8px;line-height:1.6}
 .database-footnote svg{flex:none;color:#ff91a5}
 @media(max-width:520px){.database-file{align-items:flex-start;flex-wrap:wrap}.database-file-info{min-width:calc(100% - 48px)}.database-file-actions{margin-left:45px}.database-list-head{align-items:flex-end}}
+
+
+/* DELUX PLATFORM SUB-NAVIGATION */
+.nav-sub-link{
+  margin-left:14px!important;
+  width:calc(100% - 14px);
+  padding:9px 10px 9px 13px!important;
+  border-left:1px solid #59316b!important;
+  border-radius:0 7px 7px 0!important;
+  color:#b49bc2!important;
+  font-size:10px!important;
+  letter-spacing:.25px;
+  background:linear-gradient(90deg,#24132d55,transparent 78%)!important;
+}
+.nav-sub-link>svg:first-child{width:14px;height:14px;color:#c77aff}
+.nav-sub-link>svg:last-child{width:12px;height:12px}
+.nav-sub-link:hover,.nav-sub-link.nav-active{
+  color:#f0d8ff!important;
+  border-left-color:#da75ff!important;
+  background:linear-gradient(90deg,#642d7a55,#24132d22 85%)!important;
+  box-shadow:inset 2px 0 #c65aff,0 0 16px #a43bda18!important;
+}
+.workspace-section-mc-server-cheats .workspace-section-empty,
+.workspace-section-steam-cheats .workspace-section-empty,
+.workspace-section-epic-cheats .workspace-section-empty{
+  border-color:#653887;
+  background:
+    radial-gradient(ellipse at 92% 0%,#7d35a326,transparent 42%),
+    linear-gradient(120deg,#191022,#0d0a13 72%);
+}
+.workspace-section-mc-server-cheats .workspace-section-empty span,
+.workspace-section-steam-cheats .workspace-section-empty span,
+.workspace-section-epic-cheats .workspace-section-empty span{
+  border-color:#a957d0;
+  color:#edc7ff;
+  background:#301640;
+  box-shadow:0 0 16px #b34be51f;
+}
+.workspace-section-mc-server-cheats .workspace-section-icon,
+.workspace-section-steam-cheats .workspace-section-icon,
+.workspace-section-epic-cheats .workspace-section-icon{
+  border-color:#8c48af;
+  color:#eac0ff;
+  background:linear-gradient(145deg,#52216c,#23112e);
+}
