@@ -3895,3 +3895,104 @@ button.username-search-tool-card:hover{
 @media(prefers-reduced-motion:reduce){
   .nav-link,.home-nav-card,.tool-card{transition:none!important}
 }
+
+
+/* LEFT SIDEBAR ONLY — fuchsia / neon pink.
+   Main workspace, center background, and boot screen are intentionally untouched. */
+.sidebar{
+  background:
+    radial-gradient(ellipse at 12% 0%,rgba(255,35,173,.20),transparent 44%),
+    radial-gradient(ellipse at 90% 55%,rgba(183,34,147,.10),transparent 48%),
+    linear-gradient(180deg,#260d29 0%,#190d20 58%,#120b19 100%)!important;
+  border-right:1px solid rgba(255,73,191,.55)!important;
+  box-shadow:12px 0 42px rgba(0,0,0,.28),inset -1px 0 rgba(255,86,201,.12),0 0 24px rgba(255,37,170,.08)!important;
+}
+.sidebar .brand-mark{
+  color:#ffb1e9!important;
+  border-color:#ff4bc4!important;
+  background:linear-gradient(145deg,#94166f,#501b67 70%,#301443)!important;
+  box-shadow:0 0 18px rgba(255,48,183,.38),inset 0 0 15px rgba(255,117,216,.16)!important;
+}
+.sidebar .brand b{color:#fff0fb!important;text-shadow:0 0 9px rgba(255,80,191,.24)}
+.sidebar .brand em{
+  color:#ff69cc!important;
+  text-shadow:0 0 6px rgba(255,57,191,.9),0 0 15px rgba(255,40,173,.65),0 0 26px rgba(255,35,160,.30)!important;
+}
+.sidebar .brand small,.sidebar .nav-caption{
+  color:#d39ac7!important;
+  text-shadow:0 0 8px rgba(255,87,199,.14);
+}
+.sidebar .sidebar-status{
+  border-color:rgba(255,74,191,.38)!important;
+  background:linear-gradient(100deg,rgba(108,24,89,.48),rgba(39,17,52,.72))!important;
+  color:#e0b2d7!important;
+  box-shadow:inset 0 0 17px rgba(255,52,183,.06),0 0 14px rgba(255,53,176,.08)!important;
+}
+.sidebar .sidebar-status b{color:#ff9bdd!important;text-shadow:0 0 8px #ff48c4}
+.sidebar .sidebar-status .live-dot,.sidebar .live-dot{
+  background:#ff65ca!important;
+  box-shadow:0 0 7px #ff65ca,0 0 15px rgba(255,42,184,.85)!important;
+}
+.sidebar .nav-link{
+  color:#edc0df!important;
+  border:1px solid transparent!important;
+  text-shadow:0 0 7px rgba(255,83,194,.15);
+  transition:background .18s,border-color .18s,color .18s,box-shadow .18s,text-shadow .18s!important;
+}
+.sidebar .nav-link>svg:first-child{
+  color:#ff8bd7!important;
+  filter:drop-shadow(0 0 4px rgba(255,69,190,.36));
+}
+.sidebar .nav-link:hover,.sidebar .nav-link.nav-active{
+  color:#fff2fb!important;
+  border-color:rgba(255,86,196,.27)!important;
+  background:linear-gradient(90deg,rgba(196,31,139,.37),rgba(94,27,109,.24) 75%,rgba(42,18,56,.12))!important;
+  text-shadow:0 0 7px rgba(255,93,198,.68),0 0 16px rgba(255,61,176,.28)!important;
+  box-shadow:inset 2px 0 #ff5bc6,0 0 16px rgba(255,55,180,.13)!important;
+}
+.sidebar .nav-link:hover>svg:first-child,.sidebar .nav-link.nav-active>svg:first-child{
+  color:#ffc1ec!important;
+  filter:drop-shadow(0 0 5px #ff4ac1) drop-shadow(0 0 10px rgba(255,65,180,.55))!important;
+}
+.sidebar .nav-sub-link{
+  color:#e9a9d7!important;
+  border-left:1px solid rgba(255,100,205,.58)!important;
+  background:linear-gradient(90deg,rgba(146,30,119,.20),transparent 86%)!important;
+}
+.sidebar .nav-sub-link>svg:first-child{color:#ff9cdd!important}
+.sidebar .nav-sub-link:hover,.sidebar .nav-sub-link.nav-active{
+  color:#fff1fb!important;
+  border-left-color:#ff69cf!important;
+  background:linear-gradient(90deg,rgba(194,37,143,.34),rgba(95,27,111,.16) 88%)!important;
+  box-shadow:inset 2px 0 #ff6bcf,0 0 13px rgba(255,67,187,.12)!important;
+}
+/* Keep VIP yellow as requested earlier; only strengthen its neon glow on the pink sidebar. */
+.sidebar .nav-link.nav-vip-link,
+.sidebar .nav-link.nav-vip-link>span{
+  color:#fff06b!important;
+  text-shadow:0 0 5px #ffe75c,0 0 13px rgba(255,216,48,.88),0 0 25px rgba(255,194,24,.53)!important;
+  border-left-color:#ffe45c!important;
+  background:linear-gradient(90deg,rgba(183,133,19,.22),rgba(79,52,12,.08) 88%)!important;
+}
+.sidebar .nav-link.nav-vip-link>svg:first-child{
+  color:#ffe45c!important;
+  filter:drop-shadow(0 0 5px #ffdf43) drop-shadow(0 0 10px rgba(255,202,39,.80))!important;
+}
+.sidebar .nav-link.nav-vip-link:hover,.sidebar .nav-link.nav-vip-link.nav-active{
+  color:#fff8bc!important;
+  background:linear-gradient(90deg,rgba(211,157,25,.37),rgba(105,72,13,.13) 88%)!important;
+  box-shadow:inset 2px 0 #ffe45c,0 0 18px rgba(255,205,40,.22)!important;
+}
+.sidebar .sidebar-bottom{
+  border-color:rgba(255,78,190,.36)!important;
+  background:linear-gradient(130deg,rgba(104,25,88,.48),rgba(41,18,54,.82))!important;
+}
+.sidebar .mini-shield,.sidebar .sidebar-bottom b{
+  color:#ff9bdc!important;
+  text-shadow:0 0 9px rgba(255,72,189,.43);
+}
+.sidebar .sidebar-bottom small,.sidebar .side-version{color:#bd91b7!important}
+.sidebar .side-version span{color:#ff92d8!important}
+@media(prefers-reduced-motion:reduce){
+  .sidebar .nav-link{transition:none!important}
+}
