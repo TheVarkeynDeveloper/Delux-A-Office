@@ -180,7 +180,7 @@ function App() {
   const canViewLocal = !["member", "vip"].includes(user?.role);
   const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
-    ["home", "Kontrol Merkezi", LayoutDashboard],
+    ["home", "Ana Sayfa", LayoutDashboard],
     ["database", "DATABASE", Database],
     ["tools", "Tool Kütüphanesi", Cpu],
     ["tools-platform", "TOOLLAR", Wrench],
@@ -217,7 +217,7 @@ function App() {
       access={accessType}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
-      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); setAuthState("authenticated"); }}
+      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPage("home"); setSelected(""); setPortal("open"); setAuthState("authenticated"); }}
     />;
   }
 
@@ -258,7 +258,7 @@ function App() {
       </header>
 
       <section className="page-content">
-        {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal}/>}
+        {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
         {page === "database" && <DatabasePage notify={setToast}/>}
@@ -541,7 +541,7 @@ function DeveloperPage({ apiState }) {
   </div>;
 }
 
-function HomePage({ apiState, openTool, setPage, canViewLocal }) {
+function HomePage({ apiState, openTool, setPage, canViewLocal, navItems = [] }) {
   const apiLabel = apiState === "online" ? "ÇEVRİMİÇİ" : apiState === "checking" ? "KONTROL EDİLİYOR" : "UYKUDA";
   return <div className="home-dashboard">
     <section className="home-welcome">
@@ -581,6 +581,21 @@ function HomePage({ apiState, openTool, setPage, canViewLocal }) {
     </div>
     <div className="tool-grid home-tool-grid">
       {TOOLS.slice(0, 3).map(t => <ToolCard key={t.id} tool={t} onClick={() => openTool(t.id)}/>)}
+    </div>
+    <div className="home-section-heading home-nav-heading">
+      <div><div className="eyebrow">PLATFORM / NAVIGATION</div><h2>Çalışma alanların</h2><p>Sol menüdeki bütün bölümlere buradan tek dokunuşla ulaş.</p></div>
+      <span className="home-nav-count">{navItems.filter(([id]) => id !== "home").length} BÖLÜM</span>
+    </div>
+    <div className="home-nav-grid">
+      {navItems.filter(([id]) => id !== "home").map(([id, label, Icon], index) => (
+        <button className="home-nav-card" key={id} onClick={() => { setPage(id); window.scrollTo({top:0,behavior:"smooth"}); }}>
+          <span className="home-nav-index">{String(index + 1).padStart(2,"0")}</span>
+          <span className="home-nav-icon"><Icon size={19}/></span>
+          <b>{label}</b>
+          <small>{id.includes("cheats") ? "OYUN / TEK OYUNCULU" : id.includes("tools") || id.includes("termux") || id.includes("python") ? "ARAÇLAR VE YARDIMCILAR" : id === "support" ? "DESTEK VE TALEPLER" : id === "database" ? "KİŞİSEL DOSYA ALANI" : id === "store" ? "ÜYELİK VE MAĞAZA" : "ÇALIŞMA ALANI"}</small>
+          <span className="home-nav-open"><ArrowUpRight size={15}/></span>
+        </button>
+      ))}
     </div>
     <div className="home-footnote"><Shield size={15}/><span>Yalnızca izinli güvenlik kontrolleri. Yerel araç verileri bu tarayıcıda saklanır.</span></div>
   </div>;
