@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import os
 import socket
 import ssl
@@ -95,6 +96,374 @@ class InspectRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     url: str = Field(min_length=8, max_length=2048)
     authorized: bool
+
+
+class SiteAuditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=8, max_length=2048)
+    authorized: bool
+
+
+MAX_AUDIT_HTML_BYTES = 512 * 1024
+
+
+def _site_audit_display_url(value: str) -> str:
+    parsed = urlsplit(value)
+    # Query strings and fragments are omitted so tokens in URLs never enter the report.
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", "", ""))
+
+
+def detect_site_signals(headers: dict[str, str], html_text: str) -> dict:
+    values = {str(key).lower(): str(value).lower() for key, value in headers.items()}
+    body = (html_text or "").lower()
+    cookies = values.get("set-cookie", "")
+    cloudflare_evidence = []
+    if "cloudflare" in values.get("server", ""):
+        cloudflare_evidence.append("Server başlığında Cloudflare")
+    for key in ("cf-ray", "cf-cache-status", "cf-mitigated"):
+        if values.get(key):
+            cloudflare_evidence.append(key)
+    if any(marker in cookies for marker in ("__cf_bm", "cf_clearance", "_cfuvid")):
+        cloudflare_evidence.append("Cloudflare cookie işareti")
+    if "cdn-cgi/challenge-platform" in body or "challenges.cloudflare.com" in body:
+        cloudflare_evidence.append("Cloudflare challenge kaynak işareti")
+
+    waf_name = None
+    waf_evidence = []
+    if cloudflare_evidence:
+        waf_name = "Cloudflare"
+        waf_evidence = cloudflare_evidence
+    elif values.get("x-sucuri-id") or values.get("x-sucuri-cache"):
+        waf_name = "Sucuri"
+        waf_evidence = ["Sucuri yanıt başlığı"]
+    elif values.get("x-iinfo") or "incap_ses" in cookies or "visid_incap" in cookies:
+        waf_name = "Imperva"
+        waf_evidence = ["Imperva yanıt/cookie işareti"]
+    elif "akamai" in values.get("server", "") or "akamai" in values.get("x-cache", ""):
+        waf_name = "Akamai (CDN/WAF işareti)"
+        waf_evidence = ["Akamai sunucu/önbellek başlığı"]
+    elif values.get("x-cdn") or values.get("x-cache"):
+        waf_name = "CDN/proxy işareti"
+        waf_evidence = ["CDN/önbellek yanıt başlığı"]
+
+    captcha_providers = []
+    if any(marker in body for marker in (
+        "challenges.cloudflare.com/turnstile", "cf-turnstile", "data-sitekey"
+    )):
+        if "Cloudflare Turnstile" not in captcha_providers and (
+            "challenges.cloudflare.com/turnstile" in body or "cf-turnstile" in body
+        ):
+            captcha_providers.append("Cloudflare Turnstile")
+    if any(marker in body for marker in (
+        "google.com/recaptcha", "g-recaptcha", "grecaptcha"
+    )):
+        captcha_providers.append("Google reCAPTCHA")
+    if any(marker in body for marker in (
+        "hcaptcha.com/1/api.js", "h-captcha", "hcaptcha"
+    )):
+        captcha_providers.append("hCaptcha")
+    if not captcha_providers and "captcha" in body:
+        captcha_providers.append("Genel CAPTCHA metni/işareti")
+
+    return {
+        "cloudflare": {
+            "detected": bool(cloudflare_evidence),
+            "confidence": "Yüksek" if any(item in cloudflare_evidence for item in ("cf-ray", "Server başlığında Cloudflare")) else ("Orta" if cloudflare_evidence else "Tespit edilemedi"),
+            "evidence": cloudflare_evidence,
+        },
+        "waf": {
+            "detected": bool(waf_name),
+            "name": waf_name or "Yanıtta belirgin WAF/CDN imzası bulunamadı",
+            "evidence": waf_evidence,
+        },
+        "captcha": {
+            "detected": bool(captcha_providers),
+            "providers": captcha_providers,
+            "scope": "Yalnızca istenen HTML yanıtında görünen istemci tarafı işaretleri.",
+        },
+    }
+
+
+def build_site_audit_checks(
+    final_url: str,
+    headers: dict[str, str],
+    cookie_headers: list[str],
+    tls_info: dict | None,
+) -> list[dict]:
+    values = {str(key).lower(): str(value) for key, value in headers.items()}
+    checks = []
+
+    def add(name: str, status: str, severity: str, detail: str, recommendation: str):
+        checks.append({
+            "name": name,
+            "status": status,
+            "severity": severity,
+            "detail": detail,
+            "recommendation": recommendation,
+        })
+
+    https = urlsplit(final_url).scheme == "https"
+    add(
+        "HTTPS bağlantısı",
+        "pass" if https else "warning",
+        "high" if not https else "info",
+        "Hedef HTTPS üzerinden yanıt verdi." if https else "Hedef HTTP üzerinden yanıt verdi; trafik şifrelenmiyor.",
+        "Giriş ve hassas veri taşıyan tüm sayfalarda HTTPS kullan ve HTTP'yi HTTPS'e yönlendir.",
+    )
+
+    hsts = values.get("strict-transport-security")
+    if https:
+        add(
+            "Strict-Transport-Security",
+            "pass" if hsts else "warning",
+            "info" if hsts else "medium",
+            "HSTS başlığı bulundu." if hsts else "HTTPS yanıtında HSTS başlığı bulunamadı.",
+            "Uygun bir max-age değeriyle HSTS ekle; alt alan adlarını dahil etmeden önce yapılandırmayı doğrula.",
+        )
+    else:
+        add("Strict-Transport-Security", "not_applicable", "info", "Hedef HTTPS kullanmadığı için HSTS değerlendirilemedi.", "Önce HTTPS'i etkinleştir.")
+
+    csp = values.get("content-security-policy", "")
+    if not csp:
+        add("Content-Security-Policy", "warning", "medium", "CSP başlığı bulunamadı.", "Uygulamanın kaynaklarına uygun bir Content-Security-Policy tanımla.")
+    elif "'unsafe-eval'" in csp.lower() or "'unsafe-inline'" in csp.lower():
+        add("Content-Security-Policy", "warning", "low", "CSP mevcut ancak unsafe-inline/unsafe-eval gibi gevşek yönergeler içeriyor.", "Mümkünse nonce/hash tabanlı yönergelere geç ve gevşek kaynak izinlerini azalt.")
+    else:
+        add("Content-Security-Policy", "pass", "info", "CSP başlığı bulundu.", "Kaynak izinlerini uygulama ihtiyaçlarına göre düzenli olarak gözden geçir.")
+
+    for header, label, recommendation in (
+        ("x-content-type-options", "X-Content-Type-Options", "nosniff değerini ayarla."),
+        ("referrer-policy", "Referrer-Policy", "Uygun bir Referrer-Policy değeri belirle."),
+        ("permissions-policy", "Permissions-Policy", "Kullanılmayan tarayıcı özelliklerini sınırla."),
+    ):
+        present = bool(values.get(header))
+        add(label, "pass" if present else "warning", "info" if present else "low",
+            f"{label} başlığı bulundu." if present else f"{label} başlığı bulunamadı.", recommendation)
+
+    x_frame = values.get("x-frame-options")
+    csp_frames = "frame-ancestors" in csp.lower()
+    if x_frame or csp_frames:
+        add("Çerçeveleme koruması", "pass", "info", "X-Frame-Options veya CSP frame-ancestors yönergesi bulundu.", "İzin verilen üst çerçeveleri yalnızca ihtiyaç duyulan kaynaklarla sınırla.")
+    else:
+        add("Çerçeveleme koruması", "warning", "low", "X-Frame-Options ve CSP frame-ancestors işareti bulunamadı.", "Clickjacking riskini azaltmak için CSP frame-ancestors veya X-Frame-Options yapılandır.")
+
+    allow_origin = values.get("access-control-allow-origin", "").strip()
+    allow_credentials = values.get("access-control-allow-credentials", "").strip().lower()
+    if allow_origin == "*":
+        add("CORS kapsamı", "warning", "medium", "Yanıt Access-Control-Allow-Origin: * döndürüyor. Bu tek başına güvenlik açığı olduğunu kanıtlamaz.", "Hassas yanıtları yalnızca gerekli origin'lere aç; herkese açık kaynaklarda wildcard kullanımını bilinçli değerlendir.")
+    elif allow_origin:
+        add("CORS kapsamı", "info", "info", f"Yanıtta CORS origin değeri görüldü: {allow_origin[:180]}.", "İzin verilen origin listesinin beklenen alan adlarıyla sınırlı olduğunu doğrula.")
+    else:
+        add("CORS kapsamı", "pass", "info", "Bu GET yanıtında Access-Control-Allow-Origin başlığı bulunamadı.", "CORS davranışı Origin başlığıyla yapılan ayrı tarayıcı testi olmadan bütünüyle doğrulanamaz.")
+    if allow_origin == "*" and allow_credentials == "true":
+        add("CORS credentials kombinasyonu", "info", "info", "Wildcard origin ve credentials=true birlikte gönderiliyor; modern tarayıcılar bu kombinasyonu credential'lı yanıtlar için kabul etmez.", "CORS politikasını uygulamanın gerçek ihtiyaçlarına göre kontrol et.")
+
+    server = values.get("server") or values.get("x-powered-by")
+    if server:
+        add("Sunucu teknolojisi açıklaması", "warning", "low", f"Yanıt teknolojiyi belirten bir başlık içeriyor: {server[:160]}.", "Gereksiz ürün/sürüm ayrıntılarını yanıt başlıklarından kaldır.")
+    else:
+        add("Sunucu teknolojisi açıklaması", "pass", "info", "İncelenen yanıtta belirgin Server/X-Powered-By değeri yok.", "Diğer hata sayfalarının ve alt alan adlarının da aynı davranışı kullandığını ayrıca kontrol et.")
+
+    if tls_info:
+        version = str(tls_info.get("version") or "")
+        outdated = version in {"TLSv1", "TLSv1.0", "TLSv1.1", "SSLv3", "SSLv2"}
+        add("TLS protokolü", "warning" if outdated else "pass", "high" if outdated else "info",
+            f"Bağlantıda {version or 'bilinmeyen TLS sürümü'} görüşüldü.",
+            "TLS 1.2 veya TLS 1.3 kullan; eski protokolleri devre dışı bırak.")
+    elif https:
+        add("TLS protokolü", "info", "info", "TLS ayrıntısı bağlantı yanıtından alınamadı.", "Sertifika ve protokol ayrıntılarını ayrı bir TLS testinde doğrula.")
+
+    if cookie_headers:
+        cookie_issues = []
+        for index, cookie in enumerate(cookie_headers, 1):
+            lower = cookie.lower()
+            missing = []
+            if https and "secure" not in lower:
+                missing.append("Secure")
+            if "httponly" not in lower:
+                missing.append("HttpOnly")
+            if "samesite=" not in lower:
+                missing.append("SameSite")
+            if missing:
+                cookie_issues.append(f"Çerez {index}: {', '.join(missing)} eksik")
+        add("Cookie güvenlik bayrakları", "warning" if cookie_issues else "pass", "low" if cookie_issues else "info",
+            "; ".join(cookie_issues) if cookie_issues else "Yanıttaki tüm Set-Cookie değerlerinde temel güvenlik bayrakları görüldü.",
+            "Oturum çerezlerinde Secure, HttpOnly ve uygun SameSite değerlerini kullan. Her çerez için gereklilik farklı olabilir.")
+    else:
+        add("Cookie güvenlik bayrakları", "info", "info", "İncelenen yanıtta Set-Cookie başlığı yok.", "Oturum açılmış sayfalar incelenmediği için kimlik doğrulama çerezleri hakkında sonuç çıkarılamaz.")
+
+    return checks
+
+
+async def _site_audit_event_stream(initial_url: str):
+    def event(payload: dict) -> str:
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\\n"
+
+    try:
+        parsed = urlsplit(initial_url)
+        host = parsed.hostname
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        yield event({"type": "progress", "percent": 1, "stage": "Adres biçimi ve izin kapsamı doğrulandı."})
+
+        yield event({"type": "progress", "percent": 7, "stage": "DNS A/AAAA kayıtları çözümleniyor."})
+        dns_resolver = PublicOnlyResolver()
+        dns_records = await dns_resolver.resolve(host, port)
+        dns_addresses = []
+        for record in dns_records:
+            address = record.get("host")
+            family = "IPv6" if record.get("family") == socket.AF_INET6 else "IPv4"
+            item = {"address": address, "type": family}
+            if item not in dns_addresses:
+                dns_addresses.append(item)
+        yield event({"type": "progress", "percent": 19, "stage": "DNS çözümlemesi tamamlandı; özel ağ hedefi reddedildi."})
+
+        yield event({"type": "progress", "percent": 22, "stage": "Sınırlı HTTP GET isteği gönderiliyor."})
+        current_url = initial_url
+        redirect_chain = []
+        final_status = None
+        response_headers = {}
+        cookie_headers = []
+        tls_info = None
+        html_text = ""
+        html_truncated = False
+        response_content_type = ""
+        timeout = aiohttp.ClientTimeout(total=12, connect=5, sock_read=6)
+        connector = aiohttp.TCPConnector(
+            resolver=PublicOnlyResolver(),
+            use_dns_cache=False,
+            ssl=ssl.create_default_context(),
+            limit=1,
+        )
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=timeout,
+            trust_env=False,
+            cookie_jar=aiohttp.DummyCookieJar(),
+            headers={"User-Agent": "Delux-Site-Security-Auditor/1.0", "Accept": "text/html,application/xhtml+xml,*/*;q=0.5"},
+        ) as session:
+            while True:
+                current_url = validate_public_url(current_url)
+                async with session.get(current_url, allow_redirects=False) as response:
+                    final_status = response.status
+                    location = response.headers.get("Location")
+                    if final_status in {301, 302, 303, 307, 308} and location:
+                        if len(redirect_chain) >= MAX_REDIRECTS:
+                            raise ValueError("Yönlendirme sınırı aşıldı.")
+                        redirect_chain.append({
+                            "status": final_status,
+                            "url": _site_audit_display_url(current_url),
+                        })
+                        current_url = urljoin(current_url, location)
+                        continue
+
+                    response_headers = {key.lower(): value[:1000] for key, value in response.headers.items()}
+                    cookie_headers = [value[:2000] for value in response.headers.getall("Set-Cookie", [])[:20]]
+                    tls_info = safe_tls_info(response)
+                    response_content_type = response.headers.get("Content-Type", "")[:180]
+                    if "text/html" in response_content_type.lower() or "application/xhtml+xml" in response_content_type.lower():
+                        collected = bytearray()
+                        async for chunk in response.content.iter_chunked(16 * 1024):
+                            remaining = MAX_AUDIT_HTML_BYTES - len(collected)
+                            if remaining <= 0:
+                                html_truncated = True
+                                break
+                            collected.extend(chunk[:remaining])
+                            if len(chunk) > remaining or len(collected) >= MAX_AUDIT_HTML_BYTES:
+                                html_truncated = True
+                                break
+                        charset = response.charset or "utf-8"
+                        html_text = bytes(collected).decode(charset, errors="replace")
+                    break
+
+        yield event({"type": "progress", "percent": 44, "stage": "HTTP yanıtı ve yönlendirme zinciri alındı."})
+        yield event({"type": "progress", "percent": 58, "stage": "TLS oturum bilgisi ve sertifika yanıtı incelendi."})
+
+        headers_for_checks = dict(response_headers)
+        if cookie_headers:
+            headers_for_checks["set-cookie"] = "; ".join(cookie_headers)
+        checks = build_site_audit_checks(current_url, headers_for_checks, cookie_headers, tls_info)
+        yield event({"type": "progress", "percent": 75, "stage": "Güvenlik başlıkları, CORS ve cookie ayarları değerlendirildi."})
+
+        signals = detect_site_signals(headers_for_checks, html_text)
+        yield event({"type": "progress", "percent": 88, "stage": "Cloudflare/WAF ve görünen CAPTCHA işaretleri kontrol edildi."})
+
+        findings = [item for item in checks if item["status"] == "warning"]
+        high_count = sum(1 for item in findings if item["severity"] == "high")
+        medium_count = sum(1 for item in findings if item["severity"] == "medium")
+        if high_count:
+            risk_level = "HIGH"
+        elif medium_count:
+            risk_level = "MEDIUM"
+        elif findings:
+            risk_level = "LOW"
+        else:
+            risk_level = "NO_OBVIOUS_CONFIG_ISSUES"
+        score = evaluate_headers(headers_for_checks)[1]
+        result = {
+            "target": _site_audit_display_url(initial_url),
+            "final_url": _site_audit_display_url(current_url),
+            "status_code": final_status,
+            "redirects": redirect_chain,
+            "redirect_count": len(redirect_chain),
+            "dns": dns_addresses,
+            "content_type": response_content_type,
+            "html_inspected_bytes": len(html_text.encode("utf-8", errors="ignore")),
+            "html_truncated": html_truncated,
+            "tls": tls_info,
+            "header_score": score,
+            "checks": checks,
+            "findings": findings,
+            "finding_counts": {
+                "high": high_count,
+                "medium": medium_count,
+                "low": sum(1 for item in findings if item["severity"] == "low"),
+            },
+            "risk_level": risk_level,
+            "signals": signals,
+            "headers": {
+                key: value for key, value in response_headers.items()
+                if key not in {"set-cookie", "www-authenticate"}
+            },
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+            "scope": {
+                "method": "GET only",
+                "redirect_limit": MAX_REDIRECTS,
+                "html_limit_bytes": MAX_AUDIT_HTML_BYTES,
+                "authenticated_pages": False,
+                "forms_submitted": False,
+                "ports_scanned": False,
+                "payloads_sent": False,
+                "note": "Bu rapor dışarıdan görülen sınırlı yapılandırma işaretlerini gösterir; uygulama açıklarını sömüren veya kodu test eden tam kapsamlı pentest değildir.",
+            },
+        }
+        yield event({"type": "progress", "percent": 100, "stage": "Rapor oluşturuldu; tarama tamamlandı."})
+        yield event({"type": "result", "data": result})
+    except HTTPException as exc:
+        yield event({"type": "error", "message": exc.detail})
+    except asyncio.TimeoutError:
+        yield event({"type": "error", "message": "Hedef yanıt vermedi veya zaman aşımına uğradı."})
+    except (aiohttp.ClientError, OSError, ssl.SSLError, ValueError) as exc:
+        message = str(exc)
+        if "Özel veya yerel" in message or "Genel erişime" in message:
+            message = "Özel veya yerel ağ adreslerine erişim güvenlik nedeniyle engellendi."
+        elif "yönlendirme" in message.lower():
+            message = "Yönlendirme sınırı aşıldı."
+        else:
+            message = "Hedefe güvenli HTTP/TLS bağlantısı kurulamadı."
+        yield event({"type": "error", "message": message})
+
+
+@app.post("/api/v1/site-audit")
+async def site_security_audit(request: Request, payload: SiteAuditRequest, user=Depends(current_user)):
+    if payload.authorized is not True:
+        raise HTTPException(status_code=403, detail="Yalnızca açıkça izin verilen hedefler kontrol edilebilir.")
+    current_url = validate_public_url(payload.url)
+    await _enforce_network_limit(request, "site-audit", limit=3, window=60)
+    return StreamingResponse(
+        _site_audit_event_stream(current_url),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Pragma": "no-cache"},
+    )
 
 
 class PublicOnlyResolver(aiohttp.abc.AbstractResolver):
