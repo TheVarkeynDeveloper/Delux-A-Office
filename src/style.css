@@ -699,14 +699,6 @@ body{
 .auth-switch button{border:0;background:none;color:#e3a0ff;font-weight:800;padding:4px 5px}
 .auth-switch button:hover{color:#fff;text-shadow:0 0 10px #cf49ff}
 .auth-error{border:1px solid #9b3651;background:#2b101b;color:#ffb3c2;padding:10px;border-radius:7px;font-size:9px;line-height:1.5}
-.math-captcha{display:block;font:8px 'DM Mono';letter-spacing:1px;color:#cbb8d3}
-.auth-captcha{border:1px solid #4b3458;background:#100b16;border-radius:7px;padding:12px;color:#cdb8d6}
-.auth-captcha small{display:block;font:8px 'DM Mono';letter-spacing:1px;margin-bottom:9px}
-.auth-captcha iframe{max-width:100%}
-.totp-setup{display:flex;flex-direction:column;align-items:center;gap:9px;margin:7px auto 17px;padding:13px;border:1px solid #50305e;border-radius:10px;background:#100b16;width:min(260px,100%)}
-.totp-setup img{width:155px;height:155px;image-rendering:pixelated;background:#fff;padding:7px;border-radius:5px}
-.totp-setup small{font:8px 'DM Mono';letter-spacing:1px;color:#bca8c8}
-.totp-setup code{font:10px 'DM Mono';letter-spacing:1px;color:#f0b4ff;overflow-wrap:anywhere;text-align:center}
 .signed-user{font:9px 'DM Mono';letter-spacing:.7px;color:#e7a5ff}
 .logout-mini{border:1px solid #63314c;background:#1d0c17;color:#ff9db3;border-radius:5px;padding:7px 9px;font:8px 'DM Mono';letter-spacing:1px}
 .logout-mini:hover{background:#3b1025;box-shadow:0 0 13px #ff416b33}
@@ -715,7 +707,6 @@ body{
   .logout-mini{padding:6px 7px;font-size:7px}
   .entry-login-card{min-height:0}
   .entry-login-form{gap:2px}
-  .auth-captcha{overflow:hidden}
 }
 
 
