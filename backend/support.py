@@ -145,6 +145,7 @@ async def init_support() -> None:
         await conn.execute("CREATE INDEX IF NOT EXISTS support_attachments_message_idx ON delux_auth.support_attachments(message_id)")
         await conn.execute("CREATE INDEX IF NOT EXISTS support_notifications_unread_idx ON delux_auth.support_notifications(recipient_id, created_at DESC) WHERE read_at IS NULL")
         await conn.execute("CREATE INDEX IF NOT EXISTS support_notifications_ticket_idx ON delux_auth.support_notifications(ticket_id, recipient_id)")
+        await conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS support_notifications_new_ticket_once_idx ON delux_auth.support_notifications(recipient_id, ticket_id) WHERE notification_type='new_ticket'")
 
 
 def _parse_ticket_id(raw_id: str) -> UUID:
@@ -179,9 +180,32 @@ async def _store_attachments(conn, message_id: int, user_id: UUID, attachments: 
         )
 
 
+
+async def _backfill_open_ticket_notifications(user_id: UUID) -> None:
+    """Make already-open tickets visible to staff accounts created after the tickets."""
+    await _db().execute(
+        """INSERT INTO delux_auth.support_notifications
+           (recipient_id, ticket_id, notification_type, title, body)
+           SELECT $1, t.id, 'new_ticket',
+                  'Açık destek talebi #' || t.ticket_number,
+                  left(t.subject, 220)
+           FROM delux_auth.support_tickets t
+           WHERE t.status IN ('open','in_progress','waiting_user')
+             AND NOT EXISTS (
+                 SELECT 1 FROM delux_auth.support_notifications n
+                 WHERE n.recipient_id=$1 AND n.ticket_id=t.id
+                   AND n.notification_type='new_ticket'
+             )
+           ON CONFLICT (recipient_id, ticket_id)
+             WHERE notification_type='new_ticket' DO NOTHING""",
+        user_id,
+    )
+
+
 @router.get("/notifications/unread-count")
 async def unread_count(user=Depends(current_user)):
     _require_operator(user)
+    await _backfill_open_ticket_notifications(user["id"])
     count = await _db().fetchval(
         "SELECT count(*) FROM delux_auth.support_notifications WHERE recipient_id=$1 AND read_at IS NULL",
         user["id"],
@@ -192,6 +216,7 @@ async def unread_count(user=Depends(current_user)):
 @router.get("/notifications")
 async def list_notifications(user=Depends(current_user)):
     _require_operator(user)
+    await _backfill_open_ticket_notifications(user["id"])
     rows = await _db().fetch(
         """SELECT n.id, n.ticket_id, t.ticket_number, n.notification_type,
                   n.title, n.body, n.created_at, n.read_at
