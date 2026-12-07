@@ -526,7 +526,8 @@ function CrosshairStudio({ notify }) {
     if (config.outline) { ctx.strokeStyle = "#111111"; ctx.lineWidth = t + 3; drawSegments(); }
     ctx.strokeStyle = c; ctx.lineWidth = t; drawSegments();
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(128,128,Math.max(1,t/2),0,Math.PI*2); ctx.fill();
-    const link = document.createElement("a"); link.download = "delux-crosshair.png"; link.href = canvas.toDataURL("image/png"); link.click();
+    const link = document.createElement("a"); link.download = "delux-crosshair.png";
+    const exportUrl = canvas.toDataURL("image/png"); link.href = exportUrl; link.click();
     notify("Nişangâh PNG olarak dışa aktarıldı.");
   }
   return <div className="work-card">
