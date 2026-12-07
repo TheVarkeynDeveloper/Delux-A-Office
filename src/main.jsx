@@ -25,6 +25,7 @@ const TOOLS = [
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
   { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." },
+  { id: "python-analyzer", name: "PYTHON CODE ANALYZER", category: "Kod", type: "ONLINE", icon: FileCode2, description: "PY dosyalarını AST ve Pyflakes ile analiz et; hataları satır/sütun bazında, düzeltme önerileri ve kalite puanıyla görüntüle." },
   { id: "username-search", name: "KULLANICI ADI ARA", category: "Araştırma", type: "ONLINE", icon: Search, description: "Seçili platformlarda herkese açık profil bağlantılarını gerçek HTTP kontrolleriyle araştır; özel iletişim bilgilerini toplamaz." }
 ];
 
@@ -730,6 +731,7 @@ function ToolsPage({ tools, search, setSearch, category, setCategory, selected, 
     {selected === "crosshair" && <CrosshairStudio notify={notify}/>}
     {selected === "mods" && <ModOrganizer notify={notify}/>}
     {selected === "username-search" && <UsernameSearch/>}
+    {selected === "python-analyzer" && <PythonCodeAnalyzer notify={notify}/>}
   </div>;
 
   return <>
@@ -2393,7 +2395,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "PYTHON / TOOLKIT",
     title: "Python Toolları",
     description: "Python tabanlı yardımcı araçların kategorisi.",
-    tools: ["username-search"]
+    tools: ["python-analyzer", "username-search"]
   },
   "termux-tools": {
     eyebrow: "TERMUX / TOOLKIT",
@@ -2500,6 +2502,189 @@ function Storefront() {
     </div>
   </div>;
 }
+
+
+
+function PythonCodeAnalyzer({ notify }) {
+  const [filename, setFilename] = useState("script.py");
+  const [source, setSource] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef(null);
+  const sourceLines = source.split("\n");
+  const findings = result?.findings || [];
+  const visibleFindings = findings.filter(item => filter === "all" || item.severity === filter);
+
+  async function loadPythonFile(file) {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".py")) {
+      setError("Yalnızca .py uzantılı Python dosyaları destekleniyor.");
+      return;
+    }
+    if (file.size > 300 * 1024) {
+      setError("Dosya boyutu 300 KB sınırını aşıyor.");
+      return;
+    }
+    try {
+      const text = await file.text();
+      setFilename(file.name);
+      setSource(text.replace(/^\uFEFF/, ""));
+      setResult(null);
+      setError("");
+      setFilter("all");
+    } catch {
+      setError("Dosya okunamadı. UTF-8 kodlamalı bir .py dosyası seç.");
+    }
+  }
+
+  async function analyze(event) {
+    event?.preventDefault?.();
+    if (!source.trim()) {
+      setError("Önce bir .py dosyası yükle veya kodu editöre yapıştır.");
+      return;
+    }
+    if (!filename.toLowerCase().endsWith(".py")) {
+      setError("Dosya adı .py uzantılı olmalı.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setResult(null);
+    setFilter("all");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/python/analyze", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ filename, source })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.detail || "Python analizi tamamlanamadı.");
+      setResult(body);
+      notify("Python kod analizi tamamlandı.");
+    } catch (err) {
+      setError(err?.message || "Analiz servisine ulaşılamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const score = Number(result?.score ?? 0);
+  const scoreTone = score >= 8 ? "good" : score >= 5 ? "medium" : "bad";
+
+  return <div className="python-analyzer-shell">
+    <div className="python-analyzer-hero">
+      <div className="python-analyzer-hero-copy">
+        <span className="python-analyzer-kicker"><span className="python-analyzer-live-dot"/> STATIC ANALYSIS ENGINE / PYTHON</span>
+        <h2>Kodunun <i>röntgenini</i> çek.</h2>
+        <p>Python dosyanı yükle. Sözdizimi, isim/import hataları, hata yönetimi, güvenlik riskleri ve kod kalitesi gerçek analiz motorlarıyla incelensin.</p>
+        <div className="python-analyzer-engine-tags"><span>PYTHON AST</span><span>PYFLAKES</span><span>QUALITY RULES</span></div>
+      </div>
+      <div className="python-analyzer-orb"><div className="python-analyzer-orb-core"><FileCode2 size={38}/></div><span className="orbit orbit-one"/><span className="orbit orbit-two"/></div>
+    </div>
+
+    <div className="python-analyzer-workspace">
+      <div className="python-analyzer-panel">
+        <div className="python-analyzer-panel-heading">
+          <div><span className="python-analyzer-step">01 / SOURCE INPUT</span><h3>Python kaynak kodu</h3></div>
+          <span className="python-analyzer-filetype">.PY ONLY</span>
+        </div>
+        <input ref={inputRef} type="file" accept=".py,text/x-python" hidden onChange={event => loadPythonFile(event.target.files?.[0])}/>
+        <div
+          className={"python-dropzone " + (dragging ? "is-dragging" : "")}
+          onDragOver={event => { event.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={event => { event.preventDefault(); setDragging(false); loadPythonFile(event.dataTransfer.files?.[0]); }}
+          onClick={() => inputRef.current?.click()}
+          role="button" tabIndex={0}
+          onKeyDown={event => { if (event.key === "Enter" || event.key === " ") inputRef.current?.click(); }}
+        >
+          <span className="python-dropzone-icon"><Upload size={21}/></span>
+          <b>.py dosyanı buraya bırak</b>
+          <small>veya dosyalarını seç · en fazla 300 KB</small>
+          <span className="python-dropzone-action">DOSYA SEÇ <ArrowUpRight size={13}/></span>
+        </div>
+        <div className="python-file-meta"><FileCode2 size={15}/><span>{filename}</span><small>{new Blob([source]).size.toLocaleString("tr-TR")} bayt</small></div>
+        <label className="python-editor-label" htmlFor="python-source-editor">KOD EDİTÖRÜ <span>Dosya seçebilir veya kodu doğrudan yapıştırabilirsin.</span></label>
+        <textarea
+          id="python-source-editor"
+          className="python-source-editor"
+          spellCheck="false"
+          value={source}
+          onChange={event => { setSource(event.target.value); setResult(null); }}
+          placeholder={"# Python kodunu buraya yapıştır\n\ndef main():\n    print('Merhaba Delux')\n\nif __name__ == '__main__':\n    main()"}
+          rows={15}
+        />
+        <div className="python-editor-footer"><span>{sourceLines.length} SATIR · UTF-8</span><span>KOD ÇALIŞTIRILMAZ</span></div>
+        {error && <div className="python-analyzer-error"><AlertCircle size={16}/>{error}</div>}
+        <button className="python-analyze-button" onClick={analyze} disabled={busy || !source.trim()}>
+          {busy ? <><RefreshCw size={17} className="spin"/> AST + PYFLAKES ANALİZİ ÇALIŞIYOR...</> : <><Zap size={17}/> DERİN KOD ANALİZİNİ BAŞLAT <ArrowUpRight size={16}/></>}
+        </button>
+        {busy && <div className="python-analysis-running"><span className="python-running-bar"/><small>Kaynak ayrıştırılıyor · isimler ve importlar kontrol ediliyor · kalite kuralları çalıştırılıyor</small></div>}
+        <p className="python-analyzer-privacy"><ShieldCheck size={14}/> Kod dosyası diske kaydedilmez ve çalıştırılmaz. Yalnızca statik analiz için işlenir.</p>
+      </div>
+
+      <aside className="python-analyzer-side">
+        <div className="python-side-card">
+          <span className="python-analyzer-step">ANALYSIS MODULES</span>
+          <h3>Kontrol kapsamı</h3>
+          {[
+            ["Sözdizimi", "Parantez, girinti ve Python parser kontrolü"],
+            ["İsim / import", "Tanımsız isim, kullanılmayan import ve değişken"],
+            ["Hata yönetimi", "Geniş veya sessiz exception blokları"],
+            ["Güvenlik", "eval/exec, shell=True, pickle ve olası sabit sırlar"],
+            ["Kod kalitesi", "Karmaşıklık, uzun fonksiyon ve biçim"]
+          ].map(([title, detail], index) => <div className="python-module-row" key={title}><span>0{index + 1}</span><div><b>{title}</b><small>{detail}</small></div><CheckCircle2 size={15}/></div>)}
+        </div>
+        <div className="python-side-note"><Activity size={17}/><div><b>Çalıştırmasız analiz</b><p>Dosya içindeki hiçbir Python komutu çalıştırılmaz. Sonuçlar AST, Pyflakes ve ek statik kurallardan üretilir.</p></div></div>
+      </aside>
+    </div>
+
+    {result && <section className="python-results">
+      <div className="python-results-heading"><div><span className="python-analyzer-step">02 / ANALYSIS REPORT</span><h3>Analiz raporu <small>{result.filename}</small></h3></div><span className="python-report-engine">ENGINE VERIFIED</span></div>
+      <div className="python-score-layout">
+        <div className={"python-score-card score-" + scoreTone}>
+          <span>KOD KALİTESİ</span>
+          <strong>{score.toFixed(1)}<small>/10</small></strong>
+          <div className="python-score-track"><i style={{ width: (score * 10) + "%" }}/></div>
+          <b>{result.grade}</b>
+          <small>{result.summary}</small>
+        </div>
+        <div className="python-metric-grid">
+          <div className="python-metric"><span>HATALAR</span><b className="metric-error">{result.metrics.errors}</b><small>Çalışmayı bozabilecek</small></div>
+          <div className="python-metric"><span>UYARILAR</span><b className="metric-warning">{result.metrics.warnings}</b><small>Düzeltilmesi önerilir</small></div>
+          <div className="python-metric"><span>İYİLEŞTİRME</span><b>{result.metrics.info}</b><small>Kalite notları</small></div>
+          <div className="python-metric"><span>KOD SATIRI</span><b>{result.metrics.code_lines}</b><small>Toplam {result.metrics.lines} satır</small></div>
+          <div className="python-metric"><span>FONKSİYON</span><b>{result.metrics.functions}</b><small>{result.metrics.classes} sınıf</small></div>
+          <div className="python-metric"><span>IMPORT</span><b>{result.metrics.imports}</b><small>{result.metrics.complexity_hotspots} karmaşık fonksiyon</small></div>
+        </div>
+      </div>
+      <div className="python-findings-heading"><div><h4>Tespit edilen bulgular</h4><small>{findings.length} kayıt · satır ve sütun konumları</small></div>
+        <div className="python-finding-filters">
+          {[["all","Tümü",findings.length],["error","Hata",result.metrics.errors],["warning","Uyarı",result.metrics.warnings],["info","Not",result.metrics.info]].map(([key,label,count]) =>
+            <button key={key} className={filter === key ? "active" : ""} onClick={() => setFilter(key)}>{label} <span>{count}</span></button>
+          )}
+        </div>
+      </div>
+      {visibleFindings.length ? <div className="python-finding-list">
+        {visibleFindings.map((item,index) => {
+          const codeLine = sourceLines[Math.max(0, Number(item.line || 1) - 1)] || "";
+          return <article className={"python-finding finding-" + item.severity} key={item.code + "-" + item.line + "-" + item.column + "-" + index}>
+            <div className="python-finding-top"><span className="python-finding-severity">{item.severity === "error" ? "HATA" : item.severity === "warning" ? "UYARI" : "NOT"}</span><code>{item.code}</code><span className="python-finding-location">SATIR {item.line} : SÜTUN {item.column}</span></div>
+            <b>{item.message}</b>
+            {codeLine && <pre className="python-finding-code"><span>{String(item.line).padStart(3,"0")}</span>{codeLine}</pre>}
+            <div className="python-finding-fix"><CheckCircle2 size={15}/><div><b>NASIL DÜZELTİLİR?</b><p>{item.suggestion}</p></div></div>
+          </article>;
+        })}
+      </div> : <div className="python-empty-findings"><CheckCircle2 size={20}/><b>Bu filtrede bulgu yok.</b><span>Seçili önem seviyesinde tespit bulunmadı.</span></div>}
+      <div className="python-report-foot"><ShieldCheck size={14}/>{result.execution} Motor: {result.engine}.</div>
+    </section>}
+  </div>;
+}
+
 
 function UsernameSearch() {
   const [username, setUsername] = useState("");
@@ -2866,7 +3051,7 @@ function WorkspaceSectionPage({ page, openTool, setPage, user }) {
         {section.tools?.length > 0 && <div className="tool-grid workspace-tools-grid">
           {section.tools.map(toolId => {
             const tool = TOOLS.find(item => item.id === toolId);
-            return tool ? <ToolCard key={tool.id} tool={tool} className={toolId === "username-search" ? "username-search-tool-card" : ""} onClick={() => openTool(tool.id)}/> : null;
+            return tool ? <ToolCard key={tool.id} tool={tool} className={toolId === "username-search" ? "username-search-tool-card" : (toolId === "python-analyzer" ? "python-analyzer-tool-card" : "")} onClick={() => openTool(tool.id)}/> : null;
           })}
         </div>}
         {section.status && <div className="workspace-section-empty">
