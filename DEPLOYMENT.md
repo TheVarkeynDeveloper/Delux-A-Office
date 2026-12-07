@@ -24,6 +24,6 @@ Optional one-time role provisioning:
 - `BOOTSTRAP_ACCOUNTS_JSON` accepts a JSON array of username/password/role objects. Passwords must be at least 16 characters. Remove this variable after the accounts have been created successfully; do not put credentials in source control or logs.
 
 ## Release scope
-Member registration and role-checked login are implemented. Public registration can create member accounts only; elevated roles require owner-side provisioning. Role-specific dashboards, moderation tools, billing, email verification, and password reset are not implemented yet. Do not advertise those features as available.
+Member registration and role-checked login are implemented. Public registration can create member accounts only; elevated roles require owner-side provisioning. Admins can view accounts and update other users' roles through server-side authorization. The last administrator and the current administrator are protected. Developer accounts receive a technical status area. Billing, moderation workflows, email verification, and password reset are not implemented yet. Do not advertise those features as available.
 
 Render's free API instance may sleep while idle; its first request can take longer to wake it.
