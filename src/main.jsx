@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, AlertCircle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
+  Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
   RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, X, Zap
@@ -177,6 +177,7 @@ function App() {
   const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
     ["home", "Kontrol Merkezi", LayoutDashboard],
+    ["database", "DATABASE", Database],
     ["tools", "Tool Kütüphanesi", Cpu],
     ["games", "OYUNLAR", Gamepad2],
     ["game-cheats", "OYUN HİLELERİ", Crosshair],
@@ -247,6 +248,7 @@ function App() {
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal}/>}
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
+        {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
         {["games", "game-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
@@ -1555,6 +1557,125 @@ function LocalDataPage({ notify }) {
   return <div className="page-heading local-page"><div className="eyebrow">LOCAL STORAGE</div><h1>Yerel <i>kayıtlar</i></h1><p>Bu araçlarda oluşturduğun notlar yalnızca mevcut tarayıcının yerel depolamasında tutulur. Hesap sunucusuna gönderilmez.</p>
     <div className="local-stats">{counts.map(([label,count]) => <div className="local-stat" key={label}><small>{label}</small><b>{count}</b></div>)}<div className="local-stat"><small>Crosshair profili</small><b>{crosshair ? "1" : "0"}</b></div></div>
     <div className="local-actions"><button className="btn-primary" onClick={exportData}><Download size={15}/> JSON yedeği indir</button><button className="btn-secondary danger-text" onClick={clearData}><Trash2 size={15}/> Yerel verileri sil</button></div>
+  </div>;
+}
+
+
+function DatabasePage({ notify }) {
+  const [files, setFiles] = useState([]);
+  const [used, setUsed] = useState(0);
+  const [limit, setLimit] = useState(50 * 1024 * 1024);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const formatBytes = (value) => {
+    const n = Number(value) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  };
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetch(API_BASE + "/api/v1/database/files", { credentials:"include", cache:"no-store" })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || "DATABASE dosyaları alınamadı.");
+        if (active) {
+          setFiles(data.files || []);
+          setUsed(Number(data.used_bytes) || 0);
+          setLimit(Number(data.limit_bytes) || 50 * 1024 * 1024);
+          setError("");
+        }
+      })
+      .catch(err => { if (active) setError(err.message || "Veritabanına ulaşılamadı."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refreshKey]);
+
+  const upload = async (event) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!selected.length) return;
+    setUploading(true);
+    setError("");
+    try {
+      for (const file of selected) {
+        if (file.size > 4 * 1024 * 1024) throw new Error(file.name + ": dosya başına sınır 4 MB.");
+        const form = new FormData();
+        form.append("file", file);
+        const response = await fetch(API_BASE + "/api/v1/database/files", {
+          method:"POST", credentials:"include", body:form
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || file.name + " yüklenemedi.");
+      }
+      notify(selected.length + " dosya DATABASE alanına kaydedildi.");
+      setRefreshKey(value => value + 1);
+    } catch (err) {
+      setError(err.message || "Dosya yüklenemedi.");
+      setRefreshKey(value => value + 1);
+    } finally { setUploading(false); }
+  };
+
+  const download = async (file) => {
+    try {
+      const response = await fetch(API_BASE + "/api/v1/database/files/" + encodeURIComponent(file.id) + "/download", { credentials:"include", cache:"no-store" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Dosya indirilemedi.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = file.filename; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (err) { setError(err.message || "İndirme başarısız."); }
+  };
+
+  const remove = async (file) => {
+    if (!window.confirm(file.filename + " kalıcı olarak silinsin mi?")) return;
+    try {
+      const response = await fetch(API_BASE + "/api/v1/database/files/" + encodeURIComponent(file.id), {
+        method:"DELETE", credentials:"include"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Dosya silinemedi.");
+      notify("Dosya silindi.");
+      setRefreshKey(value => value + 1);
+    } catch (err) { setError(err.message || "Silme başarısız."); }
+  };
+
+  return <div className="database-page">
+    <div className="page-heading">
+      <div className="eyebrow">DELUX CORE / PRIVATE FILE VAULT</div>
+      <h1>DATABASE <i>DEPOSU</i></h1>
+      <p>Dosyalarını hesabına özel, kalıcı veritabanı alanında sakla. Yüklenen dosyalar çalıştırılmaz; yalnızca saklanır ve indirilir.</p>
+    </div>
+    <section className="database-storage">
+      <div><span className="database-kicker">KİŞİSEL DEPOLAMA</span><b>{formatBytes(used)} <small>/ {formatBytes(limit)}</small></b></div>
+      <div className="database-track"><span style={{width:Math.min(100, limit ? used / limit * 100 : 0) + "%"}}/></div>
+      <small>Dosya başına en fazla 4 MB · Hesap başına toplam 50 MB · Yalnızca hesabın erişebilir</small>
+    </section>
+    <label className={"database-upload " + (uploading ? "is-uploading" : "")}>
+      <Upload size={23}/>
+      <b>{uploading ? "DOSYALAR YÜKLENİYOR..." : "DOSYALARINI BURAYA EKLE"}</b>
+      <span>Bir veya birden fazla dosya seç · Kod, metin, arşiv ve görsel dosyaları</span>
+      <input type="file" multiple disabled={uploading} onChange={upload}/>
+    </label>
+    {error && <div className="database-error"><AlertCircle size={15}/>{error}</div>}
+    <div className="database-list-head"><div><span className="database-kicker">PERSISTENT STORAGE</span><h2>Dosyalarım <small>{files.length}</small></h2></div><button className="database-refresh" onClick={()=>setRefreshKey(v=>v+1)} disabled={loading}><RefreshCw size={14}/> YENİLE</button></div>
+    {loading ? <div className="database-empty">Dosyalar yükleniyor…</div> : files.length ? <div className="database-file-list">
+      {files.map(file=><article className="database-file" key={file.id}>
+        <span className="database-file-icon"><FileCode2 size={18}/></span>
+        <div className="database-file-info"><b>{file.filename}</b><small>{formatBytes(file.size_bytes)} · {new Date(file.created_at).toLocaleString("tr-TR")} · SHA-256: {file.sha256.slice(0,16)}…</small></div>
+        <div className="database-file-actions"><button onClick={()=>download(file)} title="İndir"><Download size={15}/></button><button className="is-danger" onClick={()=>remove(file)} title="Sil"><Trash2 size={15}/></button></div>
+      </article>)}
+    </div> : <div className="database-empty"><Database size={25}/><b>Henüz dosya yok</b><span>İlk dosyanı yukarıdan yükleyebilirsin.</span></div>}
+    <p className="database-footnote"><ShieldCheck size={14}/> Dosyalar kullanıcı hesabına göre ayrılır. İndirmeler oturum doğrulaması ister ve dosyalar güvenlik için ekranda çalıştırılmaz.</p>
   </div>;
 }
 
