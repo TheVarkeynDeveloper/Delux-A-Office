@@ -43,7 +43,8 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 ## Accounts and roles
 - Public registration creates **member** accounts only.
 - VIP, Admin, and Developer roles must be provisioned by the owner; users cannot grant themselves elevated roles.
-- Role-specific management dashboards, billing, email verification, and password-reset workflows are not part of this release.
+- Admin accounts can list users and change another account's role through server-authorized endpoints; the last admin and the current admin account are protected.
+- Developer accounts see a technical status area. Billing, email verification, and password-reset workflows are not part of this release.
 - Two-factor authentication and CAPTCHA are intentionally disabled in this version.
 
 ## Safety and privacy
