@@ -1870,6 +1870,45 @@ function SupportTeamPanel() {
   </section>;
 }
 
+function TicketLaunchIntro() {
+  const [progress, setProgress] = useState(1);
+  const [stage, setStage] = useState("DESTEK MODÜLÜ BAŞLATILIYOR");
+  useEffect(() => {
+    const startedAt = Date.now();
+    const stages = [
+      [1, "DESTEK MODÜLÜ BAŞLATILIYOR"],
+      [24, "GÜVENLİ FORM BİLEŞENLERİ YÜKLENİYOR"],
+      [51, "TALEP ALANLARI HAZIRLANIYOR"],
+      [78, "ARAYÜZ ANİMASYONLARI AKTİF"],
+      [100, "TALEP PANELİ HAZIR"]
+    ];
+    const timer = window.setInterval(() => {
+      const next = Math.min(100, Math.round(1 + ((Date.now() - startedAt) / 1450) * 99));
+      setProgress(next);
+      const currentStage = [...stages].reverse().find(([limit]) => next >= limit);
+      if (currentStage) setStage(currentStage[1]);
+      if (next >= 100) window.clearInterval(timer);
+    }, 28);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <div className="ticket-launch-screen" role="status" aria-live="polite">
+    <div className="ticket-launch-grid"/>
+    <div className="ticket-launch-orbit launch-orbit-a"/><div className="ticket-launch-orbit launch-orbit-b"/>
+    <div className="ticket-launch-emblem"><Ticket size={29}/><i/></div>
+    <span className="ticket-launch-kicker">DELUX CORE / SUPPORT INITIALIZATION</span>
+    <h3>DESTEK <i>PORTALI</i></h3>
+    <p>Güvenli talep oluşturma alanı hazırlanıyor.</p>
+    <div className="ticket-launch-progress-head"><span>{stage}</span><b>{progress}%</b></div>
+    <div className="ticket-launch-track"><span style={{width:progress+"%"}}/></div>
+    <div className="ticket-launch-logs">
+      <span><i/> FORM MODÜLÜ</span>
+      <span><i/> DOSYA EKLERİ</span>
+      <span><i/> GÜVENLİ OTURUM</span>
+    </div>
+    <small className="ticket-launch-foot">UI BOOT SEQUENCE · ARAYÜZ HAZIRLIĞI</small>
+  </div>;
+}
+
 function SupportCenter({ user, notify, onUnreadChange }) {
   const isOperator = ["admin", "developer"].includes(user?.role);
   const [tickets, setTickets] = useState([]);
@@ -1885,6 +1924,13 @@ function SupportCenter({ user, notify, onUnreadChange }) {
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState("");
   const [unread, setUnread] = useState(0);
+  const [ticketBooting, setTicketBooting] = useState(false);
+  const openNewTicket = () => {
+    setSelectedId("");
+    setDetail(null);
+    setView("new");
+    setTicketBooting(true);
+  };
 
   const refreshNotifications = async () => {
     if (!isOperator) return;
@@ -2058,7 +2104,7 @@ function SupportCenter({ user, notify, onUnreadChange }) {
         {isOperator && <><select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)} aria-label="Talep durumu filtresi">
           <option value="all">Tüm durumlar</option><option value="open">Açık</option><option value="in_progress">İnceleniyor</option><option value="waiting_user">Yanıt bekliyor</option><option value="resolved">Çözüldü</option><option value="closed">Kapatıldı</option>
         </select><input className="support-search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Konu / kullanıcı ara..."/></>}
-        <button className="btn-primary support-new-button" onClick={()=>{setView("new");setSelectedId("");setDetail(null);}}><Plus size={15}/>YENİ TALEP</button>
+        <button className="btn-primary support-new-button" onClick={openNewTicket}><Plus size={15}/>YENİ TALEP</button>
       </div>
     </div>
     <div className="support-workspace">
@@ -2073,9 +2119,9 @@ function SupportCenter({ user, notify, onUnreadChange }) {
           {isOperator && Number(ticket.unread_count)>0 && <i className="support-item-unread">{ticket.unread_count}</i>}
         </button>) : <div className="support-list-empty">{isOperator ? "Bu filtrede talep yok." : "Henüz destek talebin yok."}</div>}
       </aside>
-      <main className="support-thread-panel">
-        {view === "new" ? <>
-          <div className="support-thread-heading"><span className="support-thread-icon"><Ticket size={20}/></span><div><b>Yeni destek talebi</b><small>Talebin kayıt altına alınacak ve destek ekibine bildirilecek.</small></div></div>
+      <main className={"support-thread-panel " + (view === "new" ? "support-new-ticket-panel" : "")}>
+        {view === "new" ? ticketBooting ? <TicketLaunchIntro/> : <>
+          <div className="support-thread-heading support-new-thread-heading"><span className="support-thread-icon"><Ticket size={20}/></span><div><b>Yeni destek talebi</b><small>Talebin kayıt altına alınacak ve destek ekibine bildirilecek.</small></div><span className="support-form-ready"><i/> HAZIR</span></div>
           <SupportMessageForm ticketMode submitting={submitting} onSubmit={createTicket}/>
         </> : activeTicket && view === "detail" ? <>
           <div className="support-thread-heading">
