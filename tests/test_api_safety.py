@@ -213,6 +213,28 @@ class NetworkDiagnosticsTests(unittest.TestCase):
         self.assertEqual(data["sources"], ["IPWho.is", "GeoJS"])
 
 
+
+class ReverseLocationNormalizationTests(unittest.TestCase):
+    def test_returns_area_names_without_street_level_data(self):
+        from backend.main import normalize_reverse_location
+        result = normalize_reverse_location({
+            "type": "administrative",
+            "address": {
+                "road": "Hidden Street",
+                "house_number": "17",
+                "suburb": "Central Quarter",
+                "city": "Example City",
+                "state": "Example Region",
+                "country": "Example Country",
+                "country_code": "xx",
+            },
+        })
+        self.assertEqual(result["city"], "Example City")
+        self.assertEqual(result["district"], "Central Quarter")
+        self.assertNotIn("road", result)
+        self.assertNotIn("house_number", result)
+
+
 class SupportValidationTests(unittest.TestCase):
     def test_subject_and_message_limits(self):
         from backend.support import clean_subject, clean_message
