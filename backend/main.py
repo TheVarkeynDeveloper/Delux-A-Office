@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from backend.auth import router as auth_router, init_auth, close_auth, current_user, database_ready
 from backend.support import router as support_router, init_support
+from backend.database_files import router as database_files_router, init_database_files
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -64,12 +65,14 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(support_router)
+app.include_router(database_files_router)
 
 
 @app.on_event("startup")
 async def startup_auth_database():
     await init_auth()
     await init_support()
+    await init_database_files()
 
 
 @app.on_event("shutdown")
