@@ -194,7 +194,7 @@ async def username_search(request: Request, payload: UsernameSearchRequest,
     if bucket is None:
         bucket = {}
         request.app.state.username_scan_buckets = bucket
-    key = str(user.get("id") or user.get("username") or "authenticated")
+    key = str(user["id"])
     previous = bucket.get(key, 0.0)
     if now - previous < 30:
         raise HTTPException(status_code=429, detail="Yeni tarama için 30 saniye bekle.")
