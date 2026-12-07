@@ -21,7 +21,7 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 import aiohttp
 from fastapi import FastAPI, HTTPException, Request, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from backend.auth import router as auth_router, init_auth, close_auth, current_user, database_ready
 from backend.support import router as support_router, init_support
@@ -35,6 +35,13 @@ RATE_WINDOW_SECONDS = 60
 CLIENT_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 LAST_RATE_PRUNE = 0.0
+
+GLOBAL_API_RATE_LIMIT = 180
+GLOBAL_API_RATE_WINDOW_SECONDS = 60
+MAX_API_BODY_BYTES = 6 * 1024 * 1024
+GLOBAL_API_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
+GLOBAL_API_RATE_LOCK = asyncio.Lock()
+LAST_GLOBAL_API_PRUNE = 0.0
 
 NETWORK_LOOKUP_CACHE: dict[str, tuple[float, dict]] = {}
 NETWORK_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
@@ -80,15 +87,76 @@ app.add_middleware(
 
 
 
+async def _consume_global_api_slot(client_key: str) -> bool:
+    """Bound API request rates per observed client IP within this process."""
+    global LAST_GLOBAL_API_PRUNE
+    now = time.monotonic()
+    async with GLOBAL_API_RATE_LOCK:
+        if now - LAST_GLOBAL_API_PRUNE > 300:
+            for old_key, old_requests in list(GLOBAL_API_REQUESTS.items()):
+                while old_requests and now - old_requests[0] > GLOBAL_API_RATE_WINDOW_SECONDS:
+                    old_requests.popleft()
+                if not old_requests:
+                    GLOBAL_API_REQUESTS.pop(old_key, None)
+            LAST_GLOBAL_API_PRUNE = now
+
+        bucket = GLOBAL_API_REQUESTS[client_key]
+        while bucket and now - bucket[0] > GLOBAL_API_RATE_WINDOW_SECONDS:
+            bucket.popleft()
+        if len(bucket) >= GLOBAL_API_RATE_LIMIT:
+            return False
+        bucket.append(now)
+
+        if len(GLOBAL_API_REQUESTS) > 8192:
+            cutoff = now - GLOBAL_API_RATE_WINDOW_SECONDS
+            for old_key, old_requests in list(GLOBAL_API_REQUESTS.items()):
+                while old_requests and old_requests[0] < cutoff:
+                    old_requests.popleft()
+                if not old_requests:
+                    GLOBAL_API_REQUESTS.pop(old_key, None)
+    return True
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    response = None
+    if request.url.path.startswith("/api/"):
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > MAX_API_BODY_BYTES:
+                    response = JSONResponse(
+                        {"detail": "İstek gövdesi boyut sınırını aşıyor."},
+                        status_code=413,
+                    )
+            except ValueError:
+                response = JSONResponse(
+                    {"detail": "İstek boyutu başlığı geçersiz."},
+                    status_code=400,
+                )
+
+        client_key = request.client.host if request.client and request.client.host else None
+        if response is None and client_key:
+            if not await _consume_global_api_slot(client_key):
+                response = JSONResponse(
+                    {"detail": "API istek sınırına ulaşıldı. Bir dakika sonra tekrar dene."},
+                    status_code=429,
+                    headers={"Retry-After": str(GLOBAL_API_RATE_WINDOW_SECONDS)},
+                )
+
+    if response is None:
+        response = await call_next(request)
+
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store, max-age=0"
+        response.headers["Pragma"] = "no-cache"
     return response
 
 
@@ -864,7 +932,7 @@ async def network_reverse_location(
 
 @app.get("/api/v1/network/ping")
 async def network_ping(request: Request):
-    await _enforce_network_limit(request, "speed-test", limit=24)
+    await _enforce_network_limit(request, "speed-test", limit=8)
     return {"ok": True, "time": datetime.now(timezone.utc).isoformat()}
 
 
