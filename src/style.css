@@ -1786,3 +1786,43 @@ body{
 .site-monitor-footer>span>i.is-checking{background:#e6b75d;box-shadow:0 0 8px #e6b75d}
 .site-monitor-note{margin:0;padding:9px 10px;border:1px solid #4c2b3a;border-radius:6px;background:#100a11;color:#a9919a;font-size:8px;line-height:1.65}
 @media(max-width:520px){.site-monitor-head{flex-direction:column}.site-monitor-refresh{width:100%}.site-monitor-grid{grid-template-columns:1fr}}
+
+
+/* DATABASE — private persistent file vault */
+.database-page{display:grid;gap:18px}
+.database-page .page-heading{margin-bottom:0}
+.database-page .page-heading h1 i{color:#ff91a5;font-style:normal}
+.database-storage{display:grid;gap:10px;padding:15px;border:1px solid #713247;border-radius:9px;background:linear-gradient(145deg,#21101a,#100a11)}
+.database-storage>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.database-kicker{color:#d9859a;font:7px 'DM Mono';letter-spacing:1px}
+.database-storage b{color:#fff;font:700 16px 'DM Mono'}
+.database-storage b small{color:#b28d99;font-size:9px;font-weight:400}
+.database-track{height:8px;overflow:hidden;border:1px solid #633044;border-radius:99px;background:#09070c}
+.database-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#a91e42,#ff7890);box-shadow:0 0 12px #ff31566b;transition:width .2s}
+.database-storage>small{color:#a9919a;font:8px 'DM Mono';line-height:1.6}
+.database-upload{display:grid;justify-items:center;gap:8px;padding:28px 16px;border:1px dashed #a74660;border-radius:10px;background:radial-gradient(ellipse at center,#ff315610,transparent 70%),#100a11;color:#ff9bad;text-align:center;cursor:pointer;transition:.2s}
+.database-upload:hover{border-color:#ff91a5;background-color:#1c0e17;box-shadow:0 0 20px #ff31561a}
+.database-upload.is-uploading{opacity:.65;cursor:wait}
+.database-upload b{color:#ffeaf0;font:9px 'DM Mono';letter-spacing:1px}
+.database-upload span{color:#a9919a;font-size:9px}
+.database-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.database-error{display:flex;align-items:center;gap:8px;padding:11px;border:1px solid #9c4055;border-radius:7px;background:#2b1019;color:#ffb3c1;font-size:9px;line-height:1.5}
+.database-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.database-list-head h2{margin:5px 0 0;color:#fff;font-size:15px}
+.database-list-head h2 small{margin-left:5px;color:#ff9bad;font:9px 'DM Mono'}
+.database-refresh{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #704052;border-radius:6px;background:#1d1018;color:#ffc1ce;font:7px 'DM Mono';cursor:pointer}
+.database-refresh:disabled{opacity:.5}
+.database-file-list{display:grid;gap:7px}
+.database-file{display:flex;align-items:center;gap:11px;min-width:0;padding:11px;border:1px solid #4d2a39;border-radius:8px;background:#120c13}
+.database-file-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;border:1px solid #8d3b54;border-radius:7px;background:#2b111c;color:#ff9bad}
+.database-file-info{display:grid;gap:5px;min-width:0;flex:1}
+.database-file-info>b{overflow:hidden;color:#f8e8ed;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.database-file-info>small{overflow-wrap:anywhere;color:#a9919a;font:7px/1.5 'DM Mono'}
+.database-file-actions{display:flex;gap:5px}
+.database-file-actions button{display:grid;place-items:center;width:30px;height:30px;border:1px solid #704052;border-radius:6px;background:#21111a;color:#ffc0cc;cursor:pointer}
+.database-file-actions button.is-danger{border-color:#813448;color:#ff8da3}
+.database-empty{display:grid;justify-items:center;gap:8px;padding:28px;border:1px solid #422432;border-radius:8px;background:#100a11;color:#a9919a;text-align:center;font-size:9px}
+.database-empty b{color:#f4e3e9;font-size:10px}
+.database-footnote{display:flex;align-items:flex-start;gap:8px;margin:0;color:#a9919a;font-size:8px;line-height:1.6}
+.database-footnote svg{flex:none;color:#ff91a5}
+@media(max-width:520px){.database-file{align-items:flex-start;flex-wrap:wrap}.database-file-info{min-width:calc(100% - 48px)}.database-file-actions{margin-left:45px}.database-list-head{align-items:flex-end}}
