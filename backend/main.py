@@ -297,7 +297,7 @@ def build_site_audit_checks(
 
 async def _site_audit_event_stream(initial_url: str):
     def event(payload: dict) -> str:
-        return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\\n"
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
 
     try:
         parsed = urlsplit(initial_url)
