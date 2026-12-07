@@ -2207,46 +2207,72 @@ const WORKSPACE_SECTIONS = {
 };
 
 function Storefront() {
+  const [expanded, setExpanded] = useState(false);
   const telegramUrl = "https://t.me/HackingForMee";
   const benefits = [
-    ["CROWN", "VIP Üyelik Rozeti", "Profilinde VIP üyelik seviyesinin görünmesi."],
-    ["TOOLS", "VIP Alanı", "VIP üyeler için ayrılmış platform içeriklerine erişim."],
-    ["PRIORITY", "Öncelikli Bilgilendirme", "Yeni özellikler ve üyelik duyurularından haberdar ol."],
-    ["SUPPORT", "Üyelik Desteği", "Üyelik koşulları hakkında doğrudan bilgi al."]
+    { icon:Crown, title:"VIP Üyelik Rozeti", detail:"Hesap seviyesinde VIP rozeti." },
+    { icon:Wrench, title:"VIP İçerik Alanı", detail:"VIP üyeler için ayrılmış platform içerikleri." },
+    { icon:Zap, title:"Yeni Özellik Duyuruları", detail:"VIP alanıyla ilgili yeniliklerden haberdar ol." },
+    { icon:MessageSquareText, title:"Üyelik Bilgilendirmesi", detail:"Paket kapsamını doğrudan sor." }
   ];
-  return <div className="delux-store">
-    <section className="store-hero">
-      <div className="store-hero-orbit store-orbit-a"/><div className="store-hero-orbit store-orbit-b"/>
-      <div className="store-hero-copy">
-        <span className="store-kicker"><Crown size={13}/> DELUX EXCLUSIVE ACCESS</span>
-        <h2>Bir üst seviyeye<br/><i>geçiş yap.</i></h2>
-        <p>Delux VIP üyeliğini keşfet. Paket kapsamı, fiyat ve uygun ödeme seçenekleri için Telegram üzerinden bilgi al.</p>
-        <a className="store-telegram-cta" href={telegramUrl} target="_blank" rel="noopener noreferrer">
-          <Send size={17}/> TELEGRAM'DAN İLETİŞİME GEÇ <ArrowUpRight size={17}/>
-        </a>
-        <small className="store-handle">@HackingForMee</small>
+
+  if (!expanded) return <div className="store-tool-shell">
+    <div className="work-card store-overview-card">
+      <div className="work-intro">
+        <div className="work-icon store-intro-icon"><Crown size={20}/></div>
+        <div><b>DELUX VIP ÜYELİK MERKEZİ</b><p>Özel üyelik alanını açmak için aşağıdaki VIP kartını seç. Paket detayları ve iletişim ekranı bir sonraki adımda görüntülenir.</p></div>
       </div>
-      <div className="store-vip-art" aria-hidden="true">
-        <div className="store-vip-ring ring-one"/><div className="store-vip-ring ring-two"/>
-        <div className="store-vip-crown"><Crown size={52}/></div>
-        <span className="store-vip-label">DELUX</span><b>VIP</b><small>EXCLUSIVE MEMBER</small>
+      <div className="store-overview-stats">
+        <div><small>ÜYELİK TÜRÜ</small><strong>EXCLUSIVE</strong></div>
+        <div><small>ERİŞİM</small><strong>VIP ALANI</strong></div>
+        <div><small>İLETİŞİM</small><strong>TELEGRAM</strong></div>
       </div>
-      <div className="store-hero-foot"><span><i/> MEMBERSHIP INFORMATION</span><span>DELUX / 2026</span></div>
-    </section>
-    <div className="store-section-heading"><div><span className="store-kicker">MEMBER BENEFITS</span><h3>VIP ayrıcalıkları</h3></div><span className="store-heading-tag">EXCLUSIVE</span></div>
-    <div className="store-benefit-grid">
-      {benefits.map((item,index)=><article className="store-benefit-card" key={item[0]}>
-        <span className="store-benefit-index">0{index+1}</span>
-        <span className="store-benefit-icon">{index===0?<Crown size={20}/>:index===1?<Wrench size={20}/>:index===2?<Zap size={20}/>:<MessageSquareText size={20}/>}</span>
-        <small>{item[0]}</small><h4>{item[1]}</h4><p>{item[2]}</p>
-      </article>)}
+      <div className="store-entry-stage">
+        <div className="store-stage-kicker"><span/> MEMBERSHIP SELECT <span/></div>
+        <button className="entry-option accent-yellow store-vip-choice" onClick={() => setExpanded(true)}>
+          <span className="entry-card-orbit entry-card-orbit-one"/><span className="entry-card-orbit entry-card-orbit-two"/>
+          <div className="entry-option-top"><span className="entry-option-index">01 / DELUX</span><span className="entry-option-label">EXCLUSIVE</span></div>
+          <div className="entry-option-icon"><Crown size={28}/><span/></div>
+          <div className="entry-option-copy"><small>ÖZEL ÜYELİK PAKETİ</small><b>VIP ÜYELİK</b><p>VIP ayrıcalıklarını görüntüle, üyelik koşullarını incele ve doğrudan iletişime geç.</p></div>
+          <div className="entry-option-bottom"><span>VIP PORTAL'I AÇ</span><span className="entry-option-arrow"><ArrowUpRight size={18}/></span></div>
+          <div className="entry-option-shine"/>
+        </button>
+        <p className="store-stage-hint"><LockKeyhole size={13}/> Kartı seçtiğinde VIP üyelik arayüzü açılır.</p>
+      </div>
+      <p className="store-tool-note"><ShieldCheck size={14}/> Bu ekran üyelik bilgilendirmesi içindir. Burada kart veya ödeme bilgisi istenmez.</p>
     </div>
-    <section className="store-contact-panel">
-      <div className="store-contact-icon"><MessageSquareText size={22}/></div>
-      <div><span className="store-kicker">DIRECT CONTACT / TELEGRAM</span><h3>VIP hakkında konuşalım.</h3><p>Ödeme yöntemi, fiyat ve üyelik süresi Telegram görüşmesinde netleştirilir. Bu sayfada kart veya ödeme bilgisi alınmaz.</p></div>
-      <a href={telegramUrl} target="_blank" rel="noopener noreferrer">PROFİLİ AÇ <ArrowUpRight size={15}/></a>
-    </section>
-    <p className="store-safety-note"><ShieldCheck size={15}/> Şifre, doğrulama kodu veya kart bilgisi gönderme. Gerçek ödeme işlemleri yalnızca uygun ve yetkili bir yetişkinin yönettiği ödeme hesabı üzerinden yapılmalıdır.</p>
+  </div>;
+
+  return <div className="store-tool-shell">
+    <button className="back-link store-back-link" onClick={() => setExpanded(false)}><ArrowLeft size={15}/> VIP kartına dön</button>
+    <div className="work-card store-detail-card">
+      <div className="store-detail-hero">
+        <div className="store-detail-art">
+          <div className="store-detail-orbit orbit-one"/><div className="store-detail-orbit orbit-two"/>
+          <div className="store-detail-crown"><Crown size={39}/></div>
+          <span>DELUX MEMBER ACCESS</span><b>VIP</b><small>EXCLUSIVE LEVEL</small>
+        </div>
+        <div className="store-detail-copy">
+          <span className="store-detail-kicker"><i/> DELUX / PREMIUM MEMBERSHIP</span>
+          <h2>VIP <em>ACCESS</em></h2>
+          <p>Delux platformunda özel üyelik seviyesini keşfet. Paket kapsamı, üyelik süresi ve fiyat bilgisi Telegram üzerinden paylaşılır.</p>
+          <div className="store-detail-tags"><span><Crown size={12}/> EXCLUSIVE</span><span><ShieldCheck size={12}/> MEMBER AREA</span></div>
+        </div>
+      </div>
+      <div className="store-detail-divider"><span>VIP BENEFITS</span><i/></div>
+      <div className="store-detail-benefits">
+        {benefits.map(({icon:Icon,title,detail},index)=><article key={title}>
+          <span className="store-benefit-number">0{index+1}</span>
+          <div className="store-benefit-mark"><Icon size={17}/></div>
+          <div><b>{title}</b><small>{detail}</small></div>
+        </article>)}
+      </div>
+      <div className="store-detail-contact">
+        <div className="store-contact-copy"><span>DIRECT CONTACT / TELEGRAM</span><b>VIP üyelik hakkında bilgi al.</b><small>@HackingForMee</small></div>
+        <a href={telegramUrl} target="_blank" rel="noopener noreferrer"><Send size={16}/> TELEGRAM'I AÇ <ArrowUpRight size={15}/></a>
+      </div>
+      <p className="store-tool-note"><ShieldCheck size={14}/> Şifre, giriş kodu veya kart bilgisi paylaşma. Ödeme koşulları ve üyelik detaylarını görüşme sırasında netleştir.</p>
+    </div>
   </div>;
 }
 
