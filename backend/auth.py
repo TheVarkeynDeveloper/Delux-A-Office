@@ -175,6 +175,7 @@ async def init_auth() -> None:
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_ip_idx ON delux_auth.auth_attempts(ip_hash, created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_action_ip_idx ON delux_auth.auth_attempts(action, ip_hash, created_at)")
+        await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_action_username_idx ON delux_auth.auth_attempts(action, username, created_at)")
         await conn.execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
         # One-time role account provisioning; remove BOOTSTRAP_ACCOUNTS_JSON after successful boot.
         import json
