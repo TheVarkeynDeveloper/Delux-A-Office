@@ -250,7 +250,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (id === "vip-features" ? "nav-vip-hub " : (id.startsWith("vip-") ? "nav-sub-link nav-vip-link " : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : ""))) + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (id === "vip-features" ? "nav-vip-hub " : (["tools-platform", "mc-server", "steam-games", "epic-games"].includes(id) ? "nav-game-hub " : (id.startsWith("vip-") ? "nav-sub-link nav-vip-link " : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "")))) + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
