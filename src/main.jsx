@@ -1982,23 +1982,26 @@ function SupportAttachmentImage({ file }) {
 
 function SupportTeamPanel() {
   const members = [
-    { name:"Mira", role:"Topluluk Moderatörü", initials:"MI", status:"online", label:"AKTİF" },
-    { name:"Kuzey", role:"Destek Moderatörü", initials:"KZ", status:"online", label:"AKTİF" },
-    { name:"Atlas", role:"Teknik Moderatör", initials:"AT", status:"offline", label:"ÇEVRİMDIŞI" }
+    { name:"Aras", role:"Baş Moderatör", specialty:"TOPLULUK", initials:"AR", status:"online", label:"AKTİF" },
+    { name:"Kuzey", role:"Destek Moderatörü", specialty:"DESTEK", initials:"KZ", status:"online", label:"AKTİF" },
+    { name:"Atlas", role:"Teknik Moderatör", specialty:"SİSTEM", initials:"AT", status:"offline", label:"PASİF" },
+    { name:"Ghost", role:"Güvenlik Moderatörü", specialty:"SAVUNMA", initials:"GH", status:"online", label:"AKTİF" },
+    { name:"Cipher", role:"Kod Moderatörü", specialty:"KOD İNCELEME", initials:"CI", status:"online", label:"AKTİF" },
+    { name:"Vortex", role:"Ağ Moderatörü", specialty:"AĞ", initials:"VX", status:"offline", label:"PASİF" }
   ];
   return <section className="support-team-panel">
     <div className="support-team-header">
-      <div><span className="support-team-kicker">DELUX / COMMUNITY CARE</span><h2>Moderasyon <i>Ekibi</i></h2><p>Destek alanında görev alan ekip profilleri.</p></div>
-      <span className="support-team-demo"><i/> DEMO DURUMU</span>
+      <div><span className="support-team-kicker">DELUX / SECURITY CREW</span><h2>Moderasyon <i>Ekibi</i></h2><p>Topluluk, teknik destek ve savunma güvenliği ekip profilleri.</p></div>
+      <span className="support-team-demo"><i/> ÖRNEK PROFİLLER</span>
     </div>
     <div className="support-team-grid">
       {members.map(member=><article className={"support-team-member is-" + member.status} key={member.name}>
-        <div className="support-team-avatar"><span>{member.initials}</span><i/></div>
-        <div className="support-team-info"><b>{member.name}</b><small>{member.role}</small></div>
+        <div className="support-team-avatar"><span>{member.initials}</span><i/><b aria-hidden="true">_</b></div>
+        <div className="support-team-info"><b>{member.name}</b><small>{member.role}</small><em className="support-team-specialty">{member.specialty}</em></div>
         <span className="support-team-presence"><i/>{member.label}</span>
       </article>)}
     </div>
-    <div className="support-team-foot"><ShieldCheck size={13}/> Bu üç profil ve çevrimiçi göstergeleri örnek arayüz verisidir; gerçek personel veya canlı durum bilgisi değildir.</div>
+    <div className="support-team-foot"><ShieldCheck size={13}/> İsimler, uzmanlık etiketleri ve durumlar örnek arayüz verisidir; gerçek personel kaydı veya canlı çevrimiçi durumu değildir.</div>
   </section>;
 }
 
