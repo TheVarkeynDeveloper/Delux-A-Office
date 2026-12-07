@@ -46,8 +46,13 @@ async def send_message(body: MessageBody, request: Request, user=Depends(current
     db = _db()
     async with db.acquire() as conn:
         async with conn.transaction():
+            # Serialize sends per account even when the user has no prior message row.
+            await conn.fetchval(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+                str(user["id"])
+            )
             last = await conn.fetchval(
-                "SELECT created_at FROM public.anon_chat_messages WHERE sender_user_id=$1 ORDER BY id DESC LIMIT 1 FOR UPDATE",
+                "SELECT created_at FROM public.anon_chat_messages WHERE sender_user_id=$1 ORDER BY id DESC LIMIT 1",
                 user["id"]
             )
             if last:
