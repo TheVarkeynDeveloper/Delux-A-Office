@@ -181,8 +181,6 @@ function App() {
   const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
-    ["database", "DATABASE", Database],
-    ["tools", "Tool Kütüphanesi", Cpu],
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
