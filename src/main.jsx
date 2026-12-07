@@ -1789,6 +1789,11 @@ function SupportMessageForm({ onSubmit, submitting, ticketMode = false }) {
       <div><span>DELUX SUPPORT / NEW CASE</span><b>Yeni destek talebi oluştur</b><small>Konuyu seç, detayları paylaş; talebini takip edebileceğin özel bir kayıt açılsın.</small></div>
       <div className="support-form-hero-mark">DHT<span>01</span></div>
     </div>}
+    {ticketMode && <div className="support-form-steps" aria-label="Talep oluşturma adımları">
+      <span className="is-active"><i>01</i><b>KONU</b></span><span className="support-step-line"/>
+      <span><i>02</i><b>AÇIKLAMA</b></span><span className="support-step-line"/>
+      <span><i>03</i><b>GÖNDER</b></span>
+    </div>}
     {ticketMode && <div className="support-form-fields">
       <label className="support-field support-subject-field"><span className="support-field-caption">TALEP BAŞLIĞI</span>
         <input value={subject} maxLength={120} onChange={event=>setSubject(event.target.value)} placeholder="Sorununu birkaç kelimeyle özetle..." />
@@ -1887,7 +1892,7 @@ function TicketLaunchIntro() {
       [100, "TALEP PANELİ HAZIR"]
     ];
     const timer = window.setInterval(() => {
-      const next = Math.min(100, Math.round(1 + ((Date.now() - startedAt) / 1450) * 99));
+      const next = Math.min(100, Math.round(1 + ((Date.now() - startedAt) / 1650) * 99));
       setProgress(next);
       const currentStage = [...stages].reverse().find(([limit]) => next >= limit);
       if (currentStage) setStage(currentStage[1]);
@@ -1938,7 +1943,7 @@ function SupportCenter({ user, notify, onUnreadChange }) {
 
   useEffect(() => {
     if (!ticketBooting) return undefined;
-    const timer = window.setTimeout(() => setTicketBooting(false), 1750);
+    const timer = window.setTimeout(() => setTicketBooting(false), 1900);
     return () => window.clearTimeout(timer);
   }, [ticketBooting]);
 
