@@ -560,7 +560,7 @@ function HomePage({ apiState, openTool, setPage, canViewLocal, navItems = [] }) 
     <section className="hero-panel home-hero">
       <div className="hero-copy">
         <div className="eyebrow">DELUX HACK TOOLS</div>
-        <h2>Her şey yerli yerinde.<br/><i>Gereksiz kalabalık yok.</i></h2>
+        <h2>İhtiyacın olan her şey <i>tek merkezde.</i></h2>
         <p>Pasif web güvenlik kontrolleri, yerel kayıtlar ve oyun yardımcıları. İhtiyacın olan modülü seç ve devam et.</p>
         <div className="home-hero-actions">
           <button className="btn-primary" onClick={() => setPage("tools")}>Araçları görüntüle <ArrowUpRight size={16}/></button>
@@ -575,13 +575,6 @@ function HomePage({ apiState, openTool, setPage, canViewLocal, navItems = [] }) 
       </div>
     </section>
 
-    <div className="home-section-heading">
-      <div><div className="eyebrow">HIZLI ERİŞİM</div><h2>Öne çıkan araçlar</h2></div>
-      <button className="link-btn" onClick={() => setPage("tools")}>Tüm araçlar <ArrowRight size={15}/></button>
-    </div>
-    <div className="tool-grid home-tool-grid">
-      {TOOLS.slice(0, 3).map(t => <ToolCard key={t.id} tool={t} onClick={() => openTool(t.id)}/>)}
-    </div>
     <div className="home-section-heading home-nav-heading">
       <div><div className="eyebrow">PLATFORM / NAVIGATION</div><h2>Çalışma alanların</h2><p>Sol menüdeki bütün bölümlere buradan tek dokunuşla ulaş.</p></div>
       <span className="home-nav-count">{navItems.filter(([id]) => id !== "home").length} BÖLÜM</span>
