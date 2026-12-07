@@ -322,8 +322,8 @@ export default function GameCreate({ apiBase, notify }) {
           </div>
 
           <div className="game-ai-status-card">
-            <span className={"game-ai-status-light " + (aiStatus === "connected" ? "is-connected" : aiStatus === "not_configured" ? "is-limited" : "")}/>
-            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "not_configured" ? "YEREL OYUN MOTORU AKTİF" : aiStatus === "saved" ? "KAYITLI PROJE" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
+            <span className={"game-ai-status-light " + (aiStatus === "connected" ? "is-connected" : ["not_configured", "credits_required"].includes(aiStatus) ? "is-limited" : "")}/>
+            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "credits_required" ? "AI KREDİSİ GEREKLİ · YEREL MOD AKTİF" : aiStatus === "not_configured" ? "YEREL OYUN MOTORU AKTİF" : aiStatus === "saved" ? "KAYITLI PROJE" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
           </div>
 
           {gameResult && <div className="game-error-banner"><AlertCircle size={15}/>{gameResult}</div>}
