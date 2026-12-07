@@ -15,11 +15,12 @@ import ssl
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import aiohttp
-from fastapi import FastAPI, HTTPException, Request, Depends
+from fastapi import FastAPI, HTTPException, Request, Depends, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from backend.auth import router as auth_router, init_auth, close_auth, current_user, database_ready
 from backend.support import router as support_router, init_support
@@ -33,6 +34,14 @@ RATE_WINDOW_SECONDS = 60
 CLIENT_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 LAST_RATE_PRUNE = 0.0
+
+NETWORK_LOOKUP_CACHE: dict[str, tuple[float, dict]] = {}
+NETWORK_RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+NETWORK_RATE_LOCK = asyncio.Lock()
+NETWORK_CACHE_TTL = 600
+MAX_SPEED_DOWNLOAD_BYTES = 4 * 1024 * 1024
+MAX_SPEED_UPLOAD_BYTES = 4 * 1024 * 1024
+SPEED_CHUNK_BYTES = 64 * 1024
 
 app = FastAPI(
     title="Delux Hack Tools API",
@@ -247,6 +256,201 @@ async def status():
         "two_factor": "disabled",
         "captcha": "disabled",
         "message": "Kalıcı hesap doğrulaması ve istek sınırı etkin." if db_ready else "Hesap veritabanı bağlantısı yok.",
+    }
+
+
+
+def _public_client_ip(request: Request) -> str | None:
+    """Read the public client address from the hosting proxy headers."""
+    candidates = []
+    for header in ("cf-connecting-ip", "true-client-ip", "x-real-ip"):
+        value = request.headers.get(header)
+        if value:
+            candidates.append(value.strip())
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        candidates.extend(part.strip() for part in forwarded.split(","))
+    if request.client and request.client.host:
+        candidates.append(request.client.host)
+
+    for candidate in candidates:
+        try:
+            parsed = ipaddress.ip_address(candidate.strip("[]"))
+        except ValueError:
+            continue
+        if parsed.is_global:
+            return str(parsed)
+    return None
+
+
+async def _enforce_network_limit(request: Request, bucket: str, limit: int, window: int = 60) -> None:
+    client_ip = _public_client_ip(request) or (request.client.host if request.client else "unknown")
+    key = f"{bucket}:{client_ip}"
+    now = time.monotonic()
+    async with NETWORK_RATE_LOCK:
+        requests = NETWORK_RATE_BUCKETS[key]
+        while requests and now - requests[0] > window:
+            requests.popleft()
+        if len(requests) >= limit:
+            raise HTTPException(status_code=429, detail="Bu araç için kısa süreli istek sınırına ulaşıldı. Biraz sonra tekrar dene.")
+        requests.append(now)
+        if len(NETWORK_RATE_BUCKETS) > 4096:
+            for old_key, old_requests in list(NETWORK_RATE_BUCKETS.items()):
+                while old_requests and now - old_requests[0] > window:
+                    old_requests.popleft()
+                if not old_requests:
+                    NETWORK_RATE_BUCKETS.pop(old_key, None)
+
+
+def _normalize_geo(ip: str, ipwho: dict | None, geojs: dict | None) -> dict:
+    ipwho = ipwho or {}
+    geojs = geojs or {}
+    connection = ipwho.get("connection") if isinstance(ipwho.get("connection"), dict) else {}
+    timezone_data = ipwho.get("timezone") if isinstance(ipwho.get("timezone"), dict) else {}
+    flag = ipwho.get("flag") if isinstance(ipwho.get("flag"), dict) else {}
+    currency = ipwho.get("currency") if isinstance(ipwho.get("currency"), dict) else {}
+    security = ipwho.get("security") if isinstance(ipwho.get("security"), dict) else {}
+
+    organization = geojs.get("organization_name")
+    asn = geojs.get("asn")
+    return {
+        "ip": ipwho.get("ip") or geojs.get("ip") or ip,
+        "type": ipwho.get("type") or ("IPv6" if ":" in ip else "IPv4"),
+        "continent": ipwho.get("continent") or geojs.get("continent"),
+        "continent_code": ipwho.get("continent_code") or geojs.get("continent_code"),
+        "country": ipwho.get("country") or geojs.get("country"),
+        "country_code": ipwho.get("country_code") or geojs.get("country_code"),
+        "region": ipwho.get("region") or geojs.get("region"),
+        "region_code": ipwho.get("region_code") or geojs.get("region_code"),
+        "city": ipwho.get("city") or geojs.get("city"),
+        "postal": ipwho.get("postal") or geojs.get("postal"),
+        "capital": ipwho.get("capital"),
+        "calling_code": ipwho.get("calling_code"),
+        "borders": ipwho.get("borders"),
+        "latitude": ipwho.get("latitude") if ipwho.get("latitude") is not None else geojs.get("latitude"),
+        "longitude": ipwho.get("longitude") if ipwho.get("longitude") is not None else geojs.get("longitude"),
+        "accuracy": geojs.get("accuracy"),
+        "is_eu": ipwho.get("is_eu"),
+        "flag": flag or None,
+        "connection": {
+            "isp": connection.get("isp"),
+            "org": connection.get("org") or organization,
+            "asn": connection.get("asn") or asn,
+            "domain": connection.get("domain"),
+        },
+        "timezone": timezone_data or ({"id": geojs.get("timezone")} if geojs.get("timezone") else None),
+        "currency": currency or None,
+        "security": security or None,
+        "sources": (["IPWho.is"] if ipwho else []) + (["GeoJS"] if geojs else []),
+        "location_accuracy_km": geojs.get("accuracy"),
+    }
+
+
+async def _fetch_json(session: aiohttp.ClientSession, url: str) -> dict | None:
+    try:
+        async with session.get(url, allow_redirects=False) as response:
+            if response.status != 200:
+                return None
+            payload = await response.json(content_type=None)
+            return payload if isinstance(payload, dict) else None
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return None
+
+
+@app.get("/api/v1/network/ip")
+async def network_ip_info(request: Request):
+    ip = _public_client_ip(request)
+    if not ip:
+        raise HTTPException(status_code=503, detail="Ziyaretçinin genel IP adresi hosting proxy başlıklarından alınamadı.")
+    cached = NETWORK_LOOKUP_CACHE.get(ip)
+    now = time.monotonic()
+    if cached and now - cached[0] < NETWORK_CACHE_TTL:
+        return {**cached[1], "cached": True}
+
+    await _enforce_network_limit(request, "ip-lookup", limit=20)
+    timeout = aiohttp.ClientTimeout(total=8, connect=4, sock_read=5)
+    encoded_ip = quote(ip, safe=":")
+    async with aiohttp.ClientSession(
+        timeout=timeout,
+        trust_env=False,
+        headers={"Accept": "application/json", "User-Agent": "Delux-Hack-Tools-NetworkInfo/1.0"},
+    ) as session:
+        ipwho_task = _fetch_json(session, f"https://ipwho.is/{encoded_ip}")
+        geojs_task = _fetch_json(session, f"https://get.geojs.io/v1/ip/geo/{encoded_ip}.json")
+        ipwho, geojs = await asyncio.gather(ipwho_task, geojs_task)
+
+    if ipwho and ipwho.get("success") is not True:
+        ipwho = None
+    if not ipwho and not geojs:
+        raise HTTPException(status_code=502, detail="IP bilgi servislerine ulaşılamadı. Biraz sonra tekrar dene.")
+
+    data = _normalize_geo(ip, ipwho, geojs)
+    data["cached"] = False
+    data["lookup_time"] = datetime.now(timezone.utc).isoformat()
+    NETWORK_LOOKUP_CACHE[ip] = (now, data)
+    if len(NETWORK_LOOKUP_CACHE) > 2048:
+        cutoff = now - NETWORK_CACHE_TTL
+        for key, (saved_at, _value) in list(NETWORK_LOOKUP_CACHE.items()):
+            if saved_at < cutoff:
+                NETWORK_LOOKUP_CACHE.pop(key, None)
+    return data
+
+
+@app.get("/api/v1/network/ping")
+async def network_ping(request: Request):
+    await _enforce_network_limit(request, "speed-test", limit=12)
+    return {"ok": True, "time": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/v1/network/speed/download")
+async def network_speed_download(
+    request: Request,
+    size: int = Query(default=4 * 1024 * 1024, ge=64 * 1024, le=MAX_SPEED_DOWNLOAD_BYTES),
+):
+    await _enforce_network_limit(request, "speed-test", limit=12)
+
+    async def stream_random_bytes():
+        remaining = size
+        while remaining > 0:
+            amount = min(SPEED_CHUNK_BYTES, remaining)
+            yield os.urandom(amount)
+            remaining -= amount
+
+    return StreamingResponse(
+        stream_random_bytes(),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Length": str(size),
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+            "X-Delux-Speedtest-Bytes": str(size),
+        },
+    )
+
+
+@app.post("/api/v1/network/speed/upload")
+async def network_speed_upload(request: Request):
+    await _enforce_network_limit(request, "speed-test", limit=12)
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_SPEED_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Hız testi yükleme boyutu sınırı aşıldı.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="İçerik uzunluğu geçersiz.") from None
+
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > MAX_SPEED_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Hız testi yükleme boyutu sınırı aşıldı.")
+    if received < 64 * 1024:
+        raise HTTPException(status_code=400, detail="Hız testi verisi eksik.")
+    return {
+        "ok": True,
+        "received_bytes": received,
+        "received_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
