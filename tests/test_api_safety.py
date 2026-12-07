@@ -308,3 +308,25 @@ class SiteAuditSafetyTests(unittest.TestCase):
         self.assertEqual(by_name["CORS kapsamı"]["status"], "warning")
         self.assertEqual(by_name["TLS protokolü"]["status"], "pass")
         self.assertEqual(by_name["Content-Security-Policy"]["status"], "warning")
+
+
+class GlobalApiRateLimitTests(unittest.TestCase):
+    def test_global_api_rate_limit_blocks_after_configured_request_count(self):
+        from backend import main as api_main
+
+        async def exercise():
+            previous_limit = api_main.GLOBAL_API_RATE_LIMIT
+            api_main.GLOBAL_API_RATE_LIMIT = 2
+            api_main.GLOBAL_API_REQUESTS.clear()
+            api_main.LAST_GLOBAL_API_PRUNE = 0.0
+            try:
+                self.assertTrue(await api_main._consume_global_api_slot("198.51.100.10"))
+                self.assertTrue(await api_main._consume_global_api_slot("198.51.100.10"))
+                self.assertFalse(await api_main._consume_global_api_slot("198.51.100.10"))
+                self.assertTrue(await api_main._consume_global_api_slot("198.51.100.11"))
+            finally:
+                api_main.GLOBAL_API_RATE_LIMIT = previous_limit
+                api_main.GLOBAL_API_REQUESTS.clear()
+                api_main.LAST_GLOBAL_API_PRUNE = 0.0
+
+        asyncio.run(exercise())
