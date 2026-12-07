@@ -69,13 +69,13 @@ def _decode(token: str, purpose: str) -> dict:
 def _set_cookie(response: Response, name: str, value: str, minutes: int) -> None:
     response.set_cookie(
         key=name, value=value, max_age=minutes * 60, httponly=True,
-        secure=COOKIE_SECURE, samesite="lax", path="/"
+        secure=COOKIE_SECURE, samesite="none", path="/"
     )
 
 
 def _clear_auth_cookies(response: Response) -> None:
     for name in (SESSION_COOKIE,):
-        response.delete_cookie(name, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
+        response.delete_cookie(name, path="/", secure=COOKIE_SECURE, httponly=True, samesite="none")
 
 
 def _check_origin(request: Request) -> None:
