@@ -21,6 +21,9 @@ GAME_KINDS = {"runner", "platformer", "topdown", "breakout", "slicer"}
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 
+class GameAICreditsRequired(Exception):
+    pass
+
 KIND_LABELS = {
     "runner": "NEON RUNNER",
     "platformer": "NEON PLATFORMER",
@@ -245,6 +248,11 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                 if response.status >= 400:
                     data = await response.json(content_type=None)
                     error_data = data.get("error", {}) if isinstance(data, dict) else {}
+                    unavailable_reason = data.get("unavailable_reason") if isinstance(data, dict) else None
+                    if not unavailable_reason and isinstance(error_data, dict):
+                        unavailable_reason = error_data.get("unavailable_reason")
+                    if response.status == 403 and unavailable_reason == "paid_plan_required":
+                        raise GameAICreditsRequired()
                     detail = error_data.get("message", "AI sağlayıcısı isteği reddetti.") if isinstance(error_data, dict) else "AI sağlayıcısı isteği reddetti."
                     raise HTTPException(status_code=502, detail=_clean_text(detail, "AI üretimi başarısız.", 180))
 
@@ -293,6 +301,8 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                     raise ValueError("AI yanıt biçimi geçersiz.")
                 await report(92, "OYUN ŞEMASI VE GÜVENLİK KONTROLÜ YAPILIYOR")
                 return _normalize_spec(parsed, prompt)
+    except GameAICreditsRequired:
+        raise
     except HTTPException:
         raise
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
@@ -339,7 +349,12 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
                 await asyncio.sleep(0.12)
                 await report(10, "OYUN TÜRÜ VE MEKANİKLER BELİRLENİYOR")
                 await asyncio.sleep(0.12)
-                spec = await _generate_with_ai(prompt, report)
+                credits_required = False
+                try:
+                    spec = await _generate_with_ai(prompt, report)
+                except GameAICreditsRequired:
+                    spec = None
+                    credits_required = True
 
                 if spec is not None:
                     ai_status = "connected"
@@ -351,11 +366,19 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
                     await report(72, "OYUN SAHNESİ VE KONTROLLER HAZIRLANIYOR")
                     await asyncio.sleep(0.16)
                     await report(91, "OYUN ÖNİZLEME İÇİN DOĞRULANIYOR")
-                    ai_status = "not_configured"
-                    message = (
-                        "Yerel oyun motoru isteğini desteklenen türe dönüştürdü. "
-                        "Daha geniş AI üretimi için Render API servisine GAME_AI_API_KEY eklenmeli."
-                    )
+                    if credits_required:
+                        ai_status = "credits_required"
+                        message = (
+                            "Neon AI Gateway hesabında ön ödemeli AI kredisi bulunmadığından "
+                            "desteklenen yerel oyun motoru kullanıldı. AI ile daha ayrıntılı üretim "
+                            "için Neon Console > Billing bölümünden AI Gateway kredisi etkinleştirilmeli."
+                        )
+                    else:
+                        ai_status = "not_configured"
+                        message = (
+                            "Yerel oyun motoru isteğini desteklenen türe dönüştürdü. "
+                            "Gerçek AI üretimi için sunucuya GAME_AI_API_KEY eklenmeli."
+                        )
 
                 await report(98, "OYUN MOTORUNA YÜKLENİYOR")
                 await asyncio.sleep(0.08)
