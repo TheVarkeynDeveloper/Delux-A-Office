@@ -243,6 +243,56 @@ def _pyflakes_suggestion(code: str, message: str) -> tuple[str, str]:
     return ("warning", "Bu uyarıdaki ismi ve ilgili satırı kontrol et; kullanılmayan veya çakışan tanımı düzelt.")
 
 
+def _fix_example(code: str, message: str) -> str | None:
+    """Return a small, safe correction pattern when the finding has a known fix."""
+    lower = message.lower()
+    if code in {"UndefinedName", "UndefinedLocal"} or "undefined name" in lower:
+        match = re.search(r"undefined name ['\"]([^'\"]+)['\"]", message, re.I)
+        name = match.group(1) if match else "name"
+        return f"{name} = ...  # kullanmadan önce tanımla veya doğru modülden import et"
+    if code == "UnusedImport" or "imported but unused" in lower:
+        return "# Kullanılmıyorsa ilgili import satırını kaldır."
+    if code == "UnusedVariable" or "assigned to but never used" in lower:
+        return "# Değişkeni gerçekten kullan veya gereksiz atamayı kaldır."
+    if code == "MUTABLE_DEFAULT":
+        return "def process(items=None):\n    if items is None:\n        items = []\n    # devam eden işlemler"
+    if code == "BARE_EXCEPT":
+        return "try:\n    run_task()\nexcept (ValueError, OSError) as exc:\n    print(f\"İşlem başarısız: {exc}\")"
+    if code == "CATCH_BASE_EXCEPTION":
+        return "try:\n    run_task()\nexcept Exception as exc:\n    log_error(exc)"
+    if code == "SILENT_EXCEPTION":
+        return "except Exception:\n    logger.exception(\"İşlem başarısız\")\n    raise"
+    if code == "DYNAMIC_CODE":
+        return "import ast\nvalue = ast.literal_eval(text)  # yalnızca Python literal verileri için"
+    if code == "SUBPROCESS_SHELL_TRUE":
+        return "subprocess.run([\"program\", argument], check=True)  # shell=True kullanma"
+    if code == "PICKLE_DESERIALIZATION":
+        return "import json\nvalue = json.loads(untrusted_text)"
+    if code == "POSSIBLE_HARDCODED_SECRET":
+        return "import os\napi_key = os.environ[\"API_KEY\"]"
+    if code == "NONE_COMPARISON":
+        return "if value is None:\n    handle_missing_value()"
+    if code == "SHADOW_BUILTIN":
+        return "def parse_items(value):  # 'list', 'str', 'id' gibi yerleşik isimleri gölgeleme\n    return value"
+    if code == "TOO_MANY_ARGUMENTS":
+        return "@dataclass\nclass Options:\n    # ilişkili parametreleri burada grupla\n    pass"
+    if code == "HIGH_COMPLEXITY":
+        return "def handle_one_case(case):\n    # bir koşul grubunu ayrı fonksiyona taşı\n    ..."
+    if code == "LONG_FUNCTION":
+        return "# Fonksiyonu tek sorumluluklu küçük yardımcı fonksiyonlara böl."
+    if code == "LONG_LINE":
+        return "message = (\n    first_part\n    + second_part\n)"
+    if code == "TRAILING_WHITESPACE":
+        return "# Satır sonundaki boşluk ve sekme karakterlerini sil."
+    if code == "COMPILE_ERROR":
+        return "# Derleyicinin bildirdiği satırdaki kontrol akışını ve blok kapsamını düzelt."
+    if code == "SYNTAX_ERROR":
+        return "# Hata satırındaki girinti, parantez, iki nokta üst üste ve tırnak eşleşmesini kontrol et."
+    if code == "RedefinedWhileUnused" or "redefinition" in lower:
+        return "# Aynı isimli tanımları gözden geçir; gerekiyorsa farklı ve açıklayıcı isimler kullan."
+    return None
+
+
 def analyze_python_source(filename: str, source: str) -> dict:
     source = source.lstrip("\ufeff")
     lines = source.splitlines()
@@ -268,6 +318,22 @@ def analyze_python_source(filename: str, source: str) -> dict:
         }, syntax_failed=True)
     except (RecursionError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Kod Python ayrıştırıcısı tarafından güvenli biçimde işlenemedi; dosya çok derin veya bozuk olabilir.") from exc
+
+    # compile() yalnızca derleyici doğrulaması yapar; kod nesnesi oluşturur ama çalıştırmaz.
+    compile_failed = False
+    try:
+        compile(source, filename, "exec", dont_inherit=True)
+    except SyntaxError as exc:
+        compile_failed = True
+        message = exc.msg or "Python derleme hatası."
+        findings.append({
+            "code": "COMPILE_ERROR", "severity": "error", "category": "Derleme",
+            "line": int(exc.lineno or 1), "column": int(exc.offset or 1),
+            "message": message,
+            "suggestion": "Python derleyicisinin işaret ettiği satırdaki blok kapsamını veya kontrol akışını düzelt. Bu kontrol kodu çalıştırmaz.",
+        })
+    except (RecursionError, ValueError, MemoryError) as exc:
+        raise HTTPException(status_code=422, detail="Kod derleyici kontrolünde güvenli biçimde işlenemedi; dosya çok derin veya bozuk olabilir.") from exc
 
     collector = PyflakesCollector()
     pyflakes_check(source, filename, collector)
@@ -313,7 +379,11 @@ def analyze_python_source(filename: str, source: str) -> dict:
         "imports": checks.imports,
         "complexity_hotspots": checks.complexity_hotspots,
     }
-    return _build_report(filename, source, findings, metrics)
+    for finding in findings:
+        example = _fix_example(finding["code"], finding["message"])
+        if example:
+            finding["fix_example"] = example
+    return _build_report(filename, source, findings, metrics, syntax_failed=compile_failed)
 
 
 def _build_report(filename: str, source: str, findings: list[dict],
