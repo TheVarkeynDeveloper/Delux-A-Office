@@ -1932,6 +1932,12 @@ function SupportCenter({ user, notify, onUnreadChange }) {
     setTicketBooting(true);
   };
 
+  useEffect(() => {
+    if (!ticketBooting) return undefined;
+    const timer = window.setTimeout(() => setTicketBooting(false), 1750);
+    return () => window.clearTimeout(timer);
+  }, [ticketBooting]);
+
   const refreshNotifications = async () => {
     if (!isOperator) return;
     try {
