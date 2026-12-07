@@ -52,6 +52,9 @@ function App() {
   const [user, setUser] = useState(null);
   const [authState, setAuthState] = useState("restoring");
   const [authRetryToken, setAuthRetryToken] = useState(0);
+  const [bootProgress, setBootProgress] = useState(1);
+  const [bootMinimumPassed, setBootMinimumPassed] = useState(false);
+  const [bootReveal, setBootReveal] = useState(false);
   const [supportUnread, setSupportUnread] = useState(0);
 
   const chooseAccess = (entry) => {
@@ -60,6 +63,23 @@ function App() {
     setPortal("transition");
     window.setTimeout(() => setPortal("login"), 820);
   };
+
+  useEffect(() => {
+    const minimumTimer = window.setTimeout(() => setBootMinimumPassed(true), 1800);
+    return () => window.clearTimeout(minimumTimer);
+  }, []);
+
+  useEffect(() => {
+    if (authState === "restoring") {
+      const timer = window.setInterval(() => {
+        setBootProgress(current => current >= 88 ? 88 : Math.min(88, current + Math.max(1, Math.ceil((88 - current) * 0.075))));
+      }, 80);
+      return () => window.clearInterval(timer);
+    }
+    setBootProgress(100);
+    const revealTimer = window.setTimeout(() => setBootReveal(true), 420);
+    return () => window.clearTimeout(revealTimer);
+  }, [authState]);
 
   useEffect(() => {
     let alive = true;
@@ -183,18 +203,31 @@ function App() {
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
     ["tools-platform", "TOOLLAR", Wrench],
+    ["vip-tools-platform", "VIP TOOLLAR", Crown],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
+    ["vip-termux-tools", "VIP TERMUX TOOLLARI", Crown],
     ["python-tools", "PYTHON TOOLLARI", Code2],
+    ["vip-python-tools", "VIP PYTHON TOOLLARI", Crown],
     ["mc-server", "MC SERVER", Gamepad2],
+    ["vip-mc-server", "VIP MC SERVER", Crown],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
+    ["vip-mc-server-cheats", "VIP MC SERVER HİLELERİ", Crown],
     ["steam-games", "STEAM GAMES", Gamepad2],
+    ["vip-steam-games", "VIP STEAM GAMES", Crown],
     ["steam-cheats", "STEAM HİLELERİ", Crosshair],
+    ["vip-steam-cheats", "VIP STEAM HİLELERİ", Crown],
     ["epic-games", "EPIC GAMES", Gamepad2],
+    ["vip-epic-games", "VIP EPIC GAMES", Crown],
     ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
+    ["vip-epic-cheats", "VIP EPIC GAME HİLELERİ", Crown],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
+    ["vip-rockstar-games", "VIP ROCKSTAR GAMES", Crown],
     ["rockstar-cheats", "ROCKSTAR HİLELERİ", Crosshair],
+    ["vip-rockstar-cheats", "VIP ROCKSTAR HİLELERİ", Crown],
     ["other-games", "OTHER GAMES", Gamepad2],
+    ["vip-other-games", "VIP OTHER GAMES", Crown],
     ["other-games-cheats", "OTHER GAMES HİLELERİ", Crosshair],
+    ["vip-other-games-cheats", "VIP OTHER GAMES HİLELERİ", Crown],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
@@ -203,8 +236,8 @@ function App() {
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
 
-  if (authState === "restoring") {
-    return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-orb"/><b>OTURUM DOĞRULANIYOR</b><small>GÜVENLİ BAĞLANTI KONTROL EDİLİYOR</small></div></main>;
+  if (!bootMinimumPassed || !bootReveal) {
+    return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
   }
   if (authState === "unavailable") {
     return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-alert"><Shield size={22}/></span><b>OTURUM KONTROLÜ YAPILAMADI</b><small>Sunucuya ulaşılamadı. Oturumun silinmedi.</small><button className="session-retry" onClick={() => setAuthRetryToken(value => value + 1)}>YENİDEN DENE <RefreshCw size={15}/></button></div></main>;
@@ -229,7 +262,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (id.startsWith("vip-") ? "nav-sub-link nav-vip-link " : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "")) + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
@@ -263,7 +296,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage}/>}
+        {(["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/ >}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -296,6 +329,30 @@ const ACCESS_OPTIONS = [
     label: "DEVELOPER CORE", icon: Code2, accent: "rainbow"
   }
 ];
+
+function BootScreen({ progress, authState, apiState }) {
+  const sessionLabel = authState === "restoring" ? "OTURUM DOĞRULANIYOR" : "OTURUM HAZIR";
+  const apiLabel = apiState === "online" ? "ÇEVRİMİÇİ" : apiState === "offline" ? "ERİŞİLEMİYOR" : "KONTROL EDİLİYOR";
+  return <main className="delux-boot-screen">
+    <div className="boot-grid-glow"/><div className="boot-scanline"/>
+    <section className="boot-console-card">
+      <div className="boot-console-top"><span>DELUX CORE <i> / BOOT SEQUENCE</i></span><span className="boot-live"><b/> SECURE STARTUP</span></div>
+      <div className="boot-brand-block">
+        <div className="boot-brand-emblem"><Terminal size={29}/><span/></div>
+        <div className="boot-brand-name">DELUX <b>HACK TOOLS</b></div>
+        <small>DEFENSIVE TOOLKIT · INITIALIZING</small>
+      </div>
+      <div className="boot-progress-heading"><span>PLATFORM INITIALIZATION</span><strong>{progress}%</strong></div>
+      <div className="boot-progress-track"><span style={{width: progress + "%"}}/></div>
+      <div className="boot-stage-list">
+        <div className="boot-stage is-ready"><Check size={14}/><span>ARAYÜZ BİLEŞENLERİ</span><b>HAZIR</b></div>
+        <div className={"boot-stage " + (authState === "restoring" ? "is-active" : "is-ready")}><span className="boot-stage-dot"/><span>GÜVENLİ OTURUM</span><b>{sessionLabel}</b></div>
+        <div className={"boot-stage " + (apiState === "online" ? "is-ready" : "is-active")}><span className="boot-stage-dot"/><span>ANALİZ API</span><b>{apiLabel}</b></div>
+      </div>
+      <div className="boot-console-bottom"><span>ESTABLISHING SECURE WORKSPACE</span><span> DHT / 2026</span></div>
+    </section>
+  </main>;
+}
 
 function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [clock, setClock] = useState(() => new Date());
@@ -2363,6 +2420,22 @@ const WORKSPACE_SECTIONS = {
   }
 };
 
+const VIP_SECTION_CONFIG = {
+  "vip-tools-platform": { title:"VIP TOOLLAR", description:"Delux platformunun özel araç kategorisi." },
+  "vip-termux-tools": { title:"VIP TERMUX TOOLLARI", description:"Termux için VIP üyeliğe ayrılmış özel yardımcılar." },
+  "vip-python-tools": { title:"VIP PYTHON TOOLLARI", description:"Python için VIP üyeliğe ayrılmış özel yardımcılar." },
+  "vip-mc-server": { title:"VIP MC SERVER", description:"Minecraft sunucu sahipleri için VIP yönetim ve yardımcı araç alanı." },
+  "vip-mc-server-cheats": { title:"VIP MC SERVER HİLELERİ", description:"Yalnızca kendi sunucunda ve izinli kullanım için ayrılmış özel yardımcılar." },
+  "vip-steam-games": { title:"VIP STEAM GAMES", description:"Steam oyunları için VIP bilgi ve yardımcı araç alanı." },
+  "vip-steam-cheats": { title:"VIP STEAM HİLELERİ", description:"Tek oyunculu ve çevrimdışı modlama yardımcıları için VIP alanı." },
+  "vip-epic-games": { title:"VIP EPIC GAMES", description:"Epic Games oyunları için VIP bilgi ve yardımcı araç alanı." },
+  "vip-epic-cheats": { title:"VIP EPIC GAME HİLELERİ", description:"Tek oyunculu ve çevrimdışı modlama yardımcıları için VIP alanı." },
+  "vip-rockstar-games": { title:"VIP ROCKSTAR GAMES", description:"Rockstar oyunları için VIP bilgi ve yardımcı araç alanı." },
+  "vip-rockstar-cheats": { title:"VIP ROCKSTAR HİLELERİ", description:"Tek oyunculu ve çevrimdışı modlama yardımcıları için VIP alanı." },
+  "vip-other-games": { title:"VIP OTHER GAMES", description:"Diğer oyunlar için ayrılmış VIP yardımcı araç alanı." },
+  "vip-other-games-cheats": { title:"VIP OTHER GAMES HİLELERİ", description:"Tek oyunculu ve çevrimdışı modlama yardımcıları için VIP alanı." }
+};
+
 function Storefront() {
   const [expanded, setExpanded] = useState(false);
   const telegramUrl = "https://t.me/HackingForMee";
@@ -2562,8 +2635,12 @@ function UsernameSearch() {
   </div>;
 }
 
-function WorkspaceSectionPage({ page, openTool, setPage }) {
-  const section = WORKSPACE_SECTIONS[page];
+function WorkspaceSectionPage({ page, openTool, setPage, user }) {
+  const vipSection = VIP_SECTION_CONFIG[page];
+  const section = vipSection
+    ? { eyebrow:"DELUX EXCLUSIVE / VIP AREA", title:vipSection.title, description:vipSection.description }
+    : WORKSPACE_SECTIONS[page];
+  const canViewVip = ["vip", "admin", "developer"].includes(user?.role);
   if (!section) return null;
   return <div className={"workspace-section-page workspace-section-" + page}>
     <div className="page-heading">
@@ -2571,28 +2648,45 @@ function WorkspaceSectionPage({ page, openTool, setPage }) {
       <h1>{section.title}</h1>
       <p>{section.description}</p>
     </div>
-    {page === "store" && <Storefront/>}
-    {section.cards?.length > 0 && <div className="workspace-section-grid">
-      {section.cards.map(card => {
-        const Icon = card.icon;
-        return <article className="workspace-section-card" key={card.tool || card.page || card.title}>
-          <span className="workspace-section-icon"><Icon size={19}/></span>
-          <h2>{card.title}</h2>
-          <p>{card.description}</p>
-          <button onClick={() => card.page ? setPage(card.page) : openTool(card.tool)}>{card.page ? "BÖLÜME GİT" : "ARACI AÇ"} <ArrowUpRight size={15}/></button>
-        </article>;
-      })}
-    </div>}
-    {section.tools?.length > 0 && <div className="tool-grid workspace-tools-grid">
-      {section.tools.map(toolId => {
-        const tool = TOOLS.find(item => item.id === toolId);
-        return tool ? <ToolCard key={tool.id} tool={tool} className={toolId === "username-search" ? "username-search-tool-card" : ""} onClick={() => openTool(tool.id)}/> : null;
-      })}
-    </div>}
-    {section.status && <div className="workspace-section-empty">
-      <span>{section.status}</span>
-      <p>{section.message}</p>
-    </div>}
+    {vipSection ? (canViewVip
+      ? <section className="vip-content-card">
+          <div className="vip-content-emblem"><Crown size={25}/></div>
+          <span className="vip-content-kicker">VIP ACCESS VERIFIED</span>
+          <h2>Özel alan açıldı</h2>
+          <p>Bu VIP kategorisi hesabın için açık. Bu bölüme henüz özel bir araç eklenmedi; VIP araçları tanımlandığında burada listelenecek.</p>
+          <span className="vip-access-status"><Check size={14}/> VIP ERİŞİMİ AKTİF</span>
+        </section>
+      : <section className="vip-lock-card">
+          <div className="vip-lock-emblem"><LockKeyhole size={26}/></div>
+          <span className="vip-lock-kicker">DELUX EXCLUSIVE</span>
+          <h2>Bu bölüm VIP üyeliğe özel</h2>
+          <p>Menü herkes tarafından görülebilir. Ancak bu sayfanın içerikleri yalnızca VIP üyeler ve yetkili yöneticiler tarafından açılabilir.</p>
+          <div className="vip-lock-foot"><span><Crown size={15}/> VIP ACCESS REQUIRED</span><button onClick={() => setPage("store")}>VIP ÜYELİĞİ İNCELE <ArrowUpRight size={14}/></button></div>
+        </section>)
+      : <>
+        {page === "store" && <Storefront/>}
+        {section.cards?.length > 0 && <div className="workspace-section-grid">
+          {section.cards.map(card => {
+            const Icon = card.icon;
+            return <article className="workspace-section-card" key={card.tool || card.page || card.title}>
+              <span className="workspace-section-icon"><Icon size={19}/></span>
+              <h2>{card.title}</h2>
+              <p>{card.description}</p>
+              <button onClick={() => card.page ? setPage(card.page) : openTool(card.tool)}>{card.page ? "BÖLÜME GİT" : "ARACI AÇ"} <ArrowUpRight size={15}/></button>
+            </article>;
+          })}
+        </div>}
+        {section.tools?.length > 0 && <div className="tool-grid workspace-tools-grid">
+          {section.tools.map(toolId => {
+            const tool = TOOLS.find(item => item.id === toolId);
+            return tool ? <ToolCard key={tool.id} tool={tool} className={toolId === "username-search" ? "username-search-tool-card" : ""} onClick={() => openTool(tool.id)}/> : null;
+          })}
+        </div>}
+        {section.status && <div className="workspace-section-empty">
+          <span>{section.status}</span>
+          <p>{section.message}</p>
+        </div>}
+      </>}
   </div>;
 }
 
