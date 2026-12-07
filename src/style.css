@@ -2624,3 +2624,54 @@ body{
   opacity:.32!important;
   background-image:linear-gradient(#45ffad16 1px,transparent 1px),linear-gradient(90deg,#45ffad16 1px,transparent 1px)!important;
 }
+
+
+/* DELUX ENTRY — balanced emerald / cyan / violet palette */
+.entry-shell{
+  background:
+    radial-gradient(ellipse at 14% 54%,rgba(0,235,145,.19) 0%,rgba(0,160,115,.07) 27%,transparent 50%),
+    radial-gradient(ellipse at 84% 18%,rgba(0,205,255,.20) 0%,rgba(65,105,255,.08) 30%,transparent 52%),
+    radial-gradient(ellipse at 76% 88%,rgba(160,70,255,.16) 0%,transparent 43%),
+    radial-gradient(ellipse at 46% 8%,rgba(255,85,155,.09) 0%,transparent 35%),
+    #070910!important;
+}
+.entry-shell .entry-glow-purple{
+  background:#6c55ff!important;opacity:.25!important;
+  filter:blur(115px)!important;
+}
+.entry-shell .entry-glow-red{
+  background:#00e5a0!important;opacity:.23!important;
+  filter:blur(110px)!important;
+}
+.entry-login-card{
+  background:
+    radial-gradient(ellipse at 0% 0%,rgba(0,225,165,.12),transparent 48%),
+    radial-gradient(ellipse at 100% 100%,rgba(105,90,255,.12),transparent 52%),
+    linear-gradient(125deg,#101c20 0%,#10101d 56%,#0c0d16 100%)!important;
+  border-color:rgba(75,220,205,.28)!important;
+  box-shadow:0 25px 85px #000b,0 0 28px rgba(0,210,190,.09)!important;
+}
+.entry-login-art{
+  background:
+    radial-gradient(ellipse at 22% 22%,rgba(0,235,155,.26),transparent 48%),
+    radial-gradient(ellipse at 82% 24%,rgba(0,190,255,.22),transparent 48%),
+    radial-gradient(ellipse at 78% 88%,rgba(160,75,255,.23),transparent 52%),
+    linear-gradient(145deg,#102a29 0%,#11172a 55%,#1a1024 100%)!important;
+}
+.entry-login-art .entry-login-orbit{
+  border-color:rgba(100,225,235,.52)!important;
+  box-shadow:0 0 20px rgba(0,205,255,.16)!important;
+}
+.entry-login-art .entry-login-emblem{
+  border-color:#65eac2!important;
+  background:linear-gradient(145deg,#087d63,#164a62 58%,#38265f)!important;
+  box-shadow:0 0 24px rgba(0,225,175,.30),0 0 58px rgba(90,115,255,.20),inset 0 0 24px #ffffff15!important;
+}
+.entry-login-art-label,.entry-login-art-bottom{color:#c1dce0!important}
+.entry-login-art-bottom b{color:#79f0c7!important}
+.entry-bg-grid{
+  opacity:.22!important;
+  background-image:
+    linear-gradient(rgba(70,225,205,.10) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(90,155,255,.10) 1px,transparent 1px)!important;
+}
