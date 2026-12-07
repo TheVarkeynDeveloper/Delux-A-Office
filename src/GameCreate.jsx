@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Code2,
   Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus,
-  RefreshCw, Save, ShieldCheck, Sparkles, Trash2, Trophy, Sparkles, X, Zap
+  RefreshCw, Save, ShieldCheck, Trash2, Trophy, Sparkles, X, Zap
 } from "lucide-react";
 import "./game-create.css";
 
