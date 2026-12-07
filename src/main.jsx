@@ -877,7 +877,7 @@ function IpIntelligence({ notify }) {
       <section className="ip-device-location">
         <div className="ip-device-location-copy">
           <div className="eyebrow">OPTIONAL / BROWSER LOCATION PERMISSION</div>
-          <b>Kesin cihaz konumu</b>
+          <b>Cihaz konumu (tarayıcı izniyle)</b>
           <p>IP şehri tahminidir. Bu düğmeyle tarayıcı konum izni açılır. Onayından sonra koordinatların şehir/ilçe eşleştirmesi için Delux API üzerinden OpenStreetMap'e iletilir; sokak ve kapı numarası sorgulanmaz.</p>
         </div>
         <button className="ip-location-button" onClick={getPreciseLocation} disabled={locationBusy}>
@@ -920,7 +920,7 @@ function IpIntelligence({ notify }) {
 
     <NetworkSpeedTest/>
 
-    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Genel IP, IPWho.is ve GeoJS servislerine Delux API üzerinden iletilerek yaklaşık şehir/ağ bilgisi sorgulanır. Kesin cihaz konumu yalnızca tarayıcı izniyle alınır ve Delux sunucusuna gönderilmez. MAC adresi ve özel ağ IP'si web tarayıcısından güvenilir biçimde okunamaz. Hız testi gerçek veri aktarımıyla Delux API sunucusuna olan bağlantıyı ölçer; bu, en yakın ISS hız test noktasıyla aynı sonuç olmak zorunda değildir.</p></div>
+    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Genel IP ve yaklaşık şehir/ağ bilgisi Delux API üzerinden IPWho.is ve GeoJS kaynaklarından sorgulanır. Cihaz konumu yalnızca sen tıkladığında ve tarayıcı izni verdiğinde alınır; şehir/ilçe eşleştirmesi için koordinatlar Delux API ve OpenStreetMap Nominatim'e iletilir. Koordinatlar Delux hesabına veya veritabanına kaydedilmez. MAC adresi ve özel ağ IP'si web tarayıcısından güvenilir biçimde okunamaz. Hız testi gerçek veri aktarımıyla Delux sunucusuna olan bağlantıyı ölçer; en yakın ISS test noktasıyla aynı sonuç olmak zorunda değildir.</p></div>
   </div>;
 }
 
