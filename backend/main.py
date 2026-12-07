@@ -55,7 +55,7 @@ async def shutdown_auth_database():
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[FRONTEND_ORIGIN, "http://localhost:5173"],
+    allow_origins=[FRONTEND_ORIGIN],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
@@ -128,7 +128,7 @@ def validate_public_url(raw_url: str) -> str:
         parsed = urlsplit(raw_url.strip())
         scheme = parsed.scheme.lower()
         host = parsed.hostname
-        port = parsed.port or (443 if scheme == "https" else 80)
+        port = parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail="Geçersiz URL biçimi.") from exc
 
