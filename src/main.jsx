@@ -673,6 +673,9 @@ function IpIntelligence({ notify }) {
   const [deviceLocation, setDeviceLocation] = useState(null);
   const [locationBusy, setLocationBusy] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const [placeData, setPlaceData] = useState(null);
+  const [placeBusy, setPlaceBusy] = useState(false);
+  const [placeError, setPlaceError] = useState("");
 
   async function lookupOwnIp(force = false) {
     setBusy(true);
@@ -732,8 +735,34 @@ function IpIntelligence({ notify }) {
     }
   }
 
+  async function resolvePlaceName(coords) {
+    setPlaceBusy(true);
+    setPlaceError("");
+    try {
+      const query = new URLSearchParams({
+        lat: String(coords.latitude),
+        lon: String(coords.longitude)
+      });
+      const response = await fetch(API_BASE + "/api/v1/network/reverse-location?" + query.toString(), {
+        method: "GET",
+        credentials: "include",
+        headers: { "Accept": "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "GPS konumunun yer adı çözümlenemedi.");
+      setPlaceData(result);
+    } catch (err) {
+      setPlaceError(err.message || "Yer bilgisi alınamadı; koordinatlar yine de kullanılabilir.");
+    } finally {
+      setPlaceBusy(false);
+    }
+  }
+
   function getPreciseLocation() {
     setLocationError("");
+    setPlaceError("");
+    setPlaceData(null);
     if (!navigator.geolocation) {
       setLocationError("Bu tarayıcı cihaz konumu özelliğini desteklemiyor.");
       return;
@@ -741,15 +770,17 @@ function IpIntelligence({ notify }) {
     setLocationBusy(true);
     navigator.geolocation.getCurrentPosition(
       position => {
-        setDeviceLocation({
+        const coords = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
           accuracy: position.coords.accuracy,
           altitude: position.coords.altitude,
           timestamp: position.timestamp
-        });
+        };
+        setDeviceLocation(coords);
         setLocationBusy(false);
-        notify("Cihaz konumu yalnızca bu ekranda gösterildi.");
+        notify("Tarayıcının cihaz konumu alındı.");
+        resolvePlaceName(coords);
       },
       geoError => {
         const messages = {
@@ -760,7 +791,7 @@ function IpIntelligence({ notify }) {
         setLocationError(messages[geoError.code] || "Konum alınamadı.");
         setLocationBusy(false);
       },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
   }
 
@@ -773,10 +804,10 @@ function IpIntelligence({ notify }) {
     ["Ülke", data.country],
     ["Ülke kodu", data.country_code],
     ["Bölge / eyalet", data.region],
-    ["Şehir", data.city],
-    ["IP doğruluk yarıçapı", data.accuracy != null ? data.accuracy + " km" : null],
-    ["Tahmini enlem", data.latitude],
-    ["Tahmini boylam", data.longitude],
+    ["IP veri tabanı şehri (tahmini)", data.city],
+    ["IP konum doğruluk yarıçapı (tahmini)", data.accuracy != null ? data.accuracy + " km" : null],
+    ["IP enlemi (tahmini)", data.latitude],
+    ["IP boylamı (tahmini)", data.longitude],
     ["İnternet sağlayıcısı", data.connection?.isp],
     ["Ağ organizasyonu", data.connection?.org],
     ["ASN", data.connection?.asn != null ? (String(data.connection.asn).startsWith("AS") ? data.connection.asn : "AS" + data.connection.asn) : null],
@@ -839,7 +870,7 @@ function IpIntelligence({ notify }) {
 
       <div className="ip-location-strip">
         <div className="ip-location-icon"><Globe2 size={18}/></div>
-        <div><small>IP TABANLI YAKLAŞIK KONUM</small><b>{[data.city, data.region, data.country].filter(Boolean).join(" · ") || "Konum bilgisi sağlanmadı"}</b></div>
+        <div><small>{placeData ? "CİHAZ KONUMUNA GÖRE YER BİLGİSİ" : "IP TABANLI YAKLAŞIK KONUM"}</small><b>{placeData ? [placeData.district, placeData.city, placeData.region, placeData.country].filter((value, index, array) => value && array.indexOf(value) === index).join(" · ") : [data.city, data.region, data.country].filter(Boolean).join(" · ") || "Konum bilgisi sağlanmadı"}</b></div>
         <span>{countryFlag}</span>
       </div>
 
@@ -847,16 +878,22 @@ function IpIntelligence({ notify }) {
         <div className="ip-device-location-copy">
           <div className="eyebrow">OPTIONAL / BROWSER LOCATION PERMISSION</div>
           <b>Kesin cihaz konumu</b>
-          <p>IP tabanlı konum yaklaşık sonuç verir. Daha hassas konum için tarayıcı iznini sen verirsin. Koordinatlar Delux sunucusuna gönderilmez.</p>
+          <p>IP şehri tahminidir. Bu düğmeyle tarayıcı konum izni açılır. Onayından sonra koordinatların şehir/ilçe eşleştirmesi için Delux API üzerinden OpenStreetMap'e iletilir; sokak ve kapı numarası sorgulanmaz.</p>
         </div>
         <button className="ip-location-button" onClick={getPreciseLocation} disabled={locationBusy}>
           {locationBusy ? <><RefreshCw className="spin" size={14}/> KONUM ALINIYOR</> : <><MapPin size={14}/> CİHAZ KONUMUMU AL</>}
         </button>
         {locationError && <div className="ip-location-error">{locationError}</div>}
+        {placeBusy && <div className="ip-location-error">GPS koordinatına en yakın yer bilgisi sorgulanıyor…</div>}
+        {placeError && <div className="ip-location-error">{placeError}</div>}
         {deviceLocation && <div className="ip-device-location-result">
-          <div><small>ENLEM / BOYLAM</small><b>{deviceLocation.latitude.toFixed(6)}, {deviceLocation.longitude.toFixed(6)}</b></div>
-          <div><small>DOĞRULUK</small><b>Yaklaşık {Math.round(deviceLocation.accuracy)} metre</b></div>
+          <div><small>CİHAZ KOORDİNATI</small><b>{deviceLocation.latitude.toFixed(6)}, {deviceLocation.longitude.toFixed(6)}</b></div>
+          <div><small>TARAYICI DOĞRULUK YARIÇAPI</small><b>±{Math.round(deviceLocation.accuracy)} metre</b></div>
           {deviceLocation.altitude != null && <div><small>YÜKSEKLİK</small><b>{Math.round(deviceLocation.altitude)} metre</b></div>}
+          {placeData && <>
+            <div><small>YER / İLÇE EŞLEŞMESİ</small><b>{[placeData.district, placeData.city, placeData.region, placeData.country].filter((value, index, array) => value && array.indexOf(value) === index).join(" · ") || "Harita yer adı bulunamadı"}</b></div>
+            <div className="ip-osm-attribution">{placeData.location_precision}. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{placeData.attribution}</a></div>
+          </>}
           <a href={`https://www.openstreetmap.org/?mlat=${deviceLocation.latitude}&mlon=${deviceLocation.longitude}#map=16/${deviceLocation.latitude}/${deviceLocation.longitude}`} target="_blank" rel="noreferrer">HARİTADA GÖSTER <ArrowUpRight size={13}/></a>
         </div>}
       </section>
