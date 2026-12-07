@@ -2200,13 +2200,55 @@ const WORKSPACE_SECTIONS = {
     message: "Destek taleplerini güvenli biçimde kaydeden bir API henüz bağlı değil; bu nedenle burada gönderim aktif değil."
   },
   store: {
-    eyebrow: "DELUX STORE",
-    title: "Mağaza",
-    description: "Platform ürünleri ve üyelik içerikleri.",
-    status: "MAĞAZA AKTİF DEĞİL",
-    message: "Ürün kataloğu ve güvenli ödeme altyapısı henüz tanımlanmadı."
+    eyebrow: "DELUX STORE / VIP MEMBERSHIP",
+    title: "VIP Mağaza",
+    description: "Delux VIP üyelik ayrıcalıklarını keşfet ve üyelik hakkında bilgi al."
   }
 };
+
+function Storefront() {
+  const telegramUrl = "https://t.me/HackingForMee";
+  const benefits = [
+    ["CROWN", "VIP Üyelik Rozeti", "Profilinde VIP üyelik seviyesinin görünmesi."],
+    ["TOOLS", "VIP Alanı", "VIP üyeler için ayrılmış platform içeriklerine erişim."],
+    ["PRIORITY", "Öncelikli Bilgilendirme", "Yeni özellikler ve üyelik duyurularından haberdar ol."],
+    ["SUPPORT", "Üyelik Desteği", "Üyelik koşulları hakkında doğrudan bilgi al."]
+  ];
+  return <div className="delux-store">
+    <section className="store-hero">
+      <div className="store-hero-orbit store-orbit-a"/><div className="store-hero-orbit store-orbit-b"/>
+      <div className="store-hero-copy">
+        <span className="store-kicker"><Crown size={13}/> DELUX EXCLUSIVE ACCESS</span>
+        <h2>Bir üst seviyeye<br/><i>geçiş yap.</i></h2>
+        <p>Delux VIP üyeliğini keşfet. Paket kapsamı, fiyat ve uygun ödeme seçenekleri için Telegram üzerinden bilgi al.</p>
+        <a className="store-telegram-cta" href={telegramUrl} target="_blank" rel="noopener noreferrer">
+          <Send size={17}/> TELEGRAM'DAN İLETİŞİME GEÇ <ArrowUpRight size={17}/>
+        </a>
+        <small className="store-handle">@HackingForMee</small>
+      </div>
+      <div className="store-vip-art" aria-hidden="true">
+        <div className="store-vip-ring ring-one"/><div className="store-vip-ring ring-two"/>
+        <div className="store-vip-crown"><Crown size={52}/></div>
+        <span className="store-vip-label">DELUX</span><b>VIP</b><small>EXCLUSIVE MEMBER</small>
+      </div>
+      <div className="store-hero-foot"><span><i/> MEMBERSHIP INFORMATION</span><span>DELUX / 2026</span></div>
+    </section>
+    <div className="store-section-heading"><div><span className="store-kicker">MEMBER BENEFITS</span><h3>VIP ayrıcalıkları</h3></div><span className="store-heading-tag">EXCLUSIVE</span></div>
+    <div className="store-benefit-grid">
+      {benefits.map((item,index)=><article className="store-benefit-card" key={item[0]}>
+        <span className="store-benefit-index">0{index+1}</span>
+        <span className="store-benefit-icon">{index===0?<Crown size={20}/>:index===1?<Wrench size={20}/>:index===2?<Zap size={20}/>:<MessageSquareText size={20}/>}</span>
+        <small>{item[0]}</small><h4>{item[1]}</h4><p>{item[2]}</p>
+      </article>)}
+    </div>
+    <section className="store-contact-panel">
+      <div className="store-contact-icon"><MessageSquareText size={22}/></div>
+      <div><span className="store-kicker">DIRECT CONTACT / TELEGRAM</span><h3>VIP hakkında konuşalım.</h3><p>Ödeme yöntemi, fiyat ve üyelik süresi Telegram görüşmesinde netleştirilir. Bu sayfada kart veya ödeme bilgisi alınmaz.</p></div>
+      <a href={telegramUrl} target="_blank" rel="noopener noreferrer">PROFİLİ AÇ <ArrowUpRight size={15}/></a>
+    </section>
+    <p className="store-safety-note"><ShieldCheck size={15}/> Şifre, doğrulama kodu veya kart bilgisi gönderme. Gerçek ödeme işlemleri yalnızca uygun ve yetkili bir yetişkinin yönettiği ödeme hesabı üzerinden yapılmalıdır.</p>
+  </div>;
+}
 
 function WorkspaceSectionPage({ page, openTool, setPage }) {
   const section = WORKSPACE_SECTIONS[page];
@@ -2217,6 +2259,7 @@ function WorkspaceSectionPage({ page, openTool, setPage }) {
       <h1>{section.title}</h1>
       <p>{section.description}</p>
     </div>
+    {page === "store" && <Storefront/>}
     {section.cards?.length > 0 && <div className="workspace-section-grid">
       {section.cards.map(card => {
         const Icon = card.icon;
