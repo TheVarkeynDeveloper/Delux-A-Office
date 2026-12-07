@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import SpeedTest from "@cloudflare/speedtest";
 import {
   Activity, AlertCircle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
-  Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag,
+  Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
   RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, X, Zap
 } from "lucide-react";
 import "./style.css";
@@ -670,27 +671,49 @@ function IpIntelligence({ notify }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [checkedAt, setCheckedAt] = useState(null);
+  const [deviceLocation, setDeviceLocation] = useState(null);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationError, setLocationError] = useState("");
 
-  async function lookupOwnIp() {
+  async function lookupOwnIp(force = false) {
     setBusy(true);
     setError("");
-    setData(null);
+    const cacheKey = "dht.ipintel.geojs.v1";
+    try {
+      if (!force) {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+        if (cached?.data?.ip && Date.now() - cached.savedAt < 10 * 60 * 1000) {
+          setData(cached.data);
+          setCheckedAt(new Date(cached.savedAt));
+          setBusy(false);
+          notify("Son 10 dakika içindeki IP sonucu kullanıldı.");
+          return;
+        }
+      }
+    } catch {
+      // Session storage is optional; continue with a live request.
+    }
+
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     try {
-      // No IP is supplied: the provider detects the public IP of this browser request.
-      const response = await fetch("https://ipwho.is/?lang=en", {
+      // GeoJS detects the public IP of the visitor making this browser request.
+      const response = await fetch("https://get.geojs.io/v1/ip/geo.json", {
         method: "GET",
         headers: { "Accept": "application/json" },
         cache: "no-store",
         signal: controller.signal
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || `IP servisi yanıt vermedi (${response.status}).`);
-      if (!result.success || !result.ip) throw new Error(result.message || "IP bilgisi sağlayıcıdan alınamadı.");
+      if (!response.ok) throw new Error(`IP servisi yanıt vermedi (${response.status}).`);
+      if (!result.ip) throw new Error("IP bilgisi sağlayıcıdan alınamadı.");
+      const now = Date.now();
       setData(result);
-      setCheckedAt(new Date());
-      notify("Genel IP bilgileri canlı kaynaktan alındı.");
+      setCheckedAt(new Date(now));
+      try { sessionStorage.setItem(cacheKey, JSON.stringify({ data: result, savedAt: now })); } catch {
+        // Private browsing or storage restrictions may disable session storage.
+      }
+      notify("Genel IP ve ağ bilgileri canlı kaynaktan alındı.");
     } catch (err) {
       setError(err.name === "AbortError" ? "İstek zaman aşımına uğradı. Tekrar deneyebilirsin." : (err.message || "IP servisine bağlanılamadı."));
     } finally {
@@ -709,40 +732,66 @@ function IpIntelligence({ notify }) {
     }
   }
 
+  function getPreciseLocation() {
+    setLocationError("");
+    if (!navigator.geolocation) {
+      setLocationError("Bu tarayıcı cihaz konumu özelliğini desteklemiyor.");
+      return;
+    }
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setDeviceLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          altitude: position.coords.altitude,
+          timestamp: position.timestamp
+        });
+        setLocationBusy(false);
+        notify("Cihaz konumu yalnızca bu ekranda gösterildi.");
+      },
+      geoError => {
+        const messages = {
+          1: "Konum izni verilmedi. Tarayıcı ayarlarından izin verip tekrar deneyebilirsin.",
+          2: "Cihaz konumu şu anda belirlenemedi.",
+          3: "Konum isteği zaman aşımına uğradı."
+        };
+        setLocationError(messages[geoError.code] || "Konum alınamadı.");
+        setLocationBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  const countryFlag = data?.country_code
+    ? String.fromCodePoint(...data.country_code.toUpperCase().split("").map(char => char.charCodeAt(0) + 127397))
+    : "🌐";
   const rows = data ? [
-    ["IP sürümü", data.type],
-    ["Kıta", data.continent],
-    ["Kıta kodu", data.continent_code],
+    ["IP sürümü", data.ip?.includes(":") ? "IPv6" : "IPv4"],
+    ["Kıta", data.continent_code],
     ["Ülke", data.country],
     ["Ülke kodu", data.country_code],
     ["Bölge / eyalet", data.region],
-    ["Bölge kodu", data.region_code],
     ["Şehir", data.city],
-    ["Posta kodu", data.postal],
-    ["Başkent", data.capital],
-    ["Ülke telefon kodu", data.calling_code],
-    ["Sınır komşuları", data.borders],
+    ["IP doğruluk yarıçapı", data.accuracy != null ? data.accuracy + " km" : null],
     ["Tahmini enlem", data.latitude],
     ["Tahmini boylam", data.longitude],
-    ["İnternet sağlayıcısı", data.connection?.isp],
-    ["Ağ organizasyonu", data.connection?.org],
-    ["ASN", data.connection?.asn != null ? "AS" + data.connection.asn : null],
-    ["Sağlayıcı alan adı", data.connection?.domain],
-    ["Saat dilimi", data.timezone?.id],
-    ["Saat dilimi kısaltması", data.timezone?.abbr],
-    ["UTC farkı", data.timezone?.utc],
-    ["Yerel saat", data.timezone?.current_time],
-    ["Yaz saati", data.timezone?.is_dst == null ? null : (data.timezone.is_dst ? "Aktif" : "Aktif değil")],
-    ["Para birimi", data.currency?.name],
-    ["Para birimi kodu", data.currency?.code],
-    ["Para birimi sembolü", data.currency?.symbol],
-    ["AB ülkesi", data.is_eu == null ? null : (data.is_eu ? "Evet" : "Hayır")],
-    ["VPN işareti", data.security?.vpn == null ? null : (data.security.vpn ? "Tespit edildi" : "Tespit edilmedi")],
-    ["Proxy işareti", data.security?.proxy == null ? null : (data.security.proxy ? "Tespit edildi" : "Tespit edilmedi")],
-    ["Tor işareti", data.security?.tor == null ? null : (data.security.tor ? "Tespit edildi" : "Tespit edilmedi")],
-    ["Hosting ağı", data.security?.hosting == null ? null : (data.security.hosting ? "Evet" : "Hayır")],
-    ["Mobil ağ", data.security?.mobile == null ? null : (data.security.mobile ? "Evet" : "Hayır")],
-    ["Private Relay", data.security?.relay == null ? null : (data.security.relay ? "Evet" : "Hayır")]
+    ["Ağ organizasyonu / ISS kaydı", data.organization_name],
+    ["ASN", data.asn != null ? "AS" + data.asn : null],
+    ["ASN ve organizasyon", data.organization],
+    ["Saat dilimi", data.timezone],
+    ["Alan kodu", data.area_code]
+  ].filter(([, value]) => value !== null && value !== undefined && value !== "") : [];
+
+  const networkInfo = typeof navigator !== "undefined"
+    ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection)
+    : null;
+  const browserRows = networkInfo ? [
+    ["Tarayıcı bağlantı türü", networkInfo.effectiveType],
+    ["Tarayıcı tahmini downlink", typeof networkInfo.downlink === "number" ? networkInfo.downlink + " Mbps" : null],
+    ["Tarayıcı tahmini RTT", typeof networkInfo.rtt === "number" ? networkInfo.rtt + " ms" : null],
+    ["Veri tasarrufu", networkInfo.saveData == null ? null : (networkInfo.saveData ? "Açık" : "Kapalı")]
   ].filter(([, value]) => value !== null && value !== undefined && value !== "") : [];
 
   return <div className="work-card ip-lookup-shell">
@@ -751,18 +800,18 @@ function IpIntelligence({ notify }) {
       <div className="ip-lookup-heading">
         <div className="eyebrow">DELUX NETWORK INTELLIGENCE / LIVE LOOKUP</div>
         <h2>IP <i>Intelligence</i></h2>
-        <p>Genel IP adresini ve sağlayıcının sunduğu bağlantı bilgilerini canlı olarak görüntüle.</p>
+        <p>Genel IP, ağ organizasyonu, tahmini konum ve bağlantı ölçümleri.</p>
       </div>
       <span className="ip-live-chip"><i/> LIVE API</span>
     </div>
 
     <div className="ip-lookup-action">
       <div>
-        <b>Bağlantı bilgilerini hazırla</b>
-        <p>İşlem yalnızca bu düğmeye bastığında başlar. Harici IP bilgi servisi, isteğin geldiği genel IP adresini görür.</p>
+        <b>Genel IP ve ağ bilgileri</b>
+        <p>GeoJS, isteği gönderen ziyaretçinin genel IP adresini tespit eder. Sonuçlar bu tarayıcıda 10 dakika önbelleğe alınır.</p>
       </div>
-      <button className="btn-primary ip-lookup-button" onClick={lookupOwnIp} disabled={busy}>
-        {busy ? <><RefreshCw className="spin" size={16}/> BİLGİLER ALINIYOR</> : <><Globe2 size={16}/> IP ADRESİMİ ÖĞREN</>}
+      <button className="btn-primary ip-lookup-button" onClick={() => lookupOwnIp(Boolean(data))} disabled={busy}>
+        {busy ? <><RefreshCw className="spin" size={16}/> BİLGİLER ALINIYOR</> : <><Globe2 size={16}/> {data ? "IP BİLGİLERİNİ YENİLE" : "IP ADRESİMİ ÖĞREN"}</>}
       </button>
     </div>
 
@@ -775,7 +824,7 @@ function IpIntelligence({ notify }) {
         <div className="ip-address-copy">
           <span>YOUR PUBLIC IP ADDRESS</span>
           <strong>{data.ip}</strong>
-          <small>{data.flag?.emoji || "🌐"} {data.country || "Ülke bilgisi yok"} · {data.type || "IP"}</small>
+          <small>{countryFlag} {data.country || "Ülke bilgisi yok"} · {data.ip?.includes(":") ? "IPv6" : "IPv4"}</small>
         </div>
         <button className="ip-copy-button" onClick={copyIp}><Clipboard size={15}/> IP'Yİ KOPYALA</button>
       </section>
@@ -783,23 +832,168 @@ function IpIntelligence({ notify }) {
       <div className="ip-location-strip">
         <div className="ip-location-icon"><Globe2 size={18}/></div>
         <div><small>IP TABANLI YAKLAŞIK KONUM</small><b>{[data.city, data.region, data.country].filter(Boolean).join(" · ") || "Konum bilgisi sağlanmadı"}</b></div>
-        <span>{data.flag?.emoji || "🌐"}</span>
+        <span>{countryFlag}</span>
       </div>
 
-      <div className="ip-info-heading"><div><span className="eyebrow">NETWORK / GEO / TIMEZONE</span><h3>Bağlantı detayları</h3></div><span>{rows.length} VERİ ALANI</span></div>
+      <section className="ip-device-location">
+        <div className="ip-device-location-copy">
+          <div className="eyebrow">OPTIONAL / BROWSER LOCATION PERMISSION</div>
+          <b>Kesin cihaz konumu</b>
+          <p>IP tabanlı konum yaklaşık sonuç verir. Daha hassas konum için tarayıcı iznini sen verirsin. Koordinatlar Delux sunucusuna gönderilmez.</p>
+        </div>
+        <button className="ip-location-button" onClick={getPreciseLocation} disabled={locationBusy}>
+          {locationBusy ? <><RefreshCw className="spin" size={14}/> KONUM ALINIYOR</> : <><MapPin size={14}/> CİHAZ KONUMUMU AL</>}
+        </button>
+        {locationError && <div className="ip-location-error">{locationError}</div>}
+        {deviceLocation && <div className="ip-device-location-result">
+          <div><small>ENLEM / BOYLAM</small><b>{deviceLocation.latitude.toFixed(6)}, {deviceLocation.longitude.toFixed(6)}</b></div>
+          <div><small>DOĞRULUK</small><b>Yaklaşık {Math.round(deviceLocation.accuracy)} metre</b></div>
+          {deviceLocation.altitude != null && <div><small>YÜKSEKLİK</small><b>{Math.round(deviceLocation.altitude)} metre</b></div>}
+          <a href={`https://www.openstreetmap.org/?mlat=${deviceLocation.latitude}&mlon=${deviceLocation.longitude}#map=16/${deviceLocation.latitude}/${deviceLocation.longitude}`} target="_blank" rel="noreferrer">HARİTADA GÖSTER <ArrowUpRight size={13}/></a>
+        </div>}
+      </section>
+
+      <div className="ip-info-heading"><div><span className="eyebrow">NETWORK / GEO / ASN / TIMEZONE</span><h3>Genel IP detayları</h3></div><span>{rows.length} VERİ ALANI</span></div>
       <div className="ip-info-grid">
         {rows.map(([label, value]) => <div className="ip-info-item" key={label}><small>{label}</small><b>{String(value)}</b></div>)}
       </div>
 
+      {browserRows.length > 0 && <>
+        <div className="ip-info-heading"><div><span className="eyebrow">BROWSER NETWORK INFORMATION</span><h3>Tarayıcı bağlantı ipuçları</h3></div></div>
+        <div className="ip-info-grid">
+          {browserRows.map(([label, value]) => <div className="ip-info-item" key={label}><small>{label}</small><b>{String(value)}</b></div>)}
+        </div>
+        <p className="ip-speed-footnote">Bu alanlar tarayıcının yaklaşık bağlantı ipuçlarıdır; gerçek hız ölçümü aşağıdaki testle yapılır.</p>
+      </>}
+
       <details className="ip-raw-data">
-        <summary>HAM API YANITINI GÖSTER <ArrowRight size={13}/></summary>
+        <summary>HAM GEO API YANITINI GÖSTER <ArrowRight size={13}/></summary>
         <pre>{JSON.stringify(data, null, 2)}</pre>
       </details>
-      <div className="ip-result-footer"><CheckCircle2 size={15}/><span>Gerçek API yanıtı · {checkedAt?.toLocaleString("tr-TR")}</span></div>
+      <div className="ip-result-footer"><CheckCircle2 size={15}/><span>GeoJS canlı yanıtı · {checkedAt?.toLocaleString("tr-TR")}</span></div>
     </>}
 
-    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Bu araç yalnızca genel IP adresini sorgular; MAC adresini veya ev adresini bulmaz. Şehir ve koordinat bilgileri IP veri tabanından tahmin edilir, kesin konum değildir. Sonuçlar bu sayfada görüntülenir, Delux hesabına kaydedilmez.</p></div>
+    <NetworkSpeedTest/>
+
+    <div className="ip-privacy-note"><ShieldCheck size={15}/><p>Genel IP ve yaklaşık şehir/koordinatlar GeoJS servisine yapılan istekten öğrenilir. Kesin konum yalnızca tarayıcı izniyle alınır ve Delux'a gönderilmez. MAC adresi ve cihazın özel ağ IP'si web tarayıcısı tarafından güvenilir biçimde sunulmaz. Hız testi Cloudflare sunucularına gerçek veri gönderip indirir; Cloudflare ölçüm tamamlandığında sonuçları toplu internet kalitesi istatistikleri için toplar.</p></div>
   </div>;
+}
+
+function NetworkSpeedTest() {
+  const [running, setRunning] = useState(false);
+  const [stage, setStage] = useState("HAZIR");
+  const [result, setResult] = useState(null);
+  const [warning, setWarning] = useState("");
+  const engineRef = useRef(null);
+
+  useEffect(() => () => {
+    try { engineRef.current?.pause(); } catch {
+      // Ignore teardown errors if a test was already finished.
+    }
+  }, []);
+
+  function startSpeedTest() {
+    setResult(null);
+    setWarning("");
+    setStage("TEST BAŞLATILIYOR");
+    setRunning(true);
+
+    try {
+      const engine = new SpeedTest({
+        autoStart: false,
+        abortTestDuration: 60000,
+        abortRequestDuration: 15000,
+        bandwidthFinishRequestDuration: 900,
+        measurements: [
+          { type: "latency", numPackets: 6 },
+          { type: "download", bytes: 1e6, count: 2, bypassMinDuration: true },
+          { type: "latency", numPackets: 10 },
+          { type: "download", bytes: 1e6, count: 3 },
+          { type: "download", bytes: 1e7, count: 2 },
+          { type: "upload", bytes: 2.5e5, count: 2 },
+          { type: "upload", bytes: 1e6, count: 2 },
+          { type: "upload", bytes: 5e6, count: 1 }
+        ]
+      });
+      engineRef.current = engine;
+
+      engine.onResultsChange = event => {
+        const labels = {
+          latency: "GECİKME ÖLÇÜLÜYOR",
+          download: "DOWNLOAD ÖLÇÜLÜYOR",
+          upload: "UPLOAD ÖLÇÜLÜYOR",
+          packetLoss: "PAKET KAYBI ÖLÇÜMÜ"
+        };
+        if (event?.type && labels[event.type]) setStage(labels[event.type]);
+      };
+      engine.onRunningChange = active => setRunning(Boolean(active));
+      engine.onError = (message, status) => {
+        setWarning(status ? `${message} (HTTP ${status})` : String(message));
+      };
+      engine.onFinish = results => {
+        const read = method => {
+          try {
+            const value = results?.[method]?.();
+            return typeof value === "number" && Number.isFinite(value) ? value : null;
+          } catch {
+            return null;
+          }
+        };
+        const downloadPoints = read("getDownloadBandwidthPoints") || [];
+        const uploadPoints = read("getUploadBandwidthPoints") || [];
+        const bytes = [...downloadPoints, ...uploadPoints].reduce((sum, point) => sum + Number(point.transferSize || point.bytes || 0), 0);
+        setResult({
+          download: read("getDownloadBandwidth"),
+          upload: read("getUploadBandwidth"),
+          latency: read("getUnloadedLatency"),
+          jitter: read("getUnloadedJitter"),
+          loadedDownloadLatency: read("getDownLoadedLatency"),
+          loadedUploadLatency: read("getUpLoadedLatency"),
+          duration: read("getTotalDurationMs"),
+          bytes
+        });
+        setStage("TEST TAMAMLANDI");
+        setRunning(false);
+      };
+      engine.play();
+    } catch (err) {
+      setRunning(false);
+      setStage("TEST BAŞLATILAMADI");
+      setWarning(err.message || "Hız testi başlatılamadı.");
+    }
+  }
+
+  const speed = value => value == null ? "Ölçülemedi" : (value / 1000000).toFixed(2) + " Mbps";
+  const latency = value => value == null ? "Ölçülemedi" : value.toFixed(1) + " ms";
+  const volume = bytes => {
+    if (!bytes) return "—";
+    return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : (bytes / 1e3).toFixed(0) + " KB";
+  };
+
+  return <section className="ip-speedtest">
+    <div className="ip-speedtest-heading">
+      <div><span className="eyebrow">CLOUDFLARE EDGE / REAL TRANSFER TEST</span><h3>İnternet hız testi</h3><p>Gerçek indirme ve yükleme trafiğiyle ölçüm yapar.</p></div>
+      <span className={"ip-speedtest-status " + (running ? "is-testing" : result ? "is-done" : "")}><i/>{running ? "TEST ÇALIŞIYOR" : result ? "TAMAMLANDI" : "BEKLEMEDE"}</span>
+    </div>
+    <div className="ip-speedtest-action">
+      <p>Test sırasında en fazla yaklaşık 33 MB veri aktarılır. Sonuçlar internet hattına, Wi-Fi sinyaline, cihaza ve Cloudflare bağlantı noktasına göre değişebilir.</p>
+      <button className="ip-speedtest-button" onClick={startSpeedTest} disabled={running}>
+        {running ? <><RefreshCw className="spin" size={14}/> {stage}</> : <><Activity size={15}/> {result ? "YENİDEN TEST ET" : "HIZ TESTİNİ BAŞLAT"}</>}
+      </button>
+    </div>
+    {running && <div className="ip-speedtest-progress"><span className="ip-speedtest-pulse"/><b>{stage}</b><div><i/></div></div>}
+    {warning && <div className="ip-speedtest-warning"><AlertCircle size={14}/>{warning}</div>}
+    {result && <div className="ip-speedtest-results">
+      <div className="ip-speed-metric ip-speed-download"><Download size={17}/><small>DOWNLOAD</small><strong>{speed(result.download)}</strong></div>
+      <div className="ip-speed-metric ip-speed-upload"><Upload size={17}/><small>UPLOAD</small><strong>{speed(result.upload)}</strong></div>
+      <div className="ip-speed-metric"><Activity size={17}/><small>IDLE PING</small><strong>{latency(result.latency)}</strong></div>
+      <div className="ip-speed-metric"><Activity size={17}/><small>JITTER</small><strong>{latency(result.jitter)}</strong></div>
+      <div className="ip-speed-metric"><Download size={17}/><small>DOWNLOAD PING</small><strong>{latency(result.loadedDownloadLatency)}</strong></div>
+      <div className="ip-speed-metric"><Upload size={17}/><small>UPLOAD PING</small><strong>{latency(result.loadedUploadLatency)}</strong></div>
+      <div className="ip-speed-extra"><span>Aktarılan veri <b>{volume(result.bytes)}</b></span><span>Test süresi <b>{result.duration == null ? "—" : (result.duration / 1000).toFixed(1) + " sn"}</b></span><span>Ölçüm ağı <b>Cloudflare Edge</b></span></div>
+    </div>}
+    <p className="ip-speed-disclosure"><ShieldCheck size={14}/> Hız testi yalnızca sen başlattığında çalışır. Test trafiği Cloudflare sunucularına gider; Cloudflare ölçüm sonuçlarını toplu bağlantı kalitesi analizlerinde kullanabileceğini belirtir.</p>
+  </section>;
 }
 
 function TrafficAwarenessDemo() {
