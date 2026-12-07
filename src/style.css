@@ -4376,3 +4376,178 @@ body{
 @media(prefers-reduced-motion:reduce){
   .meheme-prank-orb,.meheme-prank-card h1,.meheme-prank-faces{animation:none!important}
 }
+
+
+/* DELUX RED NEON — TOOLS, MC SERVER, STEAM GAMES, EPIC GAMES */
+:root{
+  --dht-red-neon:#ff526b;
+  --dht-red-soft:#ff8291;
+  --dht-red-glow:rgba(255,61,91,.24);
+}
+.sidebar .nav-link.nav-game-hub{
+  position:relative;
+  color:#ffd8de!important;
+  border:1px solid rgba(255,82,107,.38)!important;
+  background:linear-gradient(100deg,rgba(255,58,85,.15),rgba(255,75,99,.055) 70%,rgba(255,58,85,.10))!important;
+  box-shadow:inset 0 0 12px rgba(255,65,91,.045),0 0 9px rgba(255,55,83,.12)!important;
+  text-shadow:0 0 7px rgba(255,93,115,.38)!important;
+  animation:dht-red-nav-glow 3.2s ease-in-out infinite alternate;
+}
+.sidebar .nav-link.nav-game-hub>svg{
+  color:#ff7184!important;
+  filter:drop-shadow(0 0 5px rgba(255,66,92,.62))!important;
+}
+.sidebar .nav-link.nav-game-hub>span{
+  color:#ffd4da!important;
+  font-weight:850;
+  text-shadow:0 0 8px rgba(255,66,92,.42)!important;
+}
+.sidebar .nav-link.nav-game-hub:hover,
+.sidebar .nav-link.nav-game-hub.nav-active{
+  color:#fff!important;
+  border-color:#ff7184!important;
+  background:linear-gradient(100deg,rgba(255,53,82,.25),rgba(255,83,107,.12))!important;
+  box-shadow:inset 0 0 16px rgba(255,66,91,.10),0 0 12px rgba(255,55,83,.25),0 0 23px rgba(255,55,83,.12)!important;
+}
+@keyframes dht-red-nav-glow{
+  from{box-shadow:inset 0 0 10px rgba(255,65,91,.035),0 0 6px rgba(255,55,83,.09)}
+  to{box-shadow:inset 0 0 14px rgba(255,65,91,.08),0 0 11px rgba(255,55,83,.19),0 0 19px rgba(255,55,83,.08)}
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .page-heading .eyebrow{
+  color:#ff7a8c!important;
+  text-shadow:0 0 9px rgba(255,68,94,.48)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .page-heading h1{
+  color:#ffe0e4!important;
+  text-shadow:0 0 9px rgba(255,65,91,.34),0 0 22px rgba(255,50,80,.18)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card{
+  position:relative;
+  overflow:hidden;
+  border:1px solid rgba(255,76,101,.38)!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(255,55,83,.13),transparent 48%),
+    linear-gradient(145deg,#26151d 0%,#17131b 78%)!important;
+  box-shadow:inset 0 1px rgba(255,190,199,.045),0 0 13px rgba(255,54,83,.075),0 10px 26px rgba(0,0,0,.20)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card:before{
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:2px;
+  background:linear-gradient(90deg,transparent,#ff9aa8 22%,#ff526b 58%,transparent);
+  opacity:.78;
+  filter:drop-shadow(0 0 5px rgba(255,65,91,.65));
+  pointer-events:none;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card:hover{
+  border-color:#ff7184!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(255,55,83,.20),transparent 52%),
+    linear-gradient(145deg,#301720 0%,#1a141c 78%)!important;
+  box-shadow:inset 0 1px rgba(255,205,211,.07),0 0 16px rgba(255,54,83,.19),0 12px 30px rgba(0,0,0,.25)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-icon{
+  color:#ffb4bf!important;
+  border-color:rgba(255,105,126,.55)!important;
+  background:linear-gradient(145deg,rgba(255,68,94,.24),rgba(111,24,43,.25))!important;
+  box-shadow:0 0 13px rgba(255,55,83,.18),inset 0 0 10px rgba(255,100,122,.06)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card h2{
+  color:#ffe5e8!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card p{
+  color:#c9aeb4!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-card button{
+  color:#ff8798!important;
+  text-shadow:0 0 7px rgba(255,69,96,.28)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-empty{
+  border:1px solid rgba(255,76,101,.32)!important;
+  background:
+    radial-gradient(ellipse at 90% 0%,rgba(255,55,83,.12),transparent 47%),
+    linear-gradient(120deg,#24141c,#15121a 80%)!important;
+  box-shadow:0 0 20px rgba(255,55,83,.08)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-section-empty span{
+  color:#ff9aa8!important;
+  border-color:rgba(255,104,125,.62)!important;
+  background:rgba(126,25,44,.25)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-tools-grid .tool-card{
+  border-color:rgba(255,76,101,.34)!important;
+  box-shadow:0 0 12px rgba(255,55,83,.07)!important;
+}
+.workspace-section-page:is(
+  .workspace-section-tools-platform,
+  .workspace-section-mc-server,
+  .workspace-section-steam-games,
+  .workspace-section-epic-games
+) .workspace-tools-grid .tool-card:hover{
+  border-color:#ff7184!important;
+  box-shadow:0 0 18px rgba(255,55,83,.17)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .sidebar .nav-link.nav-game-hub{animation:none!important}
+}
