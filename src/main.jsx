@@ -948,6 +948,32 @@ function SupportMessageForm({ onSubmit, submitting, ticketMode = false }) {
   </form>;
 }
 
+function SupportAttachmentImage({ file }) {
+  const [src, setSrc] = useState("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+    fetch(API_BASE + "/api/v1/support/attachments/" + encodeURIComponent(file.id), {
+      credentials:"include", cache:"no-store"
+    }).then(response => {
+      if (!response.ok) throw new Error("Görsel yüklenemedi.");
+      return response.blob();
+    }).then(blob => {
+      if (!blob.type.startsWith("image/")) throw new Error("Dosya görsel değil.");
+      objectUrl = URL.createObjectURL(blob);
+      if (active) setSrc(objectUrl);
+      else URL.revokeObjectURL(objectUrl);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [file.id]);
+  if (failed) return <span className="support-image-failed">Görsel açılamadı</span>;
+  return src ? <img src={src} alt={file.filename}/> : <span className="support-image-loading">Görsel yükleniyor…</span>;
+}
+
 function SupportCenter({ user, notify, onUnreadChange }) {
   const isOperator = ["admin", "developer"].includes(user?.role);
   const [tickets, setTickets] = useState([]);
@@ -1173,10 +1199,10 @@ function SupportCenter({ user, notify, onUnreadChange }) {
             {detailLoading ? <div className="support-list-empty">Konuşma yükleniyor…</div> : (detail.messages || []).map(item=><article className={"support-message " + (item.is_staff ? "from-staff" : "from-user")} key={item.id}>
               <div className="support-message-meta"><b>{item.sender}</b><span>{item.is_staff ? "DESTEK EKİBİ" : "ÜYE"} · {supportDate(item.created_at)}</span></div>
               <p>{item.body}</p>
-              {item.attachments?.length > 0 && <div className="support-attachment-grid">{item.attachments.map(file=><a key={file.id} href={API_BASE + "/api/v1/support/attachments/" + file.id} target="_blank" rel="noreferrer" title={file.filename}>
-                <img src={API_BASE + "/api/v1/support/attachments/" + file.id} alt={file.filename}/>
+              {item.attachments?.length > 0 && <div className="support-attachment-grid">{item.attachments.map(file=><div className="support-attachment-file" key={file.id} title={file.filename}>
+                <SupportAttachmentImage file={file}/>
                 <small><Paperclip size={12}/>{file.filename}</small>
-              </a>)}</div>}
+              </div>)}</div>}
             </article>)}
           </div>
           {activeTicket.status === "closed" && !isOperator ? <div className="support-closed-note">Bu talep kapatılmış. Yeni bir konu için yeni talep oluşturabilirsin.</div> : <SupportMessageForm submitting={submitting} onSubmit={sendReply}/>}
