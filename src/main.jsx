@@ -2513,10 +2513,31 @@ function PythonCodeAnalyzer({ notify }) {
   const [result, setResult] = useState(null);
   const [filter, setFilter] = useState("all");
   const [dragging, setDragging] = useState(false);
+  const [showCorrections, setShowCorrections] = useState(false);
+  const [activeCorrectionIndex, setActiveCorrectionIndex] = useState(0);
+  const [typedCorrection, setTypedCorrection] = useState("");
   const inputRef = useRef(null);
   const sourceLines = source.split("\n");
   const findings = result?.findings || [];
   const visibleFindings = findings.filter(item => filter === "all" || item.severity === filter);
+  const correctionSteps = findings.map(item => ({
+    ...item,
+    displayText: item.fix_example || item.suggestion || "Bu bulgu için otomatik kod örneği üretilemedi; açıklamadaki adımları uygula."
+  }));
+  const activeCorrection = correctionSteps[activeCorrectionIndex] || null;
+
+  useEffect(() => {
+    if (!showCorrections || !activeCorrection) return undefined;
+    setTypedCorrection("");
+    let position = 0;
+    const fullText = activeCorrection.displayText;
+    const timer = window.setInterval(() => {
+      position = Math.min(position + 3, fullText.length);
+      setTypedCorrection(fullText.slice(0, position));
+      if (position >= fullText.length) window.clearInterval(timer);
+    }, 12);
+    return () => window.clearInterval(timer);
+  }, [showCorrections, activeCorrectionIndex, result]);
 
   async function loadPythonFile(file) {
     if (!file) return;
@@ -2604,7 +2625,7 @@ function PythonCodeAnalyzer({ notify }) {
         >
           <span className="python-dropzone-icon"><Upload size={21}/></span>
           <b>.py dosyanı buraya bırak</b>
-          <small>veya dosyalarını seç · en fazla 300 KB</small>
+          <small>veya dosyalarını seç · en fazla 1 MB</small>
           <span className="python-dropzone-action">DOSYA SEÇ <ArrowUpRight size={13}/></span>
         </div>
         <div className="python-file-meta"><FileCode2 size={15}/><span>{filename}</span><small>{new Blob([source]).size.toLocaleString("tr-TR")} bayt</small></div>
@@ -2663,6 +2684,21 @@ function PythonCodeAnalyzer({ notify }) {
           <div className="python-metric"><span>IMPORT</span><b>{result.metrics.imports}</b><small>{result.metrics.complexity_hotspots} karmaşık fonksiyon</small></div>
         </div>
       </div>
+      <div className="python-correction-launch">
+        <div><span className="python-analyzer-step">03 / FIX WALKTHROUGH</span><b>Kodun doğru yazılışını adım adım gör</b><small>Bulunan her bulgu için çözüm önerisi ve mevcutsa örnek kod, canlı yazım efektiyle gösterilir. Kaynak dosyan otomatik değiştirilmez.</small></div>
+        <button onClick={() => { setShowCorrections(value => !value); setActiveCorrectionIndex(0); }} disabled={!correctionSteps.length}>
+          <Code2 size={16}/>{showCorrections ? "REHBERİ KAPAT" : "KODUN DOĞRUSUNU GÖR"}<ArrowUpRight size={14}/>
+        </button>
+      </div>
+      {showCorrections && <div className="python-correction-panel">
+        {activeCorrection ? <>
+          <div className="python-correction-top"><div><span className="python-analyzer-step">DÜZELTME {activeCorrectionIndex + 1} / {correctionSteps.length}</span><b>{activeCorrection.code} · Satır {activeCorrection.line}</b></div><span className={"python-finding-severity " + (activeCorrection.severity === "error" ? "finding-error" : activeCorrection.severity === "warning" ? "finding-warning" : "finding-info")}>{activeCorrection.severity === "error" ? "HATA" : activeCorrection.severity === "warning" ? "UYARI" : "NOT"}</span></div>
+          <p>{activeCorrection.message}</p>
+          <div className="python-correction-terminal"><div><i/><i/><i/><span>DELUX / FIX PREVIEW</span></div><pre>{typedCorrection}<span className="python-type-caret">▋</span></pre></div>
+          <small className="python-correction-hint">{activeCorrection.fix_example ? "Örnek düzeltme kalıbı — kendi değişken ve fonksiyon adlarına uyarlamalısın." : "Bu bulgu için kesin kod dönüşümü güvenle çıkarılamadı; yukarıda uygulanacak düzeltme adımı gösteriliyor."}</small>
+          <div className="python-correction-nav"><button disabled={activeCorrectionIndex === 0} onClick={() => setActiveCorrectionIndex(index => Math.max(0, index - 1))}>← ÖNCEKİ</button><span>{activeCorrectionIndex + 1} / {correctionSteps.length}</span><button disabled={activeCorrectionIndex >= correctionSteps.length - 1} onClick={() => setActiveCorrectionIndex(index => Math.min(correctionSteps.length - 1, index + 1))}>SONRAKİ →</button></div>
+        </> : <div className="python-correction-empty"><CheckCircle2 size={22}/><b>Harika! Düzeltilecek bulgu bulunmadı.</b><span>Statik analizde hata, uyarı veya iyileştirme notu tespit edilmedi.</span></div>}
+      </div>}
       <div className="python-findings-heading"><div><h4>Tespit edilen bulgular</h4><small>{findings.length} kayıt · satır ve sütun konumları</small></div>
         <div className="python-finding-filters">
           {[["all","Tümü",findings.length],["error","Hata",result.metrics.errors],["warning","Uyarı",result.metrics.warnings],["info","Not",result.metrics.info]].map(([key,label,count]) =>
