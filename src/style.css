@@ -935,3 +935,82 @@ body{
 .entry-heading h1 em.entry-trace-word .entry-trace-letter{
   color:#fff;
 }
+
+
+/* ACCESS CARDS — high-contrast premium finish */
+.entry-options{gap:17px;align-items:stretch}
+.entry-option{
+  min-height:304px;
+  padding:20px 19px 17px;
+  border-width:1.5px;
+  background:
+    radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--option-glow) 23%,transparent),transparent 57%),
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--option-color) 19%,transparent),transparent 48%),
+    linear-gradient(155deg,#1d1727 0%,#100c18 56%,#09070f 100%);
+  box-shadow:inset 0 1px 0 #ffffff20,inset 0 -22px 45px #0005,0 16px 38px #0009,0 0 24px color-mix(in srgb,var(--option-glow) 18%,transparent);
+  backdrop-filter:blur(10px);
+}
+.entry-option:after{
+  left:8%;right:8%;height:2px;opacity:1;
+  background:linear-gradient(90deg,transparent,var(--option-color),#fff,var(--option-color),transparent);
+  box-shadow:0 0 9px var(--option-color),0 0 20px color-mix(in srgb,var(--option-glow) 75%,transparent);
+}
+.entry-option-top{min-height:22px}
+.entry-option-index{color:#e4dbea;font-size:11px;text-shadow:0 0 10px #fff4}
+.entry-option-label{
+  color:#fff;font-size:8px;font-weight:700;letter-spacing:1.15px;
+  border-color:color-mix(in srgb,var(--option-color) 78%,#fff);
+  background:color-mix(in srgb,var(--option-glow) 17%,#100b16);
+  box-shadow:0 0 12px color-mix(in srgb,var(--option-glow) 22%,transparent);
+}
+.entry-option-icon{
+  width:66px;height:66px;margin:25px 0 20px;border-radius:17px;
+  color:#fff;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--option-color) 48%,#21152d),#100b18 82%);
+  border:1.5px solid color-mix(in srgb,var(--option-color) 90%,#fff);
+  box-shadow:0 0 12px color-mix(in srgb,var(--option-glow) 45%,transparent),0 0 30px color-mix(in srgb,var(--option-glow) 25%,transparent),inset 0 0 22px color-mix(in srgb,var(--option-glow) 22%,transparent);
+}
+.entry-option-icon svg{width:30px;height:30px;stroke-width:2.1;filter:drop-shadow(0 0 7px var(--option-color))}
+.entry-option-icon span{width:12px;height:12px;border:2px solid #100b18}
+.entry-option-copy small{color:#e1d3e9;font-size:10px;font-weight:600;letter-spacing:.8px}
+.entry-option-copy b{font-size:15px;line-height:1.3;letter-spacing:.35px;text-shadow:0 1px 10px #000,0 0 13px color-mix(in srgb,var(--option-glow) 25%,transparent)}
+.entry-option-copy p{color:#d0c5d8;font-size:10px;line-height:1.65;min-height:50px;margin:8px 0 14px}
+.entry-option-bottom{color:#c9b9d1;border-top-color:color-mix(in srgb,var(--option-color) 32%,#ffffff18);font-size:8px;font-weight:600}
+.entry-option-arrow{
+  width:31px;height:31px;border-radius:9px;
+  border-color:color-mix(in srgb,var(--option-color) 78%,#fff);
+  background:color-mix(in srgb,var(--option-glow) 23%,#100b18);
+  box-shadow:0 0 13px color-mix(in srgb,var(--option-glow) 28%,transparent);
+}
+.entry-option:hover:not(:disabled){
+  transform:translateY(-8px) scale(1.035);
+  filter:brightness(1.13) saturate(1.12);
+}
+.entry-option-selected{filter:brightness(1.22) saturate(1.12)}
+.entry-option-dimmed{opacity:.12}
+.entry-option.accent-green{--option-color:#45ffad;--option-glow:#00e889}
+.entry-option.accent-yellow{--option-color:#ffe36e;--option-glow:#ffc400}
+.entry-option.accent-red{--option-color:#ff536d;--option-glow:#ff174e}
+.entry-option.accent-rainbow{--option-color:#d58aff;--option-glow:#bb45ff}
+.entry-option.accent-rainbow .entry-option-icon{
+  background:linear-gradient(135deg,#ff477d55,#a84cff55 48%,#35cfff44);
+  border-color:#f0c6ff;
+  box-shadow:0 0 15px #e65bff88,0 0 35px #6c5bff44,inset 0 0 22px #b84cff55;
+}
+@media(max-width:1050px){
+  .entry-option{min-height:286px}
+}
+@media(max-width:650px){
+  .entry-options{gap:12px}
+  .entry-option{min-height:250px;padding:15px 13px 13px}
+  .entry-option-icon{width:54px;height:54px;margin:18px 0 14px}
+  .entry-option-icon svg{width:25px;height:25px}
+  .entry-option-copy small{font-size:9px}
+  .entry-option-copy b{font-size:11px}
+  .entry-option-copy p{font-size:9px;line-height:1.55;min-height:54px}
+  .entry-option-label{font-size:6px}
+  .entry-option-bottom{font-size:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .entry-option,.entry-option-icon:before,.entry-option-icon:after{transition:none!important;animation:none!important}
+}
