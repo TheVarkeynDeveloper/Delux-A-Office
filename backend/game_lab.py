@@ -77,7 +77,8 @@ def _safe_color(value: object, fallback: str) -> str:
 def _normalize_spec(raw: object, prompt: str) -> dict:
     if not isinstance(raw, dict):
         raw = {}
-    kind = raw.get("kind") if raw.get("kind") in GAME_KINDS else "runner"
+    raw_kind = raw.get("kind")
+    kind = raw_kind if isinstance(raw_kind, str) and raw_kind in GAME_KINDS else "runner"
     defaults = {
         "title": KIND_LABELS[kind],
         "subtitle": "DELUX GAME LAB tarafından hazırlanan oynanabilir prototip",
@@ -98,7 +99,8 @@ def _normalize_spec(raw: object, prompt: str) -> dict:
     result["subtitle"] = _clean_text(result.get("subtitle"), defaults["subtitle"], 100)
     result["world"] = _clean_text(result.get("world"), defaults["world"], 40)
     result["mission"] = _clean_text(result.get("mission"), defaults["mission"], 180)
-    result["difficulty"] = result.get("difficulty") if result.get("difficulty") in {"easy", "normal", "hard"} else "normal"
+    difficulty = result.get("difficulty")
+    result["difficulty"] = difficulty if isinstance(difficulty, str) and difficulty in {"easy", "normal", "hard"} else "normal"
     result["player_color"] = _safe_color(result.get("player_color"), defaults["player_color"])
     result["accent_color"] = _safe_color(result.get("accent_color"), defaults["accent_color"])
     result["background_color"] = _safe_color(result.get("background_color"), defaults["background_color"])
