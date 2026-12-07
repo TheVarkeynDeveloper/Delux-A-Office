@@ -3996,3 +3996,21 @@ button.username-search-tool-card:hover{
 @media(prefers-reduced-motion:reduce){
   .sidebar .nav-link{transition:none!important}
 }
+
+
+/* Preserve the original green center surface; sidebar remains fuchsia. */
+main.main-area{
+  background:
+    radial-gradient(ellipse at 84% 0%,rgba(61,143,65,.18),transparent 35%),
+    radial-gradient(ellipse at 12% 90%,rgba(35,104,56,.11),transparent 42%),
+    linear-gradient(135deg,#08110b 0%,#0b170e 56%,#09120b 100%)!important;
+}
+main.main-area>.topbar{
+  background:rgba(8,15,10,.94)!important;
+  border-color:#263d2a!important;
+}
+main.main-area .breadcrumb span{color:#79aa78!important}
+main.main-area .avatar{
+  color:#b8e8a9!important;border-color:#456b3f!important;background:#1a2e1a!important;
+  box-shadow:0 0 10px rgba(115,205,93,.12)!important;
+}
