@@ -203,7 +203,6 @@ function App() {
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
     ["tools-platform", "TOOLLAR", Wrench],
-    ["vip-features", "VIP ÖZELLİKLERİ", Crown],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["mc-server", "MC SERVER", Gamepad2],
@@ -218,6 +217,7 @@ function App() {
     ["other-games-cheats", "OTHER GAMES HİLELERİ", Crosshair],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
+    ["vip-features", "VIP ÖZELLİKLERİ", Crown],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
     ...(user?.role === "admin" ? [["admin", "Kullanıcı Yönetimi", ShieldCheck]] : []),
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
