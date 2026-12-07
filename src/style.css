@@ -1110,3 +1110,45 @@ body{
 @media(prefers-reduced-motion:reduce){
   .entry-heading h1,.entry-heading h1 .entry-trace-letter{animation:none!important;transition:none!important}
 }
+
+/* Mobile header: keep brand, live state and clock in separate lanes */
+@media (max-width:760px) {
+  .entry-top {
+    min-height:118px;
+    height:auto;
+    padding:48px 10px 12px;
+    align-items:flex-end;
+    position:relative;
+  }
+  .entry-brand {
+    left:50%;
+    top:9px;
+    transform:translateX(-50%);
+    gap:8px;
+  }
+  .entry-online-left {
+    left:10px;
+    top:auto;
+    bottom:13px;
+    transform:none;
+    font-size:7px;
+    letter-spacing:.45px;
+  }
+  .entry-top-right {
+    width:auto;
+    margin-left:auto;
+    justify-content:flex-end;
+    gap:10px;
+    font-size:8px;
+  }
+  .entry-clock {font-size:10px}
+  .entry-ping {font-size:7px;letter-spacing:.35px}
+}
+@media (max-width:380px) {
+  .entry-online-left {font-size:6px;letter-spacing:0;gap:5px}
+  .entry-top-right {gap:6px}
+  .entry-clock {font-size:9px}
+  .entry-ping {font-size:6px}
+}
+.entry-option:disabled {cursor:wait}
+.auth-form input:focus-visible {outline:2px solid #e3a0ff;outline-offset:3px}
