@@ -1014,6 +1014,7 @@ function SupportCenter({ user, notify, onUnreadChange }) {
   const openTicket = async (ticketId) => {
     setSelectedId(ticketId);
     setView("detail");
+    setDetail(null);
     setDetailLoading(true);
     setError("");
     try {
