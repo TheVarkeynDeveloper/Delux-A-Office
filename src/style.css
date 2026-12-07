@@ -5211,3 +5211,10 @@ body{
   .anon-launch-grid,.anon-launch-ring-one,.anon-launch-ring-two,.anon-launch-avatar,.anon-launch-top>span i,.anon-launch-status i,.anon-launch-packets span{animation:none!important}
   .anon-launch-track span{transition:none!important}
 }
+
+
+/* GAME CREATE sidebar accent */
+.nav-link.nav-game-create{color:#ffb36b;border-left:2px solid #ff8a264d;background:linear-gradient(90deg,#ff8a2610,transparent 72%)}
+.nav-link.nav-game-create:hover{color:#ffd0a0;background:linear-gradient(90deg,#ff8a2620,transparent 82%)}
+.nav-link.nav-game-create.nav-active{color:#ffbd7b;border-left-color:#ff8a26;background:linear-gradient(90deg,#ff8a2624,transparent 92%);box-shadow:inset 0 0 18px #ff8a260b,0 0 17px #ff8a260b}
+.nav-link.nav-game-create>svg:first-child{color:#ff9b4c;filter:drop-shadow(0 0 5px #ff8a2670)}
