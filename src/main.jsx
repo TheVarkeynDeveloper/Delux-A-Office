@@ -225,7 +225,7 @@ function App() {
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
 
-  if (window.location.pathname === "/anonim-sohbet") return <main className="public-anon-shell"><AnonymousChatPage user={null} notify={setToast}/></main>;
+  if (window.location.pathname === "/anonim-sohbet" || new URLSearchParams(window.location.search).get("public-chat") === "1") return <main className="public-anon-shell"><AnonymousChatPage user={null} notify={setToast}/></main>;
 
   if (!bootMinimumPassed || !bootReveal) {
     return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
