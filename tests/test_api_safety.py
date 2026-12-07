@@ -163,5 +163,39 @@ class AuthRateLimitTests(unittest.TestCase):
         self.assertEqual(db.args[2], "login")
 
 
+
+class SupportValidationTests(unittest.TestCase):
+    def test_subject_and_message_limits(self):
+        from backend.support import clean_subject, clean_message
+        self.assertEqual(clean_subject("  Login   issue "), "Login issue")
+        self.assertEqual(clean_message("  I cannot enter my account.  "), "I cannot enter my account.")
+        with self.assertRaises(HTTPException):
+            clean_subject("hey")
+        with self.assertRaises(HTTPException):
+            clean_message("short")
+
+    def test_only_supported_raster_image_signatures_are_accepted(self):
+        from backend.support import detect_image_type
+        self.assertEqual(detect_image_type(b"\\xff\\xd8\\xffsample")[0], "image/jpeg")
+        self.assertEqual(detect_image_type(b"\\x89PNG\\r\\n\\x1a\\nsample")[0], "image/png")
+        self.assertEqual(detect_image_type(b"RIFF0000WEBPsample")[0], "image/webp")
+        with self.assertRaises(HTTPException):
+            detect_image_type(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>")
+
+    def test_support_operator_roles(self):
+        from backend.support import is_support_operator
+        self.assertTrue(is_support_operator({"role": "admin"}))
+        self.assertTrue(is_support_operator({"role": "developer"}))
+        self.assertFalse(is_support_operator({"role": "member"}))
+        self.assertFalse(is_support_operator({"role": "vip"}))
+
+    def test_ticket_patch_rejects_invalid_status_and_extra_fields(self):
+        from backend.support import TicketUpdateBody
+        self.assertEqual(TicketUpdateBody(status="in_progress").status, "in_progress")
+        with self.assertRaises(ValidationError):
+            TicketUpdateBody(status="secret")
+        with self.assertRaises(ValidationError):
+            TicketUpdateBody(status="open", owner_id="someone")
+
 if __name__ == "__main__":
     unittest.main()
