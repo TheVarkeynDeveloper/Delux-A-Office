@@ -19,7 +19,7 @@ from pyflakes.api import check as pyflakes_check
 from backend.auth import current_user
 
 router = APIRouter()
-MAX_SOURCE_BYTES = 300 * 1024
+MAX_SOURCE_BYTES = 1024 * 1024
 RATE_WINDOW_SECONDS = 60
 RATE_LIMIT = 6
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
@@ -464,7 +464,7 @@ async def analyze_python_file(request: Request, payload: PythonAnalysisRequest,
     except UnicodeEncodeError as exc:
         raise HTTPException(status_code=400, detail="Dosya UTF-8 metne dönüştürülemedi.") from exc
     if len(source_bytes) > MAX_SOURCE_BYTES:
-        raise HTTPException(status_code=413, detail="Dosya boyutu 300 KB sınırını aşıyor.")
+        raise HTTPException(status_code=413, detail="Dosya boyutu 1 MB sınırını aşıyor.")
     if not payload.source.strip():
         raise HTTPException(status_code=400, detail="Analiz edilecek Python kodu boş.")
     await _enforce_analysis_limit(str(user["id"]))
