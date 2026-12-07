@@ -1779,28 +1779,33 @@ function SupportMessageForm({ onSubmit, submitting, ticketMode = false }) {
     }
   };
 
-  return <form className="support-compose" onSubmit={submit}>
-    {ticketMode && <>
-      <label className="support-field">Konu başlığı
-        <input value={subject} maxLength={120} onChange={event=>setSubject(event.target.value)} placeholder="Örn. Hesabıma giriş yapamıyorum" />
+  return <form className={"support-compose " + (ticketMode ? "support-compose-ticket" : "support-compose-reply")} onSubmit={submit}>
+    {ticketMode && <div className="support-form-hero">
+      <div className="support-form-hero-icon"><Ticket size={21}/></div>
+      <div><span>DELUX SUPPORT / NEW CASE</span><b>Yeni destek talebi oluştur</b><small>Konuyu seç, detayları paylaş; talebini takip edebileceğin özel bir kayıt açılsın.</small></div>
+      <div className="support-form-hero-mark">DHT<span>01</span></div>
+    </div>}
+    {ticketMode && <div className="support-form-fields">
+      <label className="support-field support-subject-field"><span className="support-field-caption">TALEP BAŞLIĞI</span>
+        <input value={subject} maxLength={120} onChange={event=>setSubject(event.target.value)} placeholder="Sorununu birkaç kelimeyle özetle..." />
       </label>
       <div className="support-field-grid">
-        <label className="support-field">Kategori
+        <label className="support-field"><span className="support-field-caption">KONU KATEGORİSİ</span>
           <select value={category} onChange={event=>setCategory(event.target.value)}>
             <option value="account">Hesap</option><option value="access">Giriş / erişim</option>
             <option value="technical">Teknik sorun</option><option value="suggestion">Öneri</option><option value="other">Diğer</option>
           </select>
         </label>
-        <label className="support-field">Öncelik
+        <label className="support-field"><span className="support-field-caption">ÖNCELİK SEVİYESİ</span>
           <select value={priority} onChange={event=>setPriority(event.target.value)}>
             <option value="low">Düşük</option><option value="normal">Normal</option><option value="high">Yüksek</option>
           </select>
         </label>
       </div>
-    </>}
-    <label className="support-field">Açıklama
-      <textarea value={message} maxLength={5000} onChange={event=>setMessage(event.target.value)} placeholder={ticketMode ? "Sorunu, gördüğün hata mesajını ve denediğin adımları anlat..." : "Yanıtını buraya yaz..."} rows={ticketMode ? 6 : 4}/>
-      <small>{message.length}/5000</small>
+    </div>}
+    <label className="support-field support-message-field"><span className="support-field-caption">{ticketMode ? "TALEP AÇIKLAMASI" : "YANITIN"}</span>
+      <textarea value={message} maxLength={5000} onChange={event=>setMessage(event.target.value)} placeholder={ticketMode ? "Yaşadığın sorunu, gördüğün hata mesajını ve denediğin adımları ayrıntılı biçimde anlat..." : "Yanıtını buraya yaz..."} rows={ticketMode ? 7 : 4}/>
+      <small className="support-char-count">{message.length}/5000</small>
     </label>
     <div className="support-upload-row">
       <label className="support-upload-button"><ImagePlus size={16}/> Görsel ekle
@@ -1810,7 +1815,10 @@ function SupportMessageForm({ onSubmit, submitting, ticketMode = false }) {
     </div>
     {previews.length > 0 && <div className="support-preview-grid">{previews.map(item=><div className="support-preview" key={item.url}><img src={item.url} alt={item.name}/><small>{item.name}</small></div>)}</div>}
     {localError && <div className="support-inline-error"><AlertCircle size={15}/>{localError}</div>}
-    <div className="support-compose-footer"><small>Şifre, API anahtarı veya ödeme bilgisi ekleme.</small><button className="btn-primary" disabled={submitting}><Send size={15}/>{submitting ? "GÖNDERİLİYOR..." : ticketMode ? "TALEBİ GÖNDER" : "YANITI GÖNDER"}</button></div>
+    <div className="support-compose-footer">
+      <small><ShieldCheck size={13}/>{ticketMode ? "Talebin hesabına özel olarak kaydedilir." : "Şifre veya doğrulama kodu paylaşma."}</small>
+      <button className="btn-primary" disabled={submitting}><Send size={15}/>{submitting ? "GÖNDERİLİYOR..." : ticketMode ? "DESTEK TALEBİNİ GÖNDER" : "YANITI GÖNDER"} <ArrowUpRight size={14}/></button>
+    </div>
   </form>;
 }
 
@@ -1838,6 +1846,28 @@ function SupportAttachmentImage({ file }) {
   }, [file.id]);
   if (failed) return <span className="support-image-failed">Görsel açılamadı</span>;
   return src ? <img src={src} alt={file.filename}/> : <span className="support-image-loading">Görsel yükleniyor…</span>;
+}
+
+function SupportTeamPanel() {
+  const members = [
+    { name:"Mira", role:"Topluluk Moderatörü", initials:"MI", status:"online", label:"AKTİF" },
+    { name:"Kuzey", role:"Destek Moderatörü", initials:"KZ", status:"online", label:"AKTİF" },
+    { name:"Atlas", role:"Teknik Moderatör", initials:"AT", status:"offline", label:"ÇEVRİMDIŞI" }
+  ];
+  return <section className="support-team-panel">
+    <div className="support-team-header">
+      <div><span className="support-team-kicker">DELUX / COMMUNITY CARE</span><h2>Moderasyon <i>Ekibi</i></h2><p>Destek alanında görev alan ekip profilleri.</p></div>
+      <span className="support-team-demo"><i/> DEMO DURUMU</span>
+    </div>
+    <div className="support-team-grid">
+      {members.map(member=><article className={"support-team-member is-" + member.status} key={member.name}>
+        <div className="support-team-avatar"><span>{member.initials}</span><i/></div>
+        <div className="support-team-info"><b>{member.name}</b><small>{member.role}</small></div>
+        <span className="support-team-presence"><i/>{member.label}</span>
+      </article>)}
+    </div>
+    <div className="support-team-foot"><ShieldCheck size={13}/> Bu üç profil ve çevrimiçi göstergeleri örnek arayüz verisidir; gerçek personel veya canlı durum bilgisi değildir.</div>
+  </section>;
 }
 
 function SupportCenter({ user, notify, onUnreadChange }) {
@@ -2009,6 +2039,7 @@ function SupportCenter({ user, notify, onUnreadChange }) {
       <h1>Destek <i>{isOperator ? "Talepleri" : "Merkezi"}</i></h1>
       <p>{isOperator ? "Gelen talepleri incele, yanıtla ve durumlarını yönet." : "Sorununu bize ilet; yanıtları ve talep durumunu buradan takip et."}</p>
     </div>
+    <SupportTeamPanel/>
     {error && <div className="support-error"><AlertCircle size={16}/>{error}</div>}
     {isOperator && <section className="support-notification-panel">
       <div className="support-section-head">
