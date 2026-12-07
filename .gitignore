@@ -7,3 +7,13 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+
+# Local secrets, signing keys, and service credentials
+.envrc
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
