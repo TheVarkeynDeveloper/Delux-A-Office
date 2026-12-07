@@ -115,6 +115,7 @@ async def join_voice_room(body: JoinRoomBody, request: Request, user=Depends(cur
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"delux_voice_capacity_{body.capacity}")
             await conn.execute("DELETE FROM public.anon_voice_members WHERE last_seen < now() - interval '45 seconds'")
+            await conn.execute("DELETE FROM public.anon_voice_members WHERE user_id=$1", user["id"])
             existing = await conn.fetchrow("""
                 SELECT r.id, r.room_name, count(m.identity)::int AS occupancy
                 FROM public.anon_voice_rooms r
