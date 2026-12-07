@@ -107,30 +107,34 @@ function App() {
     let alive = true;
     let inFlight = false;
     let activeController = null;
+    let retryTimer = null;
+    let failedChecks = 0;
     const checkApi = async () => {
       if (!alive || inFlight) return;
       inFlight = true;
       activeController = new AbortController();
-      const timeout = window.setTimeout(() => activeController?.abort(), 8000);
+      const timeout = window.setTimeout(() => activeController?.abort(), 25000);
       try {
         const response = await fetch(API_BASE + "/health", {
           method: "GET", cache: "no-store", signal: activeController.signal
         });
         if (!response.ok) throw new Error("API unavailable");
+        failedChecks = 0;
         if (alive) setApiState("online");
       } catch {
-        if (alive) setApiState("offline");
+        failedChecks += 1;
+        if (alive) setApiState(failedChecks >= 3 ? "offline" : "checking");
       } finally {
         window.clearTimeout(timeout);
         activeController = null;
         inFlight = false;
+        if (alive) retryTimer = window.setTimeout(checkApi, failedChecks ? 10000 : 30000);
       }
     };
-    checkApi();
-    const interval = window.setInterval(checkApi, 20000);
+    void checkApi();
     return () => {
       alive = false;
-      window.clearInterval(interval);
+      window.clearTimeout(retryTimer);
       activeController?.abort();
     };
   }, []);
@@ -242,7 +246,7 @@ function App() {
         <div className="breadcrumb">DELUX <span>/</span> {selected ? (TOOLS.find(t => t.id === selected)?.name || "Tool") : (nav.find(n => n[0] === page)?.[1] || "Kontrol Merkezi")}</div>
         <div className="top-right">
           <span className={"api-indicator " + (apiState === "online" ? "api-online" : apiState === "checking" ? "api-checking" : "api-offline")}>
-            <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API KONTROL EDİLİYOR" : "ANALİZ API UYKUDA"}
+            <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API UYANDIRILIYOR" : "ANALİZ API ERİŞİLEMİYOR"}
           </span>
           {user && <span className="signed-user">{user.username} <i className={"role-chip role-" + user.role}>{({member:"ÜYE",vip:"VIP",admin:"YÖNETİCİ",developer:"DEVELOPER"})[user.role] || user.role}</i></span>}
           <button className="logout-mini" onClick={async () => {
@@ -549,7 +553,7 @@ function HomePage({ apiState, openTool, setPage, canViewLocal }) {
       <div className={"home-status-card " + (apiState === "online" ? "is-online" : apiState === "offline" ? "is-offline" : "")}>
         <span className="home-status-top"><i/> ANALİZ API</span>
         <strong>{apiLabel}</strong>
-        <small>{apiState === "online" ? "Sunucu yanıt veriyor" : apiState === "checking" ? "Bağlantı kontrol ediliyor" : "Sunucu şu an yanıt vermiyor"}</small>
+        <small>{apiState === "online" ? "Sunucu yanıt veriyor" : apiState === "checking" ? "Sunucu uyandırılıyor; ilk yanıt gecikebilir" : "3 kontrolde yanıt alınamadı"}</small>
       </div>
     </section>
 
