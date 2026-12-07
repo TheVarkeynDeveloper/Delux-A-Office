@@ -6,7 +6,6 @@ import hmac
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 from uuid import UUID
 
 import asyncpg
@@ -126,6 +125,13 @@ async def current_user(request: Request) -> asyncpg.Record:
     if not user:
         raise HTTPException(status_code=401, detail="Hesap bulunamadı.")
     return user
+
+
+async def close_auth() -> None:
+    global pool
+    if pool is not None:
+        await pool.close()
+        pool = None
 
 
 async def init_auth() -> None:
