@@ -1,17 +1,29 @@
-# Deployment notes
+# Deployment
 
-## Frontend (Render Static Site)
-- Branch: \`hfm-foundation\`
-- Build: \`npm install && npm run build\`
-- Publish directory: \`dist\`
-- Set build-time environment variable \`VITE_API_BASE_URL\` to the API origin.
+## Frontend — Render Static Site
+- Repository: `TheVarkeynDeveloper/Delux-A-Office`
+- Branch: `hfm-foundation`
+- Build command: `npm install && npm run build`
+- Publish directory: `dist`
+- Build variable: `VITE_API_BASE_URL=https://deluxhacktools-api.onrender.com`
 
-## API (Render Web Service)
+## API — Render Web Service
 - Runtime: Python
-- Build: \`pip install -r backend/requirements.txt\`
-- Start: \`uvicorn backend.main:app --host 0.0.0.0 --port $PORT\`
 - Root directory: repository root
-- Free instances may sleep when idle; first API request can be slow.
+- Build command: `pip install -r backend/requirements.txt`
+- Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+- Health path: `/health`
 
-## Launch scope
-This is a working utility release, not a production membership or payment platform. Accounts, roles, admin moderation, VIP billing, persistent user database, and email/Telegram workflows are not enabled. Do not collect passwords or payment details until those features are implemented, tested, and reviewed.
+Required environment variables:
+- `DATABASE_URL` — Neon Postgres connection string.
+- `JWT_SECRET` — random secret, at least 40 characters.
+- `FRONTEND_ORIGIN` — exact static-site origin.
+- `COOKIE_SECURE=true` — HTTPS-only session cookie.
+
+Optional one-time role provisioning:
+- `BOOTSTRAP_ACCOUNTS_JSON` accepts a JSON array of username/password/role objects. Passwords must be at least 16 characters. Remove this variable after the accounts have been created successfully; do not put credentials in source control or logs.
+
+## Release scope
+Member registration and role-checked login are implemented. Public registration can create member accounts only; elevated roles require owner-side provisioning. Role-specific dashboards, moderation tools, billing, email verification, and password reset are not implemented yet. Do not advertise those features as available.
+
+Render's free API instance may sleep while idle; its first request can take longer to wake it.
