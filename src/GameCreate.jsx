@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Code2,
   Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus,
-  RefreshCw, Save, ShieldCheck, Sparkles, Trash2, Trophy, WandSparkles, X, Zap
+  RefreshCw, Save, ShieldCheck, Sparkles, Trash2, Trophy, Sparkles, X, Zap
 } from "lucide-react";
 import "./game-create.css";
 
@@ -269,13 +269,13 @@ export default function GameCreate({ apiBase, notify }) {
 
       <div className="game-lab-layout">
         <aside className="game-builder-panel">
-          <div className="game-panel-title"><div className="game-panel-icon"><WandSparkles size={18}/></div><div><b>AI GAME BUILDER</b><small>OYUN FİKRİNİ ANLAT</small></div><span className="game-panel-step">01</span></div>
+          <div className="game-panel-title"><div className="game-panel-icon"><Sparkles size={18}/></div><div><b>AI GAME BUILDER</b><small>OYUN FİKRİNİ ANLAT</small></div><span className="game-panel-step">01</span></div>
           <form onSubmit={generateGame}>
             <label className="game-field-label" htmlFor="game-prompt">OYUN KOMUTU <span>{prompt.length}/1200</span></label>
             <textarea id="game-prompt" className="game-prompt-input" value={prompt} maxLength={1200} onChange={event => setPrompt(event.target.value)} placeholder="Örnek: Neon ışıklı bir şehirde arabayla dolaştığım, enerji topladığım ve robotlardan kaçtığım bir oyun yap..." />
             <div className="game-prompt-hint"><Sparkles size={13}/> Ne kadar ayrıntı verirsen oyun fikri o kadar netleşir.</div>
             <button className="game-generate-btn" type="submit" disabled={busy}>
-              {busy ? <><RefreshCw className="game-spin" size={17}/> OYUN OLUŞTURULUYOR</> : <><WandSparkles size={17}/> OYUNUMU OLUŞTUR <ArrowRight size={17}/></>}
+              {busy ? <><RefreshCw className="game-spin" size={17}/> OYUN OLUŞTURULUYOR</> : <><Sparkles size={17}/> OYUNUMU OLUŞTUR <ArrowRight size={17}/></>}
             </button>
           </form>
 
@@ -360,6 +360,12 @@ export default function GameCreate({ apiBase, notify }) {
 
 function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver }) {
   const canvasRef = useRef(null);
+  const playingRef = useRef(playing);
+  const onScoreRef = useRef(onScore);
+  const onGameOverRef = useRef(onGameOver);
+
+  useEffect(() => { playingRef.current = playing; }, [playing]);
+  useEffect(() => { onScoreRef.current = onScore; onGameOverRef.current = onGameOver; }, [onScore, onGameOver]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -377,7 +383,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     const platforms = [{x:0,y:470,w:960,h:70},{x:205,y:380,w:145,h:14},{x:410,y:315,w:140,h:14},{x:635,y:365,w:135,h:14}];
     const setScore = value => {
       score = Math.max(0, Math.floor(value));
-      if (frame % 7 === 0) onScore(score);
+      if (frame % 7 === 0) onScoreRef.current(score);
     };
     const rectHit = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
     const circleRect = (circle, rect) => {
@@ -389,8 +395,8 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     const end = message => {
       if (ended) return;
       ended = true;
-      onScore(score);
-      onGameOver(message);
+      onScoreRef.current(score);
+      onGameOverRef.current(message);
     };
     const spawnCoin = () => coins.push({x: W + 20, y: 245 + Math.random() * 155, r: 9, got: false});
     if (kind === "breakout") {
@@ -460,7 +466,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       else if(kind==="topdown")drawTopdown();
       else drawBreakout();
       drawHud();
-      if(!playing && !ended){
+      if(!playingRef.current && !ended){
         ctx.fillStyle="rgba(2,5,12,.30)";ctx.fillRect(0,0,W,H);
         ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 22px Arial";ctx.fillText("PAUSED",W/2,H/2);ctx.textAlign="left";
       }
@@ -528,6 +534,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       else updateBreakout();
     };
     const keyDown = event => {
+      if (event.target && ["INPUT", "TEXTAREA"].includes(event.target.tagName)) return;
       if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(event.key))event.preventDefault();
       keys[event.key]=true;
     };
@@ -535,7 +542,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     window.addEventListener("keydown",keyDown,{passive:false});
     window.addEventListener("keyup",keyUp);
     const loop = () => {
-      if(playing&&!ended)update();
+      if(playingRef.current&&!ended)update();
       render();
       raf=window.requestAnimationFrame(loop);
     };
@@ -547,7 +554,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       window.removeEventListener("keyup",keyUp);
       for(const key of Object.keys(keys))keys[key]=false;
     };
-  }, [spec, playing, restartToken, inputRef, onScore, onGameOver]);
+  }, [spec, restartToken, inputRef]);
 
   return <canvas ref={canvasRef} className="game-canvas" width="960" height="540" aria-label="Oynanabilir oyun önizlemesi"/>;
 }
