@@ -232,6 +232,8 @@ async def list_my_tickets(user=Depends(current_user)):
 @router.get("/admin/tickets")
 async def list_all_tickets(status_filter: str | None = None, search: str | None = None, user=Depends(current_user)):
     _require_operator(user)
+    if status_filter in {"", "all"}:
+        status_filter = None
     if status_filter and status_filter not in TICKET_STATUSES:
         raise HTTPException(status_code=400, detail="Durum filtresi geçersiz.")
     query = (search or "").strip()[:80]
