@@ -39,6 +39,7 @@ class PublicUrlValidationTests(unittest.TestCase):
             "ftp://example.com",
             "https://example.com:8443",
             "http://example.com:443",
+            "http://example.com:0",
             "https://user:password@example.com",
         )
         for url in blocked:
