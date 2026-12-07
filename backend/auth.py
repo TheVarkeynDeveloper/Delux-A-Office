@@ -37,6 +37,11 @@ class LoginBody(BaseModel):
     access_type: str = Field(default="member", pattern="^(member|vip|admin|developer)$")
 
 
+class RoleChangeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: str = Field(pattern="^(member|vip|admin|developer)$")
+
+
 def _db() -> asyncpg.Pool:
     if pool is None:
         raise HTTPException(status_code=503, detail="Hesap veritabanı başlatılamadı.")
@@ -115,6 +120,11 @@ async def _record_attempt(request: Request, username: str, success: bool, action
             "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false AND action='login'",
             username.lower(),
         )
+
+
+def _require_admin(user: asyncpg.Record) -> None:
+    if not user or user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu işlem için yönetici yetkisi gerekli.")
 
 
 async def current_user(request: Request) -> asyncpg.Record:
@@ -253,6 +263,73 @@ async def login(body: LoginBody, request: Request, response: Response):
 @router.get("/me")
 async def me(user: asyncpg.Record = Depends(current_user)):
     return {"authenticated": True, "user": {"username": user["username"], "role": user["role"]}}
+
+
+@router.get("/admin/users")
+async def admin_users(user: asyncpg.Record = Depends(current_user)):
+    _require_admin(user)
+    rows = await _db().fetch(
+        """SELECT id, username, role, created_at
+           FROM delux_auth.users
+           ORDER BY created_at DESC
+           LIMIT 250"""
+    )
+    return {
+        "users": [
+            {
+                "id": str(row["id"]),
+                "username": row["username"],
+                "role": row["role"],
+                "created_at": row["created_at"].isoformat(),
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.patch("/admin/users/{target_id}/role")
+async def update_user_role(
+    target_id: str,
+    body: RoleChangeBody,
+    request: Request,
+    user: asyncpg.Record = Depends(current_user),
+):
+    _check_origin(request)
+    _require_admin(user)
+    try:
+        parsed_id = UUID(target_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Geçersiz kullanıcı kimliği.") from None
+    if parsed_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Kendi yönetici rolünü buradan değiştiremezsin.")
+
+    target = await _db().fetchrow(
+        "SELECT id, username, role FROM delux_auth.users WHERE id=$1",
+        parsed_id,
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+    if target["role"] == "admin" and body.role != "admin":
+        admins = await _db().fetchval(
+            "SELECT count(*) FROM delux_auth.users WHERE role='admin'"
+        )
+        if admins <= 1:
+            raise HTTPException(status_code=409, detail="Son yönetici hesabının yetkisi kaldırılamaz.")
+
+    updated = await _db().fetchrow(
+        """UPDATE delux_auth.users SET role=$2
+           WHERE id=$1
+           RETURNING id, username, role""",
+        parsed_id, body.role,
+    )
+    return {
+        "ok": True,
+        "user": {
+            "id": str(updated["id"]),
+            "username": updated["username"],
+            "role": updated["role"],
+        },
+    }
 
 
 @router.post("/logout")
