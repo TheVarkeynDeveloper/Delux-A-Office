@@ -352,6 +352,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [busy, setBusy] = useState(false);
   const [introProgress, setIntroProgress] = useState(1);
   const [introDone, setIntroDone] = useState(false);
+  const [showPrank, setShowPrank] = useState(true);
   const [ambientOn, setAmbientOn] = useState(false);
   const ambientRef = useRef(null);
 
@@ -467,6 +468,21 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       setError(e.message);
     } finally { setBusy(false); }
   };
+
+  if (screen === "login" && showPrank) return <main className="meheme-prank-screen">
+    <div className="meheme-prank-grid"/>
+    <div className="meheme-prank-orb meheme-prank-orb-a"/>
+    <div className="meheme-prank-orb meheme-prank-orb-b"/>
+    <div className="meheme-prank-card">
+      <span className="meheme-prank-kicker">DELUX FRIENDSHIP PROTOCOL</span>
+      <h1>meheme kuna ğo bışo</h1>
+      <div className="meheme-prank-faces" aria-label="Gülen yüzler">😂 😁 😆 🤣 😜 😂</div>
+      <p>GİRİŞ EKRANI GEÇİCİ OLARAK ELE GEÇİRİLDİ</p>
+      <button type="button" onClick={() => setShowPrank(false)}>ŞAKAYI BİTİR · GİRİŞE GEÇ</button>
+      <button type="button" className="meheme-prank-back" onClick={onBack}>ERİŞİM SEÇİMİNE DÖN</button>
+    </div>
+    <div className="meheme-prank-footer">DELUX HACK TOOLS · JUST FOR FUN</div>
+  </main>;
 
   return <main className="entry-shell">
     <div className="entry-bg-grid"/>
