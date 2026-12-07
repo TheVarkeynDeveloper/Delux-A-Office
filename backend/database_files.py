@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from backend.auth import _check_origin, _db, current_user
 
 router = APIRouter(prefix="/api/v1/database", tags=["database"])
-MAX_FILE_BYTES = 8 * 1024 * 1024
+MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_USER_BYTES = 50 * 1024 * 1024
 
 
@@ -25,7 +25,7 @@ async def init_database_files() -> None:
                 user_id uuid NOT NULL REFERENCES delux_auth.users(id) ON DELETE CASCADE,
                 filename varchar(180) NOT NULL,
                 content_type varchar(160) NOT NULL,
-                size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 8388608),
+                size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 4194304),
                 sha256 char(64) NOT NULL,
                 file_data bytea NOT NULL,
                 created_at timestamptz NOT NULL DEFAULT now()
