@@ -899,7 +899,6 @@ body{
   fill:none;stroke:#fff;stroke-width:2.2px;stroke-linecap:round;stroke-linejoin:round;
   stroke-dasharray:2 1000;stroke-dashoffset:0;
   filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #ed9bff) drop-shadow(0 0 15px #b52dff);
-  animation:entry-contour-travel 5.1s linear infinite;
 }
 .entry-trace-run tspan{animation:none}
 .entry-trace-run-second{font-size:78px}
