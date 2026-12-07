@@ -1628,3 +1628,8 @@ body{
 }
 @media(max-width:420px){.ip-speedtest-results{grid-template-columns:1fr}.ip-device-location-result{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.ip-speedtest-progress>div i,.ip-speedtest-pulse,.ip-speedtest-status.is-testing i{animation:none}}
+
+
+/* Delux API speed test uses bounded, non-persistent transfers. */
+.ip-speedtest-action p{max-width:760px}
+.ip-speedtest-progress b{color:#ffd1db}
