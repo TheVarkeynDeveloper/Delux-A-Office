@@ -1295,7 +1295,7 @@ const WORKSPACE_SECTIONS = {
 function WorkspaceSectionPage({ page, openTool }) {
   const section = WORKSPACE_SECTIONS[page];
   if (!section) return null;
-  return <div className="workspace-section-page">
+  return <div className={"workspace-section-page workspace-section-" + page}>
     <div className="page-heading">
       <div className="eyebrow">{section.eyebrow}</div>
       <h1>{section.title}</h1>
