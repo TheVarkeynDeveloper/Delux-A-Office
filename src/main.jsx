@@ -260,6 +260,7 @@ function App() {
         const navTone = ({
           home: "nav-home-blue ",
           "anonymous-chat": "nav-anonymous-orange ",
+          "game-create": "nav-game-create ",
           "vip-features": "nav-vip-hub ",
           support: "nav-support-green ",
           store: "nav-store-gold "
