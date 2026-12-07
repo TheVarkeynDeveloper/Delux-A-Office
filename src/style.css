@@ -2393,32 +2393,26 @@ body{
   color:#c4d5ff;
   box-shadow:0 0 16px #718cff24,inset 0 0 12px #a77bff10;
 }
-/* One continuously rotating spectrum frame surrounds the entire card collection. */
+/* Fixed rectangular neon frame; only the gradient colors travel along the line. */
 .home-nav-grid{
   position:relative;isolation:isolate;
-  padding:2px;border-radius:17px;
-  background:linear-gradient(145deg,#0b0d16,#0b0d16);
-  box-shadow:0 0 22px #688aff18,0 18px 42px #0005;
+  padding:2px;border:1px solid transparent;border-radius:15px;
+  background:
+    linear-gradient(145deg,#0b0d16,#0b0d16) padding-box,
+    linear-gradient(90deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff) border-box;
+  background-size:100% 100%,300% 100%;
+  background-position:0 0,0% 50%;
+  animation:home-frame-colors 8s linear infinite;
+  box-shadow:0 0 18px #688aff20,0 0 34px #688aff12,0 18px 42px #0005;
 }
-.home-nav-grid:before{
-  content:"";position:absolute;z-index:-2;inset:-1px;border-radius:18px;
-  background:conic-gradient(from 0deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff);
-  animation:home-spectrum-spin 7s linear infinite;
-}
-.home-nav-grid:after{
-  content:"";position:absolute;z-index:-3;inset:-5px;border-radius:21px;
-  background:conic-gradient(from 0deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff);
-  filter:blur(17px);opacity:.36;
-  animation:home-spectrum-spin 7s linear infinite;
-  pointer-events:none;
-}
+.home-nav-grid:before,.home-nav-grid:after{content:none!important;display:none!important}
 .home-nav-card{
   z-index:0;
   border:1px solid transparent;
   background:
     radial-gradient(ellipse at 100% 0%,#667dff1c,transparent 56%),
     linear-gradient(145deg,#111827,#0a0d15 80%) padding-box,
-    linear-gradient(125deg,#54eaffaa,#738bffaa,#c66bffaa,#ff69c8aa,#65ffd0aa) border-box;
+    linear-gradient(125deg,#54eaffaa,#738bffaa,#c66bffaa,#ff69c8aa,#65dfffaa) border-box;
   background-size:100% 100%,100% 100%,260% 260%;
   background-position:0 0,0 0,0% 50%;
   box-shadow:inset 0 1px #ffffff10,0 9px 24px #0005;
@@ -2470,10 +2464,10 @@ body{
   box-shadow:inset 0 1px #ffffff0b,0 0 18px #6d8cff12;
 }
 .home-footnote svg{color:#77eaff}
-@keyframes home-spectrum-spin{to{transform:rotate(360deg)}}
+@keyframes home-frame-colors{to{background-position:0 0,300% 50%}}
 @keyframes home-spectrum-flow{to{background-position:0 220%}}
 @keyframes home-spectrum-text{to{background-position:260% center}}
 @media(prefers-reduced-motion:reduce){
-  .home-nav-grid:before,.home-nav-grid:after,.home-nav-card:before,
-  .home-welcome h1 i{animation:none!important}
+  .home-nav-grid{animation:none!important}
+  .home-nav-card:before,.home-welcome h1 i{animation:none!important}
 }
