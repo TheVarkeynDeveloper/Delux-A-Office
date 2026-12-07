@@ -42,6 +42,10 @@ NETWORK_CACHE_TTL = 600
 MAX_SPEED_DOWNLOAD_BYTES = 4 * 1024 * 1024
 MAX_SPEED_UPLOAD_BYTES = 4 * 1024 * 1024
 SPEED_CHUNK_BYTES = 64 * 1024
+REVERSE_LOCATION_CACHE: dict[str, tuple[float, dict]] = {}
+REVERSE_LOCATION_LOCK = asyncio.Lock()
+REVERSE_LAST_REQUEST = 0.0
+REVERSE_CACHE_TTL = 24 * 60 * 60
 
 app = FastAPI(
     title="Delux Hack Tools API",
@@ -395,6 +399,98 @@ async def network_ip_info(request: Request):
             if saved_at < cutoff:
                 NETWORK_LOOKUP_CACHE.pop(key, None)
     return data
+
+
+
+def normalize_reverse_location(payload: dict) -> dict:
+    """Expose area-level place names only; never return street or house details."""
+    address = payload.get("address") if isinstance(payload.get("address"), dict) else {}
+    city = address.get("city") or address.get("town") or address.get("village") or address.get("municipality")
+    district = (
+        address.get("city_district")
+        or address.get("district")
+        or address.get("borough")
+        or address.get("suburb")
+        or address.get("county")
+    )
+    region = address.get("state") or address.get("province") or address.get("region")
+    return {
+        "city": city,
+        "district": district,
+        "region": region,
+        "country": address.get("country"),
+        "country_code": address.get("country_code"),
+        "place_type": payload.get("type") or payload.get("category"),
+        "source": "OpenStreetMap / Nominatim",
+        "attribution": "© OpenStreetMap contributors",
+        "location_precision": "GPS koordinatına en yakın harita kaydı; sokak/kapı adresi değil",
+    }
+
+
+@app.get("/api/v1/network/reverse-location")
+async def network_reverse_location(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+):
+    global REVERSE_LAST_REQUEST
+    await _enforce_network_limit(request, "reverse-location", limit=3, window=60)
+    cache_key = f"{round(lat, 3):.3f}:{round(lon, 3):.3f}"
+    now = time.monotonic()
+    cached = REVERSE_LOCATION_CACHE.get(cache_key)
+    if cached and now - cached[0] < REVERSE_CACHE_TTL:
+        return {**cached[1], "cached": True}
+
+    # OSM's public Nominatim service permits at most one request/second per application.
+    async with REVERSE_LOCATION_LOCK:
+        wait_for = 1.05 - (time.monotonic() - REVERSE_LAST_REQUEST)
+        if wait_for > 0:
+            await asyncio.sleep(wait_for)
+        timeout = aiohttp.ClientTimeout(total=8, connect=4, sock_read=5)
+        params = {
+            "format": "jsonv2",
+            "lat": str(lat),
+            "lon": str(lon),
+            "zoom": "12",
+            "addressdetails": "1",
+        }
+        try:
+            async with aiohttp.ClientSession(
+                timeout=timeout,
+                trust_env=False,
+                headers={
+                    "Accept": "application/json",
+                    "User-Agent": "DeluxHackTools/1.0 (https://deluxhacktools.onrender.com)",
+                    "Referer": "https://deluxhacktools.onrender.com/",
+                },
+            ) as session:
+                async with session.get(
+                    "https://nominatim.openstreetmap.org/reverse",
+                    params=params,
+                    allow_redirects=False,
+                ) as response:
+                    REVERSE_LAST_REQUEST = time.monotonic()
+                    if response.status == 429:
+                        raise HTTPException(status_code=503, detail="Konum adı servisi kısa süreli yoğun. Biraz sonra tekrar dene.")
+                    if response.status != 200:
+                        raise HTTPException(status_code=502, detail="Konum adı servisine ulaşılamadı.")
+                    result = await response.json(content_type=None)
+        except HTTPException:
+            raise
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+            raise HTTPException(status_code=502, detail="GPS konumu için yer bilgisi çözümlenemedi.") from exc
+
+    if not isinstance(result, dict) or not isinstance(result.get("address"), dict):
+        raise HTTPException(status_code=404, detail="Bu koordinat için harita yer bilgisi bulunamadı.")
+    normalized = normalize_reverse_location(result)
+    normalized["cached"] = False
+    REVERSE_LOCATION_CACHE[cache_key] = (time.monotonic(), normalized)
+    if len(REVERSE_LOCATION_CACHE) > 4096:
+        cutoff = time.monotonic() - REVERSE_CACHE_TTL
+        for key, (saved_at, _value) in list(REVERSE_LOCATION_CACHE.items()):
+            if saved_at < cutoff:
+                REVERSE_LOCATION_CACHE.pop(key, None)
+    return normalized
 
 
 @app.get("/api/v1/network/ping")
