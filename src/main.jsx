@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
   notes: "dht.network.notes.v1",
   mods: "dht.mods.v1",
@@ -67,11 +67,34 @@ function App() {
 
   useEffect(() => {
     let alive = true;
-    fetch(API_BASE + "/health", { method: "GET" })
-      .then((r) => { if (!r.ok) throw new Error("API unavailable"); return r.json(); })
-      .then(() => { if (alive) setApiState("online"); })
-      .catch(() => { if (alive) setApiState("offline"); });
-    return () => { alive = false; };
+    let inFlight = false;
+    let activeController = null;
+    const checkApi = async () => {
+      if (!alive || inFlight) return;
+      inFlight = true;
+      activeController = new AbortController();
+      const timeout = window.setTimeout(() => activeController?.abort(), 8000);
+      try {
+        const response = await fetch(API_BASE + "/health", {
+          method: "GET", cache: "no-store", signal: activeController.signal
+        });
+        if (!response.ok) throw new Error("API unavailable");
+        if (alive) setApiState("online");
+      } catch {
+        if (alive) setApiState("offline");
+      } finally {
+        window.clearTimeout(timeout);
+        activeController = null;
+        inFlight = false;
+      }
+    };
+    checkApi();
+    const interval = window.setInterval(checkApi, 20000);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+      activeController?.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -170,7 +193,7 @@ const ACCESS_OPTIONS = [
     label: "ADMIN CONTROL", icon: ShieldCheck, accent: "red"
   },
   {
-    id: "developer", title: "YÖNETİCİ GİRİŞİ", subtitle: "Geliştirici alanı",
+    id: "developer", title: "DEVELOPER GİRİŞİ", subtitle: "Geliştirici alanı",
     description: "Araç geliştirme ve teknik yönetim için ayrılmış çalışma alanı.",
     label: "DEVELOPER CORE", icon: Code2, accent: "rainbow"
   }
@@ -191,6 +214,13 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   }, []);
 
   useEffect(() => {
+    setMode("login");
+    setError("");
+    setUsername("");
+    setPassword("");
+  }, [access?.id]);
+
+  useEffect(() => {
     let active = true;
     const measure = async () => {
       const started = performance.now();
@@ -203,7 +233,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       }
     };
     measure();
-    const timer = window.setInterval(measure, 5000);
+    const timer = window.setInterval(measure, 15000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
@@ -224,8 +254,8 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
         headers: {"Content-Type":"application/json"},
         body: JSON.stringify(body)
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "İşlem tamamlanamadı.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || `Sunucu isteği reddetti (${response.status}).`);
       if (data.user) onAuthenticated(data.user);
       else throw new Error("Giriş yanıtı geçersiz.");
     } catch (e) {
@@ -446,7 +476,13 @@ function InspectionResults({ result, detailed }) {
 }
 
 function useSavedList(key) {
-  const [items, setItems] = useState(() => readStore(key, []));
+  const [items, setItems] = useState(() => {
+    const stored = readStore(key, []);
+    if (key === STORAGE.crosshair) {
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : null;
+    }
+    return Array.isArray(stored) ? stored : [];
+  });
   useEffect(() => writeStore(key, items), [key, items]);
   return [items, setItems];
 }
@@ -475,7 +511,9 @@ function NetworkNotes({ notify }) {
 }
 
 function CrosshairStudio({ notify }) {
-  const saved = readStore(STORAGE.crosshair, { color: "#a6ff6b", size: 34, gap: 7, thickness: 3, outline: true });
+  const defaults = { color: "#a6ff6b", size: 34, gap: 7, thickness: 3, outline: true };
+  const stored = readStore(STORAGE.crosshair, null);
+  const saved = stored && typeof stored === "object" && !Array.isArray(stored) ? { ...defaults, ...stored } : defaults;
   const [config, setConfig] = useState(saved);
   useEffect(() => writeStore(STORAGE.crosshair, config), [config]);
   const update = (key, value) => setConfig(v => ({...v, [key]: value}));
@@ -520,16 +558,22 @@ function FpsDemo() {
   const [enabled, setEnabled] = useState(true);
   const [showGraph, setShowGraph] = useState(true);
   useEffect(() => {
-    let frame = 0, start = performance.now(), last = start, raf;
+    if (!enabled) { setFps(0); return undefined; }
+    let frame = 0;
+    let start = performance.now();
+    let raf = 0;
     const tick = (now) => {
       frame++;
-      if (now - start >= 600) { setFps(Math.round(frame * 1000 / (now - start))); frame = 0; start = now; }
-      last = now;
+      if (now - start >= 600) {
+        setFps(Math.round(frame * 1000 / (now - start)));
+        frame = 0;
+        start = now;
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [enabled]);
   return <div className="work-card">
     <div className="fps-demo-stage">
       <div className="fps-stage-label">BROWSER PREVIEW</div>
@@ -576,7 +620,8 @@ function LocalDataPage({ notify }) {
   function exportData() {
     const data = { exported_at:new Date().toISOString(), network_notes:readStore(STORAGE.notes, []), mods:readStore(STORAGE.mods, []), crosshair:readStore(STORAGE.crosshair, null) };
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
-    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "delux-local-data.json"; link.click(); URL.revokeObjectURL(link.href);
+    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "delux-local-data.json"; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     notify("Yerel veriler dışa aktarıldı.");
   }
   function clearData() {
