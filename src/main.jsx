@@ -21,6 +21,7 @@ const TOOLS = [
   { id: "network", name: "Local Network Notes", category: "Ağ", type: "LOCAL", icon: Network, description: "Kendi ağındaki cihazları manuel olarak envantere kaydet. Ağ taraması yapmaz." },
   { id: "ddos", name: "DDOS TOOL", category: "Ağ", type: "LOCAL", icon: Activity, description: "Hizmet engelleme saldırılarının etkisini yerel örnek verilerle tanı. Gerçek ağ trafiği oluşturmaz." },
   { id: "ip-intelligence", name: "IP INTELLIGENCE", category: "Ağ", type: "ONLINE", icon: Globe2, description: "Kendi genel IP adresini, yaklaşık konumunu ve sağlayıcı/ağ bilgilerini gerçek zamanlı görüntüle." },
+  { id: "site-audit", name: "SITE SECURITY AUDITOR", category: "Güvenlik", type: "ONLINE", icon: ShieldCheck, description: "Yetkili web sitelerinde DNS, TLS, HTTP başlıkları, WAF ve CAPTCHA işaretlerini pasif olarak analiz et." },
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
   { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." }
@@ -592,6 +593,7 @@ function ToolsPage({ tools, search, setSearch, category, setCategory, selected, 
     {selected === "network" && <NetworkNotes notify={notify}/>}
     {selected === "ddos" && <TrafficAwarenessDemo/>}
     {selected === "ip-intelligence" && <IpIntelligence notify={notify}/>}
+    {selected === "site-audit" && <SiteSecurityAudit notify={notify}/>}
     {selected === "fps" && <FpsDemo/>}
     {selected === "crosshair" && <CrosshairStudio notify={notify}/>}
     {selected === "mods" && <ModOrganizer notify={notify}/>}
@@ -663,6 +665,174 @@ function InspectionResults({ result, detailed }) {
     {detailed && <details className="raw-headers"><summary>Seçili HTTP başlıklarını göster</summary><pre>{JSON.stringify(result.headers, null, 2)}</pre></details>}
     <p className="result-disclaimer">Bu kontrol temel yapılandırma işaretlerini gösterir; kapsamlı güvenlik denetimi veya güvenlik garantisi değildir.</p>
   </div>;
+}
+
+
+function SiteSecurityAudit({ notify }) {
+  const [url, setUrl] = useState("https://example.com");
+  const [authorized, setAuthorized] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
+  const [events, setEvents] = useState([]);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+  async function runAudit(event) {
+    event.preventDefault();
+    setError("");
+    setResult(null);
+    setEvents([]);
+    setProgress(0);
+    setStage("Tarama isteği hazırlanıyor.");
+    if (!authorized) {
+      setError("Devam etmek için hedef üzerinde açıkça test iznin olduğunu onaylamalısın.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch(API_BASE + "/api/v1/site-audit", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson" },
+        body: JSON.stringify({ url: url.trim(), authorized: true }),
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || "Güvenlik denetimi başlatılamadı.");
+      }
+      if (!response.body) throw new Error("Sunucu canlı ilerleme akışını desteklemiyor.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let reportReceived = false;
+
+      const processLine = (line) => {
+        if (!line.trim()) return;
+        const item = JSON.parse(line);
+        if (item.type === "progress") {
+          setProgress(Number(item.percent) || 0);
+          setStage(item.stage || "Kontrol sürüyor.");
+          setEvents(current => [...current.slice(-5), item.stage || "Kontrol adımı tamamlandı."]);
+        } else if (item.type === "result") {
+          setResult(item.data);
+          reportReceived = true;
+        } else if (item.type === "error") {
+          throw new Error(item.message || "Tarama sırasında hata oluştu.");
+        }
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) processLine(line);
+        if (done) break;
+      }
+      if (buffer.trim()) processLine(buffer);
+      if (!reportReceived) throw new Error("Sunucudan tamamlanmış tarama raporu alınamadı.");
+      notify("Site Security Auditor raporu hazır.");
+    } catch (err) {
+      setError(err.message || "Tarama sırasında API bağlantısı kesildi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const riskLabel = result?.risk_level === "HIGH" ? "YÜKSEK" :
+    result?.risk_level === "MEDIUM" ? "ORTA" :
+    result?.risk_level === "LOW" ? "DÜŞÜK" : "BELİRGİN BULGU YOK";
+
+  return <section className="site-audit-shell">
+    <div className="site-audit-top">
+      <div className="site-audit-emblem"><ShieldCheck size={23}/><i/></div>
+      <div className="site-audit-heading">
+        <div className="eyebrow">DELUX / PASSIVE WEB SECURITY</div>
+        <h2>SITE <i>SECURITY AUDITOR</i></h2>
+        <p>Yetkili olduğun alan adını dışarıdan görünen güvenlik yapılandırmaları açısından incele.</p>
+      </div>
+      <span className="site-audit-live"><i/> GET ONLY</span>
+    </div>
+
+    <form className="site-audit-form" onSubmit={runAudit}>
+      <label htmlFor="site-audit-url">İNCELENECEK WEB SİTESİ</label>
+      <div className="site-audit-input"><Globe2 size={17}/><input id="site-audit-url" type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com"/></div>
+      <label className="site-audit-permission"><input type="checkbox" checked={authorized} onChange={e => setAuthorized(e.target.checked)}/><span>Bu alan adı bana ait veya site sahibinden açık test izni aldım.</span></label>
+      <button className="site-audit-start" disabled={busy || !authorized}>
+        {busy ? <><RefreshCw size={16} className="spin"/> ANALİZ SÜRÜYOR</> : <>GÜVENLİK ANALİZİNİ BAŞLAT <ArrowUpRight size={16}/></>}
+      </button>
+    </form>
+
+    {busy && <div className="site-audit-progress-panel" aria-live="polite">
+      <div className="site-audit-progress-head"><div><small>LIVE SCAN PROCESS</small><b>{stage}</b></div><strong>{progress}%</strong></div>
+      <div className="site-audit-progress-track"><span style={{width: progress + "%"}}/></div>
+      <div className="site-audit-log">
+        {events.map((item, index) => <div key={index}><i/>{item}</div>)}
+      </div>
+      <p>Yüzde, sunucudan tamamlanan gerçek kontrol adımlarına göre güncellenir.</p>
+    </div>}
+
+    {error && <div className="site-audit-error"><AlertCircle size={16}/>{error}</div>}
+
+    {result && <div className="site-audit-report">
+      <div className="site-audit-report-head">
+        <div><div className="eyebrow">AUDIT REPORT / {new Date(result.checked_at).toLocaleString("tr-TR")}</div><h3>Analiz <i>tamamlandı</i></h3><p>{result.target}</p></div>
+        <span className={"site-audit-risk risk-" + result.risk_level.toLowerCase()}>{riskLabel}</span>
+      </div>
+
+      <div className="site-audit-metrics">
+        <div><small>HTTP DURUMU</small><strong>{result.status_code || "—"}</strong><span>{result.final_url}</span></div>
+        <div><small>BAŞLIK SKORU</small><strong>{result.header_score}/100</strong><span>Kontrol edilen 6 temel güvenlik başlığı</span></div>
+        <div><small>BULGU SAYISI</small><strong>{result.findings.length}</strong><span>{result.finding_counts.high} yüksek · {result.finding_counts.medium} orta · {result.finding_counts.low} düşük</span></div>
+        <div><small>DNS ADRESİ</small><strong>{result.dns.length}</strong><span>{result.dns.map(item => item.type).join(" / ") || "Kayıt yok"}</span></div>
+      </div>
+
+      <div className="site-audit-signal-grid">
+        <article>
+          <div className="site-audit-signal-icon"><Shield size={17}/></div>
+          <small>WAF / CDN İŞARETİ</small>
+          <b>{result.signals.waf.name}</b>
+          <p>{result.signals.waf.evidence.length ? result.signals.waf.evidence.join(" · ") : "İncelenen yanıtta belirgin imza görülmedi."}</p>
+        </article>
+        <article>
+          <div className="site-audit-signal-icon"><CheckCircle2 size={17}/></div>
+          <small>CLOUDFLARE</small>
+          <b>{result.signals.cloudflare.detected ? "İŞARET TESPİT EDİLDİ" : "TESPİT EDİLEMEDİ"}</b>
+          <p>{result.signals.cloudflare.confidence} güven seviyesi · {result.signals.cloudflare.evidence.join(" · ") || "Görünür Cloudflare imzası bulunmadı."}</p>
+        </article>
+        <article>
+          <div className="site-audit-signal-icon"><AlertCircle size={17}/></div>
+          <small>CAPTCHA WIDGET</small>
+          <b>{result.signals.captcha.detected ? result.signals.captcha.providers.join(", ") : "HTML'DE BULUNAMADI"}</b>
+          <p>{result.signals.captcha.scope} Bu kontrol sunucu tarafında zorunlu CAPTCHA uygulandığını kanıtlamaz.</p>
+        </article>
+      </div>
+
+      <div className="site-audit-section-head"><div><small>TECHNICAL REVIEW</small><h4>Kontrol sonuçları</h4></div><span>{result.checks.length} KONTROL</span></div>
+      <div className="site-audit-checks">
+        {result.checks.map(item => <article key={item.name} className={"site-audit-check status-" + item.status}>
+          <span className="site-audit-check-mark">{item.status === "pass" ? <Check size={15}/> : item.status === "warning" ? <AlertCircle size={15}/> : <CircleHelp size={15}/>}</span>
+          <div><b>{item.name}</b><p>{item.detail}</p><small>ÖNERİ: {item.recommendation}</small></div>
+          <em>{item.status === "pass" ? "OK" : item.status === "warning" ? "İNCELE" : item.status === "not_applicable" ? "N/A" : "BİLGİ"}</em>
+        </article>)}
+      </div>
+
+      <div className="site-audit-detail-grid">
+        <article><div className="site-audit-section-head"><div><small>DNS LOOKUP</small><h4>Çözümlenen adresler</h4></div></div>
+          {result.dns.length ? result.dns.map(item => <div className="site-audit-dns" key={item.type + item.address}><span>{item.type}</span><b>{item.address}</b></div>) : <p className="site-audit-muted">DNS adresi bulunamadı.</p>}
+        </article>
+        <article><div className="site-audit-section-head"><div><small>TRANSPORT SECURITY</small><h4>TLS bağlantısı</h4></div></div>
+          {result.tls ? <><div className="site-audit-dns"><span>PROTOKOL</span><b>{result.tls.version || "Bilinmiyor"}</b></div><div className="site-audit-dns"><span>ŞİFRELEME</span><b>{result.tls.cipher || "Bilinmiyor"}</b></div><div className="site-audit-dns"><span>SERTİFİKA</span><b>{result.tls.expires || "Bitiş tarihi alınamadı"}</b></div></> : <p className="site-audit-muted">TLS bilgisi alınamadı veya HTTPS kullanılmıyor.</p>}
+        </article>
+      </div>
+
+      <details className="site-audit-raw"><summary>Görünen HTTP başlıklarını göster</summary><pre>{JSON.stringify(result.headers, null, 2)}</pre></details>
+      <div className="site-audit-footnote"><ShieldCheck size={15}/><p>Bu sonuç, oturum açmadan alınan tek sayfalık GET yanıtına dayanır. Alt sayfalar, giriş sonrası alanlar, sunucu kodu ve veritabanı test edilmedi. Cloudflare/CAPTCHA bulunamaması kullanılmadıkları anlamına kesin olarak gelmez. Bu rapor tam kapsamlı sızma testi değildir.</p></div>
+    </div>}
+  </section>;
 }
 
 function IpIntelligence({ notify }) {
@@ -1685,7 +1855,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "TERMUX / TOOLKIT",
     title: "Termux Toolları",
     description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
-    tools: ["ddos", "ip-intelligence"]
+    tools: ["ddos", "ip-intelligence", "site-audit"]
   },
   support: {
     eyebrow: "HELP DESK",
