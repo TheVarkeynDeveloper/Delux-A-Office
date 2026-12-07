@@ -203,6 +203,7 @@ function App() {
   const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
     ["home", "Ana Sayfa", LayoutDashboard],
+    ["anonymous-chat", "ANONİM SOHBET", MessageSquareText],
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
@@ -286,6 +287,7 @@ function App() {
       </header>
 
       <section className="page-content">
+        {page === "anonymous-chat" && <AnonymousChatPage user={user} notify={setToast}/>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
@@ -300,6 +302,108 @@ function App() {
     </main>
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
+}
+
+
+
+function AnonymousChatPage({ user, notify }) {
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [error, setError] = useState("");
+  const [adminMode, setAdminMode] = useState(false);
+  const [logs, setLogs] = useState([]);
+  const listRef = useRef(null);
+  const canModerate = ["admin", "developer"].includes(user?.role);
+  const wordCount = draft.trim() ? draft.trim().split(/\\s+/).length : 0;
+
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    let latest = 0;
+    const refresh = async (initial = false) => {
+      try {
+        const response = await fetch(API_BASE + "/api/v1/anonymous-chat/messages?after=" + (initial ? 0 : latest) + "&limit=80", { credentials:"include", cache:"no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || "Sohbet yüklenemedi.");
+        if (!alive) return;
+        const incoming = data.messages || [];
+        if (initial) setMessages(incoming);
+        else if (incoming.length) setMessages(old => [...old, ...incoming].slice(-250));
+        if (incoming.length) latest = Math.max(latest, ...incoming.map(m => Number(m.id)));
+        setError("");
+      } catch (e) { if (alive) setError(e.message || "Bağlantı kurulamadı."); }
+      finally { if (alive) { setLoading(false); timer = window.setTimeout(() => refresh(false), 2500); } }
+    };
+    refresh(true);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, []);
+
+  useEffect(() => {
+    if (!wait) return undefined;
+    const t = window.setInterval(() => setWait(v => Math.max(0, v - 1)), 1000);
+    return () => window.clearInterval(t);
+  }, [wait]);
+
+  useEffect(() => {
+    if (!adminMode || !canModerate) return;
+    let alive = true;
+    fetch(API_BASE + "/api/v1/anonymous-chat/admin/logs?limit=150", { credentials:"include", cache:"no-store" })
+      .then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail || "Kayıtlar alınamadı."); return d; })
+      .then(d => { if(alive) setLogs(d.logs || []); })
+      .catch(e => { if(alive) setError(e.message); });
+    return () => { alive = false; };
+  }, [adminMode, canModerate]);
+
+  useEffect(() => { if (!adminMode && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [messages, adminMode]);
+
+  const send = async () => {
+    if (!draft.trim() || sending || wait) return;
+    setSending(true); setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/anonymous-chat/messages", {
+        method:"POST", credentials:"include", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({message:draft.trim()})
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Mesaj gönderilemedi.");
+      setMessages(old => [...old, data.message].slice(-250));
+      setDraft(""); setWait(10);
+    } catch(e) { setError(e.message || "Mesaj gönderilemedi."); }
+    finally { setSending(false); }
+  };
+  const remove = async id => {
+    if (!window.confirm("Bu mesajı herkesten kaldırmak istiyor musun?")) return;
+    try {
+      const r=await fetch(API_BASE + "/api/v1/anonymous-chat/admin/messages/" + id,{method:"DELETE",credentials:"include"});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.detail || "Silinemedi.");
+      setLogs(old=>old.map(x=>x.id===id?{...x,deleted_at:new Date().toISOString()}:x));
+      setMessages(old=>old.filter(x=>x.id!==id));
+    } catch(e){setError(e.message);}
+  };
+  return <section className="anon-page">
+    <div className="anon-hero"><div className="anon-hero-orb"/><div className="anon-kicker"><span className="anon-live-dot"/> DELUX COMMUNITY / CANLI YAYIN</div>
+      <h1>ANONİM <em>SOHBET</em></h1><p>Dünyanın her yerinden tek bir ortak sohbet. Kimliğin diğer kullanıcılara görünmez.</p>
+      <div className="anon-stats"><span><b>●</b> CANLI AKIŞ</span><span>200 KELİME SINIRI</span><span>10 SN GÖNDERİM ARALIĞI</span><span>KALICI MESAJLAR</span></div>
+    </div>
+    <div className="anon-panel">
+      <div className="anon-panel-head"><div><span className="anon-pulse"/> <b>{adminMode ? "YÖNETİCİ KAYIT MERKEZİ" : "GLOBAL SOHBET AKIŞI"}</b><small>{adminMode ? "Gönderen hesap bilgileri yalnızca yetkililere açıktır." : "Yeni mesajlar otomatik olarak eklenir."}</small></div>
+        {canModerate && <button className="anon-admin-toggle" onClick={()=>setAdminMode(v=>!v)}>{adminMode?"SOHBETE DÖN":"YÖNETİCİ KAYITLARI"}</button>}
+      </div>
+      {adminMode ? <div className="anon-log-list">{logs.map(item=><article className="anon-log-row" key={item.id}><div><b>{item.sender_username}</b><small>Hesap: {item.sender_user_id} · {new Date(item.created_at).toLocaleString("tr-TR")}</small><p>{item.message}</p></div><button onClick={()=>remove(item.id)} disabled={!!item.deleted_at}>{item.deleted_at?"KALDIRILDI":"MESAJI KALDIR"}</button></article>)}</div> :
+      <div className="anon-message-list" ref={listRef}>
+        {loading && <div className="anon-empty">SOHBET YÜKLENİYOR...</div>}
+        {!loading && !messages.length && <div className="anon-empty">İLK MESAJI SEN BAŞLAT.</div>}
+        {messages.map(item=><article className="anon-message" key={item.id}><div className="anon-avatar">?</div><div className="anon-message-body"><div className="anon-message-meta"><b>ANONİM KULLANICI</b><time>{new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</time></div><p>{item.message}</p></div></article>)}
+      </div>}
+      {!adminMode && <div className="anon-composer"><div className="anon-rules"><span>REKLAM / LİNK / KOD YASAK</span><span>{wordCount}/200 KELİME</span></div><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Düşünceni yaz... (en fazla 200 kelime)" rows={3} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}/><div className="anon-compose-bottom"><small>Gönderdiğin mesaj herkese açık olarak yayınlanır.</small><button onClick={send} disabled={sending||wait>0||!draft.trim()||wordCount>200}>{sending?"GÖNDERİLİYOR":wait?wait+" SN BEKLE": "MESAJI YAYINLA"} <Send size={15}/></button></div></div>}
+      {error && <div className="anon-error">{error}</div>}
+    </div>
+    <div className="anon-footnote"><ShieldCheck size={16}/> Mesajlar kalıcıdır. Kullanıcı adları diğer katılımcılara gösterilmez; yönetim kayıtları yetki kontrolüyle korunur.</div>
+  </section>;
 }
 
 
