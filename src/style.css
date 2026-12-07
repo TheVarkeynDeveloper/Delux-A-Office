@@ -2359,3 +2359,121 @@ body{
 .home-footnote svg{color:#ffad61}
 @media(max-width:980px){.home-nav-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.home-nav-grid{grid-template-columns:1fr;gap:10px}.home-nav-card{min-height:125px;padding:15px}.home-nav-icon{margin-bottom:11px}.home-nav-heading{align-items:flex-start}.home-nav-heading h2{font-size:19px!important}}
+
+
+/* DELUX HOME — ultra neon spectrum frame */
+.home-dashboard{
+  --home-cyan:#54f5ff;
+  --home-blue:#6487ff;
+  --home-violet:#c66bff;
+  --home-pink:#ff69c8;
+  --home-mint:#65ffd0;
+}
+.home-welcome h1 i{
+  color:#8defff;
+  background:linear-gradient(90deg,#63f5ff,#8c9bff,#df83ff,#ff83d4,#63f5ff);
+  background-size:260% auto;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:home-spectrum-text 7s linear infinite;
+  filter:drop-shadow(0 0 12px #69dfff55);
+}
+.home-status-card{
+  border-color:#4b5f89;
+  background:radial-gradient(ellipse at 100% 0%,#5c8dff20,transparent 55%),linear-gradient(145deg,#111827,#0a0d16);
+  box-shadow:inset 0 1px #ffffff12,0 9px 24px #0005,0 0 20px #6487ff12;
+}
+.home-status-top i{background:#6deeff;box-shadow:0 0 10px #6deeff}
+.home-status-card strong{color:#a9c8ff;text-shadow:0 0 14px #6c8fff55}
+.home-status-card.is-online strong{color:#7dffd1}
+.home-nav-heading h2{color:#f3f5ff}
+.home-nav-heading p{color:#a9b6d2}
+.home-nav-count{
+  border-color:#6375c7;
+  background:linear-gradient(110deg,#111d37,#24153a);
+  color:#c4d5ff;
+  box-shadow:0 0 16px #718cff24,inset 0 0 12px #a77bff10;
+}
+/* One continuously rotating spectrum frame surrounds the entire card collection. */
+.home-nav-grid{
+  position:relative;isolation:isolate;
+  padding:2px;border-radius:17px;
+  background:linear-gradient(145deg,#0b0d16,#0b0d16);
+  box-shadow:0 0 22px #688aff18,0 18px 42px #0005;
+}
+.home-nav-grid:before{
+  content:"";position:absolute;z-index:-2;inset:-1px;border-radius:18px;
+  background:conic-gradient(from 0deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff);
+  animation:home-spectrum-spin 7s linear infinite;
+}
+.home-nav-grid:after{
+  content:"";position:absolute;z-index:-3;inset:-5px;border-radius:21px;
+  background:conic-gradient(from 0deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff);
+  filter:blur(17px);opacity:.36;
+  animation:home-spectrum-spin 7s linear infinite;
+  pointer-events:none;
+}
+.home-nav-card{
+  z-index:0;
+  border:1px solid transparent;
+  background:
+    radial-gradient(ellipse at 100% 0%,#667dff1c,transparent 56%),
+    linear-gradient(145deg,#111827,#0a0d15 80%) padding-box,
+    linear-gradient(125deg,#54eaffaa,#738bffaa,#c66bffaa,#ff69c8aa,#65ffd0aa) border-box;
+  background-size:100% 100%,100% 100%,260% 260%;
+  background-position:0 0,0 0,0% 50%;
+  box-shadow:inset 0 1px #ffffff10,0 9px 24px #0005;
+  transition:transform .22s,box-shadow .22s,filter .22s;
+}
+.home-nav-card:before{
+  background:linear-gradient(180deg,#65f4ff,#9a83ff,#ff83d4,#65ffd0);
+  background-size:100% 220%;
+  animation:home-spectrum-flow 5s linear infinite;
+  box-shadow:0 0 13px #70cfff88;
+}
+.home-nav-card:after{
+  border-color:#7b91ff22;
+  box-shadow:0 0 0 14px #8b7bff0b,0 0 0 29px #5feaff08;
+}
+.home-nav-card:hover{
+  border-color:transparent;
+  background:
+    radial-gradient(ellipse at 100% 0%,#7d83ff30,transparent 58%),
+    linear-gradient(145deg,#18243a,#0d1020 80%) padding-box,
+    linear-gradient(125deg,#54eaff,#738bff,#c66bff,#ff69c8,#65ffd0) border-box;
+  background-size:100% 100%,100% 100%,260% 260%;
+  box-shadow:0 0 0 1px #8d9dff38,0 0 25px #7d83ff35,0 16px 34px #0008;
+  filter:saturate(1.18);
+}
+.home-nav-index{color:#91a6d6}
+.home-nav-icon{
+  border-color:#6b85c8;
+  background:linear-gradient(145deg,#243d66,#1a1740);
+  color:#a9f7ff;
+  box-shadow:0 0 18px #6b9cff38,inset 0 0 12px #9e8aff18;
+}
+.home-nav-card>b{color:#f1f5ff}
+.home-nav-card>small{color:#9aaed0}
+.home-nav-open{
+  border-color:#6578bc;
+  background:linear-gradient(135deg,#172844,#25183b);
+  color:#9ef4ff;
+}
+.home-nav-card:hover .home-nav-open{
+  border-color:#8e9dff;
+  background:linear-gradient(135deg,#21456a,#45235b);
+  color:#fff;
+}
+.home-footnote{
+  border-color:#5367a3;
+  background:linear-gradient(100deg,#101a2b,#151126);
+  color:#b8c6e5;
+  box-shadow:inset 0 1px #ffffff0b,0 0 18px #6d8cff12;
+}
+.home-footnote svg{color:#77eaff}
+@keyframes home-spectrum-spin{to{transform:rotate(360deg)}}
+@keyframes home-spectrum-flow{to{background-position:0 220%}}
+@keyframes home-spectrum-text{to{background-position:260% center}}
+@media(prefers-reduced-motion:reduce){
+  .home-nav-grid:before,.home-nav-grid:after,.home-nav-card:before,
+  .home-welcome h1 i{animation:none!important}
+}
