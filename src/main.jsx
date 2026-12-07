@@ -24,7 +24,8 @@ const TOOLS = [
   { id: "site-audit", name: "SITE SECURITY AUDITOR", category: "Güvenlik", type: "ONLINE", icon: ShieldCheck, description: "Yetkili web sitelerinde DNS, TLS, HTTP başlıkları, WAF ve CAPTCHA işaretlerini pasif olarak analiz et." },
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
-  { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." }
+  { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." },
+  { id: "username-search", name: "KULLANICI ADI ARA", category: "Araştırma", type: "ONLINE", icon: Search, description: "Seçili platformlarda herkese açık profil URL’lerini gerçek HTTP kontrolleriyle araştır; özel bilgi toplamaz." }
 ];
 
 function readStore(key, fallback) {
@@ -676,6 +677,7 @@ function ToolsPage({ tools, search, setSearch, category, setCategory, selected, 
     {selected === "fps" && <FpsDemo/>}
     {selected === "crosshair" && <CrosshairStudio notify={notify}/>}
     {selected === "mods" && <ModOrganizer notify={notify}/>}
+    {selected === "username-search" && <UsernameSearch/>}
   </div>;
 
   return <>
@@ -2339,8 +2341,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "PYTHON / TOOLKIT",
     title: "Python Toolları",
     description: "Python tabanlı yardımcı araçların kategorisi.",
-    status: "HENÜZ YAYINLANMADI",
-    message: "Bu kategoride şu anda yayınlanmış bir araç bulunmuyor."
+    tools: ["username-search"]
   },
   "termux-tools": {
     eyebrow: "TERMUX / TOOLKIT",
@@ -2429,6 +2430,103 @@ function Storefront() {
       </div>
       <p className="store-tool-note"><ShieldCheck size={14}/> Şifre, giriş kodu veya kart bilgisi paylaşma. Ödeme koşulları ve üyelik detaylarını görüşme sırasında netleştir.</p>
     </div>
+  </div>;
+}
+
+function UsernameSearch() {
+  const [username, setUsername] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
+  const [items, setItems] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [error, setError] = useState("");
+
+  async function startScan(event) {
+    event.preventDefault();
+    setError(""); setItems([]); setSummary(null); setProgress(1); setBusy(true);
+    try {
+      const response = await fetch(API_BASE + "/api/v1/username-search", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json", "Accept": "application/x-ndjson" },
+        body: JSON.stringify({ username: username.trim() })
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.detail || "Tarama başlatılamadı.");
+      }
+      if (!response.body) throw new Error("Sunucu akış yanıtı vermedi.");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const eventData = JSON.parse(line);
+          if (eventData.type === "progress") {
+            setProgress(eventData.percent);
+            setStage(eventData.stage);
+          } else if (eventData.type === "item") {
+            setItems(current => [...current, eventData.data]);
+          } else if (eventData.type === "result") {
+            setSummary(eventData.data);
+            setProgress(100);
+          } else if (eventData.type === "error") {
+            throw new Error(eventData.message || "Tarama sırasında hata oluştu.");
+          }
+        }
+      }
+      if (!summary && !items.length) setStage("Tarama akışı tamamlandı.");
+    } catch (err) {
+      setError(err.message || "API bağlantısı kurulamadı.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const stateLabel = state => ({
+    possible: "OLASI PROFİL", not_found: "BULUNAMADI", blocked: "ERİŞİM KISITLI",
+    unknown: "DOĞRULANAMADI", error: "HATA"
+  }[state] || "BİLİNMİYOR");
+
+  return <div className="work-card username-scan-card">
+    <div className="work-intro"><div className="work-icon"><Search size={20}/></div><div>
+      <b>Herkese açık kullanıcı adı taraması</b>
+      <p>İlk sürümde 50 platformun herkese açık profil adresine gerçek, oturumsuz HTTP GET kontrolü yapılır. Giriş yapılmaz, form gönderilmez ve özel bilgi toplanmaz.</p>
+    </div></div>
+    <form className="inspect-form" onSubmit={startScan}>
+      <label className="field-label" htmlFor="username-scan-input">Kullanıcı adı</label>
+      <div className="url-input"><span>@</span><input id="username-scan-input" required minLength={2} maxLength={30} pattern="[A-Za-z0-9._-]+" value={username} onChange={e=>setUsername(e.target.value)} placeholder="ornek_kullanici" disabled={busy}/></div>
+      <button className="btn-primary" disabled={busy || username.trim().length < 2}>
+        {busy ? <><RefreshCw className="spin" size={15}/> GERÇEK TARAMA SÜRÜYOR</> : <>TARAMAYI BAŞLAT <ArrowUpRight size={15}/></>}
+      </button>
+    </form>
+    {(busy || items.length > 0 || summary) && <div className="username-progress">
+      <div className="username-progress-head"><b>CANLI TARAMA</b><strong>{progress}%</strong></div>
+      <div className="username-progress-track"><span style={{width: progress + "%"}}/></div>
+      <small>{stage || "Platformlar kontrol ediliyor..."}</small>
+      <small>{items.length} / 50 platform yanıt verdi</small>
+    </div>}
+    {error && <div className="error-box">{error}</div>}
+    {summary && <div className="username-summary-grid">
+      <div><b>{summary.possible}</b><small>Olası profil</small></div>
+      <div><b>{summary.not_found}</b><small>Bulunamadı</small></div>
+      <div><b>{summary.blocked}</b><small>Erişim kısıtlı</small></div>
+      <div><b>{summary.unknown}</b><small>Belirsiz / hata</small></div>
+    </div>}
+    {items.length > 0 && <div className="username-results">
+      <div className="username-results-head"><b>PLATFORM SONUÇLARI</b><span>{items.length} yanıt</span></div>
+      {items.map(item=><div className="username-result-row" key={item.platform}>
+        <div><b>{item.platform}</b><small>{item.detail}</small><a href={item.url} target="_blank" rel="noopener noreferrer">Profili aç <ArrowUpRight size={12}/></a></div>
+        <span className={"username-state username-state-" + item.state}>{stateLabel(item.state)}{item.status ? " · " + item.status : ""}</span>
+      </div>)}
+    </div>}
+    {summary && <p className="username-disclaimer">{summary.note}</p>}
   </div>;
 }
 
