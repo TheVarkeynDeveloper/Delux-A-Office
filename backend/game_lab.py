@@ -11,12 +11,13 @@ from uuid import UUID, uuid4
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth import current_user, _db, _check_origin
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
-GAME_KINDS = {"runner", "platformer", "topdown", "breakout"}
+GAME_KINDS = {"runner", "platformer", "topdown", "breakout", "slicer"}
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 
@@ -25,6 +26,7 @@ KIND_LABELS = {
     "platformer": "NEON PLATFORMER",
     "topdown": "NEON ADVENTURE",
     "breakout": "NEON BREAKER",
+    "slicer": "NEON SLICER",
 }
 
 
@@ -117,39 +119,66 @@ def _normalize_spec(raw: object, prompt: str) -> dict:
 
 
 def _local_spec(prompt: str) -> dict:
+    """Prompt-aware offline builder. Keeps output inside the fixed, safe Canvas engine."""
     normalized = prompt.casefold()
-    if any(word in normalized for word in ("platform", "zıpla", "zıplama", "platformer")):
+    bread = any(word in normalized for word in ("ekmek", "somun", "baget", "bread", "fırın", "firin"))
+    fruit = any(word in normalized for word in ("meyve", "karpuz", "elma", "portakal", "fruit"))
+    slicing = bread or fruit or any(word in normalized for word in ("dilimle", "dilimleme", "kesme oyunu", "slice", "slicer"))
+
+    if slicing:
+        kind = "slicer"
+    elif any(word in normalized for word in ("platform", "zıpla", "zıplama", "platformer")):
         kind = "platformer"
     elif any(word in normalized for word in ("tuğla", "brick", "blok kır", "breakout")):
         kind = "breakout"
-    elif any(word in normalized for word in ("şehir", "açık dünya", "macera", "zombi", "araba", "keşfet")):
+    elif any(word in normalized for word in ("şehir", "açık dünya", "macera", "zombi", "araba", "keşfet", "labirent", "maze")):
         kind = "topdown"
     else:
         kind = "runner"
-    if any(word in normalized for word in ("uzay", "space", "galaksi")):
+
+    if bread:
+        colors = ("#f5b65c", "#ffe08a", "#1b100b")
+        world = "NEON FIRIN"
+        title = "EKMEK DİLİMLEME USTASI"
+        mission = "Havaya fırlayan ekmekleri fareyle veya parmağınla kaydırarak dilimle. Kombo yap, puanını yükselt ve beş ekmeği kaçırmadan rekor kır."
+    elif fruit:
+        colors = ("#fb7185", "#a3e635", "#130d1b")
+        world = "MEYVE LABORATUVARI"
+        title = "MEYVE DİLİMLEME USTASI"
+        mission = "Havaya fırlayan meyveleri kaydırarak dilimle, art arda kesişlerle kombo yap ve rekorunu kır."
+    elif any(word in normalized for word in ("uzay", "space", "galaksi")):
         colors = ("#67e8f9", "#c084fc", "#070b20")
-        world = "Galaktik istasyon"
+        world = "GALAKTİK İSTASYON"
+        title = KIND_LABELS[kind]
+        mission = "Enerji parçalarını topla, engellerden kaç ve bölüm hedefini tamamla."
     elif any(word in normalized for word in ("orman", "forest", "doğa")):
         colors = ("#a3e635", "#facc15", "#07150f")
-        world = "Neon orman"
+        world = "NEON ORMAN"
+        title = KIND_LABELS[kind]
+        mission = "Ormanı keşfet, kristalleri topla ve çıkış portalına ulaş."
     elif any(word in normalized for word in ("buz", "ice", "kar")):
         colors = ("#7dd3fc", "#e0f2fe", "#071421")
-        world = "Buz gezegeni"
+        world = "BUZ GEZEGENİ"
+        title = KIND_LABELS[kind]
+        mission = "Buz dünyasında ilerle, enerji kristallerini topla ve engelleri aş."
     else:
-        colors = ("#ff8a26", "#5ce1ff", "#090d18")
-        world = "Neon şehir"
-    missions = {
-        "runner": "Engellerden sıyrıl, enerji kürelerini topla ve en yüksek skora ulaş.",
-        "platformer": "Platformlarda ilerle, enerji kristallerini topla ve çıkış portalına ulaş.",
-        "topdown": "Haritayı keşfet, enerji kristallerini topla ve devriye botlarından uzak dur.",
-        "breakout": "Topu platformla sektir, blokları temizle ve tüm seviyeyi tamamla.",
-    }
+        colors = ("#00ddeb", "#8bfbff", "#07131b")
+        world = "NEON ŞEHİR"
+        title = KIND_LABELS[kind]
+        mission = {
+            "runner": "Engellerden sıyrıl, enerji kürelerini topla ve en yüksek skora ulaş.",
+            "platformer": "Platformlarda ilerle, enerji kristallerini topla ve çıkış portalına ulaş.",
+            "topdown": "Haritayı keşfet, enerji kristallerini topla ve devriye botlarından uzak dur.",
+            "breakout": "Topu platformla sektir, blokları temizle ve tüm seviyeyi tamamla.",
+            "slicer": "Hedefleri kaydırarak dilimle, kombo yap ve rekorunu kır.",
+        }[kind]
+
     return _normalize_spec({
         "kind": kind,
-        "title": KIND_LABELS[kind],
-        "subtitle": "Promptundan oluşturulan oynanabilir oyun taslağı",
+        "title": title,
+        "subtitle": "İsteğine göre düzenlenmiş oynanabilir oyun",
         "world": world,
-        "mission": missions[kind],
+        "mission": mission,
         "difficulty": "normal",
         "player_color": colors[0],
         "accent_color": colors[1],
@@ -157,7 +186,6 @@ def _local_spec(prompt: str) -> dict:
         "target_score": 35,
         "speed": 5,
     }, prompt)
-
 
 async def _limit_generation(user_id: str) -> None:
     now = time.monotonic()
@@ -170,63 +198,105 @@ async def _limit_generation(user_id: str) -> None:
         bucket.append(now)
 
 
-async def _generate_with_ai(prompt: str) -> dict | None:
+async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
     api_key = os.getenv("GAME_AI_API_KEY", "").strip()
     if not api_key:
         return None
+
     base_url = os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
     model = os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip()
     if not base_url.startswith("https://") or not model:
         raise HTTPException(status_code=503, detail="Game Lab AI servis yapılandırması geçersiz.")
+
+    async def report(percent: int, stage: str) -> None:
+        if progress_callback:
+            await progress_callback(percent, stage)
+
     system_prompt = (
         "You are Delux Game Lab. Return only one valid JSON object, no markdown and no code. "
-        "Generate a fun, age-appropriate, browser-playable 2D game concept as data for a fixed game engine. "
-        "Never return JavaScript, HTML, URLs, external assets, or executable code. "
-        "Schema: {title:string,kind:runner|platformer|topdown|breakout,subtitle:string,world:string,"
+        "Create a specific, fun, age-appropriate browser game based closely on the user's request. "
+        "The result is data for a fixed, safe Canvas engine: never return JavaScript, HTML, URLs, "
+        "external assets, executable code, or extra schema keys. "
+        "Choose the closest supported kind: runner, platformer, topdown, breakout, slicer. "
+        "Use slicer for bread/food/fruit cutting games. Preserve the requested subject, setting, "
+        "objective and play style in title, world and mission. "
+        "Schema: {title:string,kind:runner|platformer|topdown|breakout|slicer,subtitle:string,world:string,"
         "mission:string,difficulty:easy|normal|hard,player_color:#RRGGBB,accent_color:#RRGGBB,"
         "background_color:#RRGGBB,target_score:integer 10..100,speed:integer 3..9}. "
-        "Keep all text concise and in Turkish. Choose the best kind for the request. "
-        "Do not include extra keys."
+        "Keep all text concise and in Turkish. Do not ignore or replace the requested game theme."
     )
-    timeout = aiohttp.ClientTimeout(total=32, connect=8, sock_read=24)
+    timeout = aiohttp.ClientTimeout(total=45, connect=8, sock_read=35)
     headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     payload = {
         "model": model,
-        "temperature": 0.8,
-        "max_tokens": 700,
+        "temperature": 0.65,
+        "max_tokens": 900,
+        "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ],
     }
+
     try:
+        await report(16, "YAPAY ZEKÂ SERVİSİNE BAĞLANILIYOR")
         async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
             async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
-                data = await response.json(content_type=None)
                 if response.status >= 400:
+                    data = await response.json(content_type=None)
                     error_data = data.get("error", {}) if isinstance(data, dict) else {}
                     detail = error_data.get("message", "AI sağlayıcısı isteği reddetti.") if isinstance(error_data, dict) else "AI sağlayıcısı isteği reddetti."
                     raise HTTPException(status_code=502, detail=_clean_text(detail, "AI üretimi başarısız.", 180))
-                choices = data.get("choices", []) if isinstance(data, dict) else []
-                message = choices[0].get("message", {}) if choices and isinstance(choices[0], dict) else {}
-                content = message.get("content", "") if isinstance(message, dict) else ""
-                if isinstance(content, list):
-                    content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-                if not isinstance(content, str) or not content.strip():
+
+                content_parts: list[str] = []
+                last_reported = 16
+                await report(22, "PROMPT YAPAY ZEKÂ TARAFINDAN İŞLENİYOR")
+                while True:
+                    raw_line = await response.content.readline()
+                    if not raw_line:
+                        break
+                    line = raw_line.decode("utf-8", errors="ignore").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_line = line[5:].strip()
+                    if not data_line or data_line == "[DONE]":
+                        if data_line == "[DONE]":
+                            break
+                        continue
+                    try:
+                        packet = json.loads(data_line)
+                    except json.JSONDecodeError:
+                        continue
+                    choices = packet.get("choices", []) if isinstance(packet, dict) else []
+                    if not choices or not isinstance(choices[0], dict):
+                        continue
+                    delta = choices[0].get("delta", {})
+                    piece = delta.get("content", "") if isinstance(delta, dict) else ""
+                    if isinstance(piece, list):
+                        piece = "".join(part.get("text", "") for part in piece if isinstance(part, dict))
+                    if isinstance(piece, str) and piece:
+                        content_parts.append(piece)
+                        char_count = sum(len(part) for part in content_parts)
+                        percent = min(88, 22 + char_count // 9)
+                        if percent >= last_reported + 2:
+                            last_reported = percent
+                            await report(percent, "OYUN TASARIMI GERÇEK ZAMANLI ÜRETİLİYOR")
+
+                candidate = "".join(content_parts).strip()
+                if not candidate:
                     raise ValueError("AI boş yanıt döndürdü.")
-                candidate = content.strip()
                 fence = chr(96) * 3
                 if candidate.startswith(fence):
                     candidate = re.sub(r"^" + re.escape(fence) + r"(?:json)?\s*|\s*" + re.escape(fence) + r"$", "", candidate, flags=re.IGNORECASE)
                 parsed = json.loads(candidate)
                 if not isinstance(parsed, dict):
                     raise ValueError("AI yanıt biçimi geçersiz.")
+                await report(92, "OYUN ŞEMASI VE GÜVENLİK KONTROLÜ YAPILIYOR")
                 return _normalize_spec(parsed, prompt)
     except HTTPException:
         raise
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(status_code=502, detail="Yapay zekâ oyun taslağı üretemedi. Tekrar deneyebilirsin.") from exc
-
 
 def _project_row(row) -> dict:
     spec = row["spec"]
@@ -252,15 +322,80 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
     if len(prompt) < 12:
         raise HTTPException(status_code=422, detail="Oyun fikrini biraz daha ayrıntılı yaz.")
     await _limit_generation(str(user["id"]))
-    spec = await _generate_with_ai(prompt)
-    if spec is not None:
-        return {"spec": spec, "ai_status": "connected", "message": "Yapay zekâ oyun taslağını oluşturdu."}
-    return {
-        "spec": _local_spec(prompt),
-        "ai_status": "not_configured",
-        "message": "Oynanabilir başlangıç motoru hazır. Gerçek AI üretimi için sunucuya GAME_AI_API_KEY eklenmesi gerekiyor.",
-    }
 
+    async def event_stream():
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def report(percent: int, stage: str) -> None:
+            await queue.put({
+                "type": "progress",
+                "progress": max(1, min(99, int(percent))),
+                "stage": stage,
+            })
+
+        async def build() -> None:
+            try:
+                await report(4, "İSTEK ANALİZ EDİLİYOR")
+                await asyncio.sleep(0.12)
+                await report(10, "OYUN TÜRÜ VE MEKANİKLER BELİRLENİYOR")
+                await asyncio.sleep(0.12)
+                spec = await _generate_with_ai(prompt, report)
+
+                if spec is not None:
+                    ai_status = "connected"
+                    message = "Yapay zekâ isteğine özel oyun taslağını oluşturdu."
+                else:
+                    await report(24, "YEREL PROMPT MOTORU ÇALIŞTIRILIYOR")
+                    await asyncio.sleep(0.18)
+                    spec = _local_spec(prompt)
+                    await report(72, "OYUN SAHNESİ VE KONTROLLER HAZIRLANIYOR")
+                    await asyncio.sleep(0.16)
+                    await report(91, "OYUN ÖNİZLEME İÇİN DOĞRULANIYOR")
+                    ai_status = "not_configured"
+                    message = (
+                        "Yerel oyun motoru isteğini desteklenen türe dönüştürdü. "
+                        "Daha geniş AI üretimi için Render API servisine GAME_AI_API_KEY eklenmeli."
+                    )
+
+                await report(98, "OYUN MOTORUNA YÜKLENİYOR")
+                await asyncio.sleep(0.08)
+                await queue.put({
+                    "type": "result",
+                    "spec": spec,
+                    "ai_status": ai_status,
+                    "message": message,
+                })
+            except HTTPException as exc:
+                await queue.put({"type": "error", "message": str(exc.detail), "status": exc.status_code})
+            except Exception:
+                await queue.put({"type": "error", "message": "Oyun oluşturulurken beklenmeyen bir hata oluştu.", "status": 500})
+            finally:
+                await queue.put(None)
+
+        task = asyncio.create_task(build())
+        try:
+            while True:
+                item = await queue.get()
+                if item is None:
+                    break
+                yield "data: " + json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n\n"
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-store",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @router.get("/projects")
 async def list_projects(user=Depends(current_user)):
