@@ -30,6 +30,7 @@ from backend.username_search import router as username_search_router
 from backend.python_analyzer import router as python_analyzer_router
 from backend.anonymous_chat import router as anonymous_chat_router, init_anonymous_chat
 from backend.anonymous_voice import router as anonymous_voice_router, init_anonymous_voice
+from backend.game_lab import router as game_lab_router, init_game_lab
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -74,6 +75,7 @@ app.include_router(username_search_router)
 app.include_router(python_analyzer_router)
 app.include_router(anonymous_chat_router)
 app.include_router(anonymous_voice_router)
+app.include_router(game_lab_router)
 
 
 @app.on_event("startup")
@@ -83,6 +85,7 @@ async def startup_auth_database():
     await init_database_files()
     await init_anonymous_chat()
     await init_anonymous_voice()
+    await init_game_lab()
 
 
 @app.on_event("shutdown")
