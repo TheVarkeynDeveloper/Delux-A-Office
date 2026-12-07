@@ -60,3 +60,10 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 - Passwords are stored as Argon2 hashes; browser sessions use signed, HttpOnly cookies.
 - Local tool records remain in browser local storage unless the user exports them.
 - Never commit API keys, credentials, or private user data.
+
+
+## Additional production safeguards
+- API responses include no-store caching, CSP isolation for JSON endpoints, HSTS, frame protection, MIME sniffing protection, and a strict referrer policy.
+- The API applies a per-client process-local limit of 180 requests per minute and rejects request bodies over 6 MiB. Network speed-test routes have a separate 8-request-per-minute limit.
+- These application limits reduce abuse but are not a substitute for edge DDoS mitigation. Render documents automatic DDoS protection for hosted services.
+- The frontend uses a restrictive Content Security Policy and a strict referrer policy. Static-site response headers such as `X-Frame-Options` and `Strict-Transport-Security` must also be configured in the Render Static Site dashboard.
