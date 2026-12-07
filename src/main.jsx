@@ -317,7 +317,7 @@ function AnonymousChatPage({ user, notify }) {
   const [logs, setLogs] = useState([]);
   const listRef = useRef(null);
   const canModerate = ["admin", "developer"].includes(user?.role);
-  const wordCount = draft.trim() ? draft.trim().split(/\\s+/).length : 0;
+  const wordCount = draft.trim() ? draft.trim().split(/\s+/).length : 0;
 
   useEffect(() => {
     let alive = true;
