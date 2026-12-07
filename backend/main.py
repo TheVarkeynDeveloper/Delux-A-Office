@@ -28,7 +28,7 @@ from backend.support import router as support_router, init_support
 from backend.database_files import router as database_files_router, init_database_files
 from backend.username_search import router as username_search_router
 from backend.python_analyzer import router as python_analyzer_router
-from backend.anonymous_chat import router as anonymous_chat_router
+from backend.anonymous_chat import router as anonymous_chat_router, init_anonymous_chat
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -79,6 +79,7 @@ async def startup_auth_database():
     await init_auth()
     await init_support()
     await init_database_files()
+    await init_anonymous_chat()
 
 
 @app.on_event("shutdown")
