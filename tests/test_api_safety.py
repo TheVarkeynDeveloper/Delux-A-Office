@@ -9,7 +9,7 @@ from backend import auth
 from pydantic import ValidationError
 
 from backend.auth import LoginBody, RoleChangeBody
-from backend.main import InspectRequest, evaluate_headers, validate_public_url
+from backend.main import InspectRequest, SiteAuditRequest, build_site_audit_checks, detect_site_signals, evaluate_headers, validate_public_url
 
 
 class PublicUrlValidationTests(unittest.TestCase):
@@ -270,3 +270,41 @@ class SupportValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SiteAuditSafetyTests(unittest.TestCase):
+    def test_site_audit_requires_explicit_authorization_and_rejects_extra_fields(self):
+        with self.assertRaises(ValidationError):
+            SiteAuditRequest(url="https://example.com")
+        with self.assertRaises(ValidationError):
+            SiteAuditRequest(url="https://example.com", authorized=True, crawl=True)
+        self.assertTrue(SiteAuditRequest(url="https://example.com", authorized=True).authorized)
+
+    def test_cloudflare_and_captcha_signals_are_detected_from_visible_response(self):
+        result = detect_site_signals(
+            {
+                "Server": "cloudflare",
+                "CF-Ray": "abc123",
+                "Set-Cookie": "__cf_bm=test",
+            },
+            '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>'
+            '<div class="cf-turnstile"></div>'
+            '<script src="https://www.google.com/recaptcha/api.js"></script>'
+        )
+        self.assertTrue(result["cloudflare"]["detected"])
+        self.assertEqual(result["waf"]["name"], "Cloudflare")
+        self.assertIn("Cloudflare Turnstile", result["captcha"]["providers"])
+        self.assertIn("Google reCAPTCHA", result["captcha"]["providers"])
+
+    def test_audit_headers_generate_configuration_findings_without_claiming_exploits(self):
+        checks = build_site_audit_checks(
+            "https://example.com/",
+            {"access-control-allow-origin": "*", "server": "ExampleServer/1.2"},
+            ["session=abc"],
+            {"version": "TLSv1.3", "cipher": "TLS_AES_128_GCM_SHA256"},
+        )
+        by_name = {item["name"]: item for item in checks}
+        self.assertEqual(by_name["HTTPS bağlantısı"]["status"], "pass")
+        self.assertEqual(by_name["CORS kapsamı"]["status"], "warning")
+        self.assertEqual(by_name["TLS protokolü"]["status"], "pass")
+        self.assertEqual(by_name["Content-Security-Policy"]["status"], "warning")
