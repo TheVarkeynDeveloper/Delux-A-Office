@@ -1956,3 +1956,39 @@ body{
 @media(max-width:650px){.store-detail-hero{grid-template-columns:1fr;gap:17px}.store-detail-art{width:175px}.store-detail-copy{text-align:center}.store-detail-kicker,.store-detail-tags{justify-content:center}}
 @media(max-width:520px){.store-overview-stats{grid-template-columns:1fr 1fr}.store-overview-stats>div:last-child{grid-column:1/-1}.store-entry-stage{padding:17px 10px}.store-detail-card{padding:15px}.store-detail-benefits{grid-template-columns:1fr}.store-detail-contact{align-items:stretch;flex-direction:column}.store-detail-contact>a{width:100%}}
 @media(prefers-reduced-motion:reduce){.store-detail-orbit.orbit-two{animation:none}}
+
+
+/* VIP STORE BACK BUTTON — remove browser-default white button surface */
+.workspace-section-store .store-back-link{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:max-content!important;
+  max-width:100%;
+  min-height:34px;
+  margin:0 0 2px!important;
+  padding:7px 11px!important;
+  border:1px solid #80652f!important;
+  border-radius:6px!important;
+  background:linear-gradient(110deg,#241b0e,#15120b)!important;
+  color:#f2d47a!important;
+  box-shadow:0 0 13px #ffca3b16,inset 0 1px #ffffff0a!important;
+  font:8px 'DM Mono'!important;
+  letter-spacing:.55px;
+  line-height:1.2;
+  text-decoration:none!important;
+  cursor:pointer;
+  appearance:none;
+  -webkit-appearance:none;
+}
+.workspace-section-store .store-back-link:hover{
+  border-color:#f2d47a!important;
+  background:linear-gradient(110deg,#3a2a12,#21190d)!important;
+  box-shadow:0 0 19px #ffca3b35!important;
+  color:#fff1b5!important;
+}
+.workspace-section-store .store-back-link:focus-visible{
+  outline:2px solid #ffe16b;
+  outline-offset:3px;
+}
