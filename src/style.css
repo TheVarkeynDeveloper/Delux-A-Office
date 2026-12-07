@@ -1442,3 +1442,60 @@ body{
 .traffic-demo-note{display:flex;align-items:flex-start;gap:8px;margin:0;color:#9e91a7;font-size:9px;line-height:1.6}
 .traffic-demo-note svg{flex:none;color:#d49af0}
 @media(max-width:620px){.traffic-demo-stats{grid-template-columns:1fr}.traffic-demo-stats>div{padding:11px}}
+
+
+/* TERMUX TOOL CARDS — neon red frame */
+.workspace-section-termux-tools .tool-card{
+  position:relative;
+  overflow:hidden;
+  border:1px solid #ff354f;
+  background:linear-gradient(145deg,#210b12 0%,#12090e 72%);
+  box-shadow:inset 0 0 18px #ff17301a,0 0 0 1px #ff354f35,0 0 18px #ff263b3d;
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease,filter .22s ease;
+}
+.workspace-section-termux-tools .tool-card::before{
+  content:"";
+  position:absolute;
+  inset:5px;
+  border:1px solid #ff354f55;
+  border-radius:7px;
+  pointer-events:none;
+  box-shadow:inset 0 0 12px #ff263b12,0 0 10px #ff263b16;
+}
+.workspace-section-termux-tools .tool-card:hover{
+  transform:translateY(-4px);
+  border-color:#ff7888;
+  background:linear-gradient(145deg,#330c17 0%,#170a10 72%);
+  box-shadow:inset 0 0 24px #ff17302b,0 0 0 1px #ff536b70,0 0 13px #ff344fba,0 0 32px #ff263b7a;
+  filter:brightness(1.12);
+}
+.workspace-section-termux-tools .tool-icon{
+  color:#ff8797;
+  border:1px solid #ff405b;
+  background:linear-gradient(145deg,#4a101e,#220b13);
+  box-shadow:0 0 14px #ff294755,inset 0 0 12px #ff294722;
+}
+.workspace-section-termux-tools .kind-local{
+  color:#ff9daa;
+  border:1px solid #ff405b66;
+  background:#3a101b;
+  box-shadow:0 0 10px #ff29472b;
+}
+.workspace-section-termux-tools .tool-card h3{
+  color:#fff2f4;
+  text-shadow:0 0 10px #ff385b42;
+}
+.workspace-section-termux-tools .tool-card p{color:#caaeb4}
+.workspace-section-termux-tools .tool-card-bottom{border-color:#6b2636;color:#b98994}
+.workspace-section-termux-tools .open-label{
+  color:#ff7185;
+  text-shadow:0 0 9px #ff2947a6;
+}
+@keyframes termux-red-glow{
+  0%,100%{box-shadow:inset 0 0 18px #ff17301a,0 0 0 1px #ff354f35,0 0 16px #ff263b33}
+  50%{box-shadow:inset 0 0 22px #ff173026,0 0 0 1px #ff52685a,0 0 23px #ff263b5c}
+}
+.workspace-section-termux-tools .tool-card{animation:termux-red-glow 3.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){
+  .workspace-section-termux-tools .tool-card{animation:none}
+}
