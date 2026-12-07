@@ -164,6 +164,49 @@ class AuthRateLimitTests(unittest.TestCase):
 
 
 
+
+class NetworkDiagnosticsTests(unittest.TestCase):
+    def _request(self, headers):
+        return Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "https",
+            "path": "/api/v1/network/ip",
+            "raw_path": b"/api/v1/network/ip",
+            "query_string": b"",
+            "headers": [(key.lower().encode(), value.encode()) for key, value in headers.items()],
+            "client": ("10.0.0.9", 12345),
+            "server": ("api.example.com", 443),
+        })
+
+    def test_uses_forwarded_public_client_ip(self):
+        from backend.main import _public_client_ip
+        request = self._request({"x-forwarded-for": "8.8.8.8, 10.0.0.2"})
+        self.assertEqual(_public_client_ip(request), "8.8.8.8")
+
+    def test_ignores_private_or_invalid_forwarded_ip(self):
+        from backend.main import _public_client_ip
+        request = self._request({"x-forwarded-for": "192.168.1.4", "cf-connecting-ip": "1.1.1.1"})
+        self.assertEqual(_public_client_ip(request), "1.1.1.1")
+
+    def test_normalizes_ipwho_and_geojs_results(self):
+        from backend.main import _normalize_geo
+        data = _normalize_geo("8.8.8.8", {
+            "success": True, "ip": "8.8.8.8", "type": "IPv4",
+            "country": "United States", "city": "Mountain View",
+            "connection": {"isp": "Google", "asn": 15169},
+            "timezone": {"id": "America/Los_Angeles"},
+        }, {
+            "accuracy": 20, "organization_name": "Google LLC",
+            "latitude": "37.4", "longitude": "-122.0",
+        })
+        self.assertEqual(data["ip"], "8.8.8.8")
+        self.assertEqual(data["connection"]["asn"], 15169)
+        self.assertEqual(data["latitude"], "37.4")
+        self.assertEqual(data["sources"], ["IPWho.is", "GeoJS"])
+
+
 class SupportValidationTests(unittest.TestCase):
     def test_subject_and_message_limits(self):
         from backend.support import clean_subject, clean_message
