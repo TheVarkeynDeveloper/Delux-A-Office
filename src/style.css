@@ -1422,3 +1422,9 @@ body{
 @media(max-width:1050px){.support-workspace{grid-template-columns:minmax(230px,.75fr) minmax(0,1.4fr)}.support-toolbar-actions{max-width:70%}}
 @media(max-width:760px){.support-workspace{grid-template-columns:1fr}.support-ticket-list{max-height:300px;overflow:auto}.support-thread-panel{min-height:440px;padding:14px}.support-toolbar{align-items:flex-start;flex-direction:column}.support-toolbar-actions{max-width:none;width:100%}.support-search{flex:1;width:100%}.support-notification time{display:none}.support-section-head{align-items:flex-start;flex-direction:column}.support-message{max-width:100%}}
 @media(max-width:480px){.support-field-grid{grid-template-columns:1fr}.support-compose-footer{align-items:flex-start;flex-direction:column}.support-thread-heading{align-items:flex-start}.support-status-pill{margin-left:auto}.support-toolbar-actions select{flex:1}}
+
+
+/* Termux section — non-interactive title-only tile */
+.workspace-name-only-card{display:inline-flex;align-items:center;justify-content:center;min-width:220px;min-height:76px;margin-top:20px;padding:20px 30px;border:1px solid #ff354f;border-radius:11px;background:linear-gradient(135deg,#240b12 0%,#12090d 72%);box-shadow:inset 0 0 18px #ff173019,0 0 0 1px #ff354f22,0 0 22px #f3264538;position:relative;overflow:hidden}
+.workspace-name-only-card::before{content:"";position:absolute;inset:5px;border:1px solid #ff354f42;border-radius:7px;pointer-events:none}
+.workspace-name-only-card span{position:relative;color:#ff667b;font:700 14px 'DM Mono',monospace;letter-spacing:2px;text-shadow:0 0 8px #ff263f,0 0 18px #ff263f7a}
