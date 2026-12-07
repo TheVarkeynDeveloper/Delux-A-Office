@@ -67,3 +67,10 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 - The API applies a per-client process-local limit of 180 requests per minute and rejects request bodies over 6 MiB. Network speed-test routes have a separate 8-request-per-minute limit.
 - These application limits reduce abuse but are not a substitute for edge DDoS mitigation. Render documents automatic DDoS protection for hosted services.
 - The frontend uses a restrictive Content Security Policy and a strict referrer policy. Static-site response headers such as `X-Frame-Options` and `Strict-Transport-Security` must also be configured in the Render Static Site dashboard.
+
+
+## DELUX GAME LAB
+- Prompt tabanlı, şema ile sınırlandırılmış tarayıcı oyunu üretimi.
+- Oyunlar uygulamanın sabit Canvas motorunda çalışır; kullanıcı girdisi JavaScript olarak değerlendirilmez.
+- Projeler giriş yapan kullanıcının hesabına Postgres'te kaydedilir.
+- Gerçek AI üretimi için API servisinde `GAME_AI_API_KEY` (isteğe bağlı `GAME_AI_BASE_URL` ve `GAME_AI_MODEL`) tanımlanır. Anahtar yoksa oynanabilir yerel şablon motoru kullanılır ve arayüz bunu açıkça belirtir.
