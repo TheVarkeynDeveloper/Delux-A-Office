@@ -9,10 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.auth import current_user, _db
 
 router = APIRouter(prefix="/api/v1/anonymous-chat", tags=["anonymous-chat"])
-URL_RE = re.compile(r"(https?://|www\\.|\\b[a-z0-9.-]+\\.(com|net|org|io|gg|ru|xyz|tr)\\b)", re.I)
-EMAIL_RE = re.compile(r"\\b[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\b")
+URL_RE = re.compile(r"(https?://|www\.|\b[a-z0-9.-]+\.(com|net|org|io|gg|ru|xyz|tr)\b)", re.I)
+EMAIL_RE = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+\b")
 CODE_RE = re.compile(r"(```|<script|</script>|<iframe|javascript:)", re.I)
-AD_RE = re.compile(r"\\b(reklam|sponsorlu|satın al|indirim kodu|promo code|takip et|kanalıma gel)\\b", re.I)
+AD_RE = re.compile(r"\b(reklam|sponsorlu|satın al|indirim kodu|promo code|takip et|kanalıma gel)\b", re.I)
 
 class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
