@@ -1390,8 +1390,9 @@ body{
 .support-message-meta span{color:#a38fab;font:8px 'DM Mono'}
 .support-message p{margin:9px 0 0;color:#d2c6d8;font-size:10px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
 .support-attachment-grid{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
-.support-attachment-grid a{width:120px;overflow:hidden;border:1px solid #58376b;border-radius:7px;background:#0a0710;color:#d2bfdf;text-decoration:none}
-.support-attachment-grid img{width:100%;height:88px;object-fit:cover;display:block}
+.support-attachment-file{width:120px;min-height:110px;overflow:hidden;border:1px solid #58376b;border-radius:7px;background:#0a0710;color:#d2bfdf}
+.support-attachment-file img{width:100%;height:88px;object-fit:cover;display:block}
+.support-image-loading,.support-image-failed{height:88px;display:grid;place-items:center;padding:8px;color:#a99caf;font-size:8px;text-align:center}
 .support-attachment-grid small{display:flex;align-items:center;gap:4px;padding:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px}
 .support-compose{display:grid;gap:12px;margin-top:auto;padding-top:15px;border-top:1px solid #382542}
 .support-field{display:grid;gap:6px;color:#c3b5ca;font-size:10px}
