@@ -28,7 +28,7 @@ function createSandboxDocument(source) {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.babylonjs.com https://cdn.jsdelivr.net https://unpkg.com; style-src \'unsafe-inline\' https://cdn.jsdelivr.net; img-src data: blob: https://cdn.jsdelivr.net; font-src data: https://cdn.jsdelivr.net; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
   const bridge = '<script>(function(){window.addEventListener("message",function(event){var data=event.data||{};if(data.channel==="delux-game-lab"&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
   const html = String(source || "").trim();
-  if (/<head\\b[^>]*>/i.test(html)) return html.replace(/<head\\b[^>]*>/i, match => match + policy + bridge);
+  if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + policy + bridge);
   return '<!doctype html><html><head>' + policy + bridge + '</head><body>' + html + '</body></html>';
 }
 
