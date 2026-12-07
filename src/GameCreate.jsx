@@ -11,7 +11,8 @@ const TEMPLATES = [
   { id: "platformer", name: "CYBER PLATFORM", kind: "platformer", desc: "Platformlar, zıplama ve keşif", prompt: "Robot karakterli, neon ormanda platformların üzerinde ilerlediğim, kristal topladığım ve çıkış portalına ulaştığım bir platform oyunu oluştur." },
   { id: "topdown", name: "NEON ADVENTURE", kind: "topdown", desc: "Keşif, görev ve düşmanlardan kaçış", prompt: "Yukarıdan görünümlü neon bir şehir macerası oluştur. Haritada dolaşıp enerji kristalleri toplayayım ve beni takip eden robotlardan kaçayım." },
   { id: "breakout", name: "BLOCK BREAKER", kind: "breakout", desc: "Klasik blok kırma, modern neon görünüm", prompt: "Uzay temalı neon bir blok kırma oyunu oluştur. Topu hareketli platformla sektirip bütün enerji bloklarını temizleyeyim." },
-  { id: "slicer", name: "SLICE MASTER", kind: "slicer", desc: "Ekmek ve meyveleri kaydırarak dilimle, kombo yap", prompt: "Neon temalı ekmek dilimleme oyunu yap. Farklı ekmekler ekranda havaya fırlasın. Fare veya parmakla üzerlerinden kaydırınca dilimlensin. Dilimleme animasyonu, parçacıklar, kombo, puan, seviye ve giderek artan hız olsun." }
+  { id: "slicer", name: "SLICE MASTER", kind: "slicer", desc: "Ekmek ve meyveleri kaydırarak dilimle, kombo yap", prompt: "Neon temalı ekmek dilimleme oyunu yap. Farklı ekmekler ekranda havaya fırlasın. Fare veya parmakla üzerlerinden kaydırınca dilimlensin. Dilimleme animasyonu, parçacıklar, kombo, puan, seviye ve giderek artan hız olsun." },
+  { id: "dragon", name: "DRAGON FLIGHT", kind: "custom", desc: "3D ejderha uçuşu ve kristal avı", prompt: "Gerçek 3D bir ejderha uçurma oyunu oluştur. Ejderhanın kanat çırpma animasyonu, dağlar ve kalelerle dolu fantastik bir dünya, kristal toplama, kayalardan kaçma, hızlanma, alev yeteneği, skor ve can sistemi olsun. Klavye ve dokunmatik kontroller çalışsın." }
 ];
 
 const KIND_NAMES = {
@@ -19,8 +20,17 @@ const KIND_NAMES = {
   platformer: "PLATFORM MACERASI",
   topdown: "YUKARIDAN GÖRÜNÜM",
   breakout: "BLOK KIRMA",
-  slicer: "DİLİMLEME OYUNU"
+  slicer: "DİLİMLEME OYUNU",
+  custom: "AI ÖZEL OYUN"
 };
+
+function createSandboxDocument(source) {
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.babylonjs.com https://cdn.jsdelivr.net https://unpkg.com; style-src \'unsafe-inline\' https://cdn.jsdelivr.net; img-src data: blob: https://cdn.jsdelivr.net; font-src data: https://cdn.jsdelivr.net; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
+  const bridge = '<script>(function(){window.addEventListener("message",function(event){var data=event.data||{};if(data.channel==="delux-game-lab"&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
+  const html = String(source || "").trim();
+  if (/<head\\b[^>]*>/i.test(html)) return html.replace(/<head\\b[^>]*>/i, match => match + policy + bridge);
+  return '<!doctype html><html><head>' + policy + bridge + '</head><body>' + html + '</body></html>';
+}
 
 function requestHeaders() {
   return { "Content-Type": "application/json", "Accept": "application/json" };
@@ -149,7 +159,7 @@ export default function GameCreate({ apiBase, notify }) {
       setPlaying(true);
       setAiStatus(data.ai_status || "unknown");
       setAiMessage(data.message || "");
-      notify(data.ai_status === "connected" ? "Yapay zekâ isteğine özel oyun oluşturdu." : "İsteğine uygun oynanabilir oyun hazır.");
+      notify(data.ai_status === "connected" ? "Yapay zekâ özel oyun kodunu üretti." : "Oynanabilir oyun hazır; üretim durumunu kontrol et.");
       window.setTimeout(() => {
         setBusy(false);
         setProgress(0);
@@ -215,6 +225,18 @@ export default function GameCreate({ apiBase, notify }) {
 
   const exportProject = () => {
     if (!spec) return;
+    if (spec.runtime === "generated" && spec.html) {
+      const blob = new Blob([spec.html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = (spec.title || "delux-game").toLocaleLowerCase("tr-TR").replace(/[^a-z0-9]+/g, "-") + ".html";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
     const bundle = {
       app: "DELUX GAME LAB",
       version: 1,
@@ -283,7 +305,7 @@ export default function GameCreate({ apiBase, notify }) {
         <div className="game-lab-toolbar-left"><span className="game-lab-live-dot"/><b>STUDIO ONLINE</b><i/> <span>PROJE ALANI</span></div>
         <div className="game-lab-toolbar-actions">
           <button className="game-lab-ghost-btn" onClick={() => setShowProjects(value => !value)}><FolderOpen size={15}/> PROJELERİM <b>{projects.length}</b></button>
-          <span className="game-lab-toolbar-version">GAME ENGINE / V1</span>
+          <span className="game-lab-toolbar-version">AI GAME ENGINE / V2</span>
         </div>
       </div>
 
@@ -327,7 +349,7 @@ export default function GameCreate({ apiBase, notify }) {
           </div>
 
           {gameResult && <div className="game-error-banner"><AlertCircle size={15}/>{gameResult}</div>}
-          <div className="game-builder-foot"><ShieldCheck size={14}/> Oyunlar güvenli, sabit Canvas motorunda çalışır. Harici kod yürütülmez.</div>
+          <div className="game-builder-foot"><ShieldCheck size={14}/> AI oyun kodları izole sandbox içinde, ağ erişimi kapalı çalışır.</div>
         </aside>
 
         <main className="game-stage-panel">
@@ -344,7 +366,7 @@ export default function GameCreate({ apiBase, notify }) {
           ) : spec ? (
             <>
               <div className="game-stage-header">
-                <div><div className="game-stage-overline"><span/> LIVE GAME PREVIEW / {KIND_NAMES[spec.kind] || "GAME"}</div><h2>{spec.title}</h2><p>{spec.subtitle}</p></div>
+                <div><div className="game-stage-overline"><span/> LIVE GAME PREVIEW / {spec.runtime === "generated" ? (spec.engine || "AI CUSTOM BUILD").toUpperCase() : (KIND_NAMES[spec.kind] || "GAME")}</div><h2>{spec.title}</h2><p>{spec.subtitle}</p></div>
                 <div className="game-stage-actions">
                   <button title="Yeniden başlat" onClick={restart}><RefreshCw size={16}/></button>
                   <button title={playing ? "Duraklat" : "Oyna"} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>
@@ -353,7 +375,7 @@ export default function GameCreate({ apiBase, notify }) {
                 </div>
               </div>
               <div className="game-canvas-wrap" ref={canvasWrap}>
-                <div className="game-canvas-topline"><span>{spec.world}</span><span><i/> {playing ? "OYUN AKTİF" : "DURAKLATILDI"}</span></div>
+                <div className="game-canvas-topline"><span>{spec.world}</span><span><i/> {spec.runtime === "generated" ? "SANDBOX BUILD" : (playing ? "OYUN AKTİF" : "DURAKLATILDI")}</span></div>
                 <GameCanvas spec={spec} playing={playing} restartToken={restartToken} inputRef={inputRef} onScore={setScore} onGameOver={(result) => { setGameResult(result); setPlaying(false); }}/>
                 {gameResult && !busy && <div className="game-result-overlay"><div><Trophy size={28}/><b>{gameResult}</b><small>SKORUN: {score}</small><button onClick={restart}><RefreshCw size={15}/> YENİDEN OYNA</button></div></div>}
                 {!playing && !gameResult && <div className="game-pause-overlay"><span><Pause size={22}/></span><b>OYUN DURAKLATILDI</b><button onClick={() => setPlaying(true)}><Play size={14}/> DEVAM ET</button></div>}
@@ -393,12 +415,38 @@ export default function GameCreate({ apiBase, notify }) {
 
 function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver }) {
   const canvasRef = useRef(null);
+  const iframeRef = useRef(null);
   const playingRef = useRef(playing);
   const onScoreRef = useRef(onScore);
   const onGameOverRef = useRef(onGameOver);
 
   useEffect(() => { playingRef.current = playing; }, [playing]);
   useEffect(() => { onScoreRef.current = onScore; onGameOverRef.current = onGameOver; }, [onScore, onGameOver]);
+
+  useEffect(() => {
+    if (spec?.runtime !== "generated") return undefined;
+    const handleMessage = event => {
+      if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) return;
+      const data = event.data || {};
+      if (data.channel !== "delux-game-lab") return;
+      if (data.type === "score" && Number.isFinite(Number(data.score))) {
+        onScoreRef.current?.(Math.max(0, Math.min(1000000, Math.floor(Number(data.score)))));
+      } else if (data.type === "gameover") {
+        onGameOverRef.current?.(String(data.message || "OYUN BİTTİ").slice(0, 80));
+      } else if (data.type === "runtime-error") {
+        onGameOverRef.current?.("OYUN KODUNDA ÇALIŞMA HATASI");
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [spec?.runtime]);
+
+  useEffect(() => {
+    if (spec?.runtime !== "generated") return;
+    iframeRef.current?.contentWindow?.postMessage({
+      channel: "delux-game-lab", action: playing ? "resume" : "pause"
+    }, "*");
+  }, [playing, spec?.runtime, restartToken]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -702,5 +750,22 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     };
   }, [spec, restartToken, inputRef]);
 
+  if (spec?.runtime === "generated" && spec.html) {
+    return (
+      <iframe
+        key={restartToken}
+        ref={iframeRef}
+        className="game-generated-frame"
+        title={spec.title || "Delux tarafından oluşturulan oyun"}
+        sandbox="allow-scripts allow-pointer-lock"
+        allow="fullscreen"
+        referrerPolicy="no-referrer"
+        srcDoc={createSandboxDocument(spec.html)}
+        onLoad={() => iframeRef.current?.contentWindow?.postMessage({
+          channel: "delux-game-lab", action: playing ? "resume" : "pause"
+        }, "*")}
+      />
+    );
+  }
   return <canvas ref={canvasRef} className="game-canvas" width="960" height="540" aria-label="Oynanabilir oyun önizlemesi"/>;
 }

@@ -15,9 +15,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth import current_user, _db, _check_origin
+from backend.game_runtime import dragon_flight_html, normalize_generated_html
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
-GAME_KINDS = {"runner", "platformer", "topdown", "breakout", "slicer"}
+GAME_KINDS = {"runner", "platformer", "topdown", "breakout", "slicer", "custom"}
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 
@@ -30,6 +31,7 @@ KIND_LABELS = {
     "topdown": "NEON ADVENTURE",
     "breakout": "NEON BREAKER",
     "slicer": "NEON SLICER",
+    "custom": "AI CUSTOM GAME",
 }
 
 
@@ -117,13 +119,44 @@ def _normalize_spec(raw: object, prompt: str) -> dict:
         result["speed"] = max(3, min(9, int(result.get("speed", 5))))
     except (TypeError, ValueError):
         result["speed"] = 5
-    result["schema_version"] = 1
+    generated_html = normalize_generated_html(raw.get("html"))
+    if generated_html:
+        result["kind"] = "custom"
+        result["runtime"] = "generated"
+        engine = result.get("engine")
+        result["engine"] = engine if engine in {"babylonjs", "phaser", "canvas"} else "canvas"
+        result["html"] = generated_html
+    else:
+        result["runtime"] = "canvas"
+        result["engine"] = "canvas"
+        result["html"] = ""
+    result["schema_version"] = 2
     return result
 
 
 def _local_spec(prompt: str) -> dict:
     """Prompt-aware offline builder. Keeps output inside the fixed, safe Canvas engine."""
     normalized = prompt.casefold()
+    flying = any(word in normalized for word in (
+        "ejderha", "dragon", "uçurma", "uçan ejder", "gökyüzünde uç",
+        "uçuş oyunu", "dragon flight", "flying dragon"
+    ))
+    if flying:
+        return _normalize_spec({
+            "kind": "custom",
+            "title": "EJDERHA UÇUŞU",
+            "subtitle": "3D fantastik uçuş macerası",
+            "world": "EFSANE DİYARLAR",
+            "mission": "Ejderhanı gökyüzünde yönlendir, kristalleri topla, kayalardan kaç ve uçuş rekorunu yükselt.",
+            "difficulty": "normal",
+            "player_color": "#9b74ff",
+            "accent_color": "#55efff",
+            "background_color": "#080d24",
+            "target_score": 45,
+            "speed": 6,
+            "engine": "babylonjs",
+            "html": dragon_flight_html(),
+        }, prompt)
     bread = any(word in normalized for word in ("ekmek", "somun", "baget", "bread", "fırın", "firin"))
     fruit = any(word in normalized for word in ("meyve", "karpuz", "elma", "portakal", "fruit"))
     slicing = bread or fruit or any(word in normalized for word in ("dilimle", "dilimleme", "kesme oyunu", "slice", "slicer"))
@@ -216,24 +249,40 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
             await progress_callback(percent, stage)
 
     system_prompt = (
-        "You are Delux Game Lab. Return only one valid JSON object, no markdown and no code. "
-        "Create a specific, fun, age-appropriate browser game based closely on the user's request. "
-        "The result is data for a fixed, safe Canvas engine: never return JavaScript, HTML, URLs, "
-        "external assets, executable code, or extra schema keys. "
-        "Choose the closest supported kind: runner, platformer, topdown, breakout, slicer. "
-        "Use slicer for bread/food/fruit cutting games. Preserve the requested subject, setting, "
-        "objective and play style in title, world and mission. "
-        "Schema: {title:string,kind:runner|platformer|topdown|breakout|slicer,subtitle:string,world:string,"
-        "mission:string,difficulty:easy|normal|hard,player_color:#RRGGBB,accent_color:#RRGGBB,"
-        "background_color:#RRGGBB,target_score:integer 10..100,speed:integer 3..9}. "
-        "Keep all text concise and in Turkish. Do not ignore or replace the requested game theme."
+        "You are Delux Game Lab's senior browser-game engineer. Build the user's exact game idea "
+        "as a complete, playable browser game. This is implementation, not a game description "
+        "and not a selection from a fixed template list. Return exactly one valid JSON object; "
+        "no markdown fences. JSON fields: title, kind, subtitle, world, mission, difficulty, "
+        "player_color, accent_color, background_color, target_score, speed, engine, html. "
+        "Always set kind to custom. Put the COMPLETE standalone HTML document in html. "
+        "For true 3D games use Babylon.js via https://cdn.babylonjs.com/babylon.js and set "
+        "engine=babylonjs. For 2D games use Phaser 3.90 via "
+        "https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js or native Canvas. "
+        "Implement the exact requested characters, world, objectives, perspective, game rules "
+        "and mechanics. Do not replace the requested game with a generic runner or reskinned demo. "
+        "Every game needs a responsive 16:9 play area, an actual update/render loop, keyboard "
+        "and touch controls, score/objective feedback, challenge/collision logic, start/restart, "
+        "pause/resume and a win/game-over state. Prefer procedural models and effects over "
+        "downloaded assets; make the experience polished and immediately playable. "
+        "The HTML must expose window.DELUX_GAME_CONTROL(action) and support pause, resume, restart. "
+        "Send score updates with parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
+        "and game end with type:'gameover' plus a short message. "
+        "SECURITY: no nested iframe, object, embed, form, external navigation, tracking, analytics, "
+        "cookies, localStorage, service worker, fetch, XMLHttpRequest, WebSocket, EventSource, eval, "
+        "Function, dynamic script loading or other network calls. The only allowed external script "
+        "hosts are cdn.babylonjs.com, cdn.jsdelivr.net and unpkg.com. No external model/image assets. "
+        "All UI text must be Turkish. HTML must be a complete document containing a canvas and a "
+        "working game script. Self-check syntax and actual play controls before returning. "
+        "JSON schema: {title:string,kind:'custom',engine:'babylonjs'|'phaser'|'canvas',subtitle:string,"
+        "world:string,mission:string,difficulty:'easy'|'normal'|'hard',player_color:'#RRGGBB',"
+        "accent_color:'#RRGGBB',background_color:'#RRGGBB',target_score:integer,speed:integer,html:string}."
     )
-    timeout = aiohttp.ClientTimeout(total=45, connect=8, sock_read=35)
+    timeout = aiohttp.ClientTimeout(total=180, connect=10, sock_read=150)
     headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     payload = {
         "model": model,
         "temperature": 0.65,
-        "max_tokens": 900,
+        "max_tokens": 16000,
         "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
@@ -285,7 +334,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                     if isinstance(piece, str) and piece:
                         content_parts.append(piece)
                         char_count = sum(len(part) for part in content_parts)
-                        percent = min(88, 22 + char_count // 9)
+                        percent = min(88, 22 + char_count // 600)
                         if percent >= last_reported + 2:
                             last_reported = percent
                             await report(percent, "OYUN TASARIMI GERÇEK ZAMANLI ÜRETİLİYOR")
@@ -299,8 +348,11 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                 parsed = json.loads(candidate)
                 if not isinstance(parsed, dict):
                     raise ValueError("AI yanıt biçimi geçersiz.")
-                await report(92, "OYUN ŞEMASI VE GÜVENLİK KONTROLÜ YAPILIYOR")
-                return _normalize_spec(parsed, prompt)
+                await report(92, "OYUN KODU VE GÜVENLİK KONTROLÜ YAPILIYOR")
+                normalized = _normalize_spec(parsed, prompt)
+                if normalized.get("runtime") != "generated" or not normalized.get("html"):
+                    raise ValueError("AI oynanabilir HTML oyun kodu üretmedi.")
+                return normalized
     except GameAICreditsRequired:
         raise
     except HTTPException:
@@ -350,15 +402,22 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
                 await report(10, "OYUN TÜRÜ VE MEKANİKLER BELİRLENİYOR")
                 await asyncio.sleep(0.12)
                 credits_required = False
+                ai_error = ""
                 try:
                     spec = await _generate_with_ai(prompt, report)
                 except GameAICreditsRequired:
                     spec = None
                     credits_required = True
+                except HTTPException as exc:
+                    if exc.status_code in {502, 503}:
+                        spec = None
+                        ai_error = _clean_text(exc.detail, "AI servisi yanıt vermiyor.", 180)
+                    else:
+                        raise
 
                 if spec is not None:
                     ai_status = "connected"
-                    message = "Yapay zekâ isteğine özel oyun taslağını oluşturdu."
+                    message = "Yapay zekâ bu isteğe özel, çalıştırılabilir oyun kodu üretti."
                 else:
                     await report(24, "YEREL PROMPT MOTORU ÇALIŞTIRILIYOR")
                     await asyncio.sleep(0.18)
@@ -368,16 +427,25 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
                     await report(91, "OYUN ÖNİZLEME İÇİN DOĞRULANIYOR")
                     if credits_required:
                         ai_status = "credits_required"
-                        message = (
-                            "Neon AI Gateway hesabında ön ödemeli AI kredisi bulunmadığından "
-                            "desteklenen yerel oyun motoru kullanıldı. AI ile daha ayrıntılı üretim "
-                            "için Neon Console > Billing bölümünden AI Gateway kredisi etkinleştirilmeli."
-                        )
+                        if spec.get("runtime") == "generated":
+                            message = (
+                                "Neon AI Gateway kredisi bulunmadığından ejderha uçuşu yerleşik 3D "
+                                "oyun motoruyla açıldı. Serbest promptlardan özel oyun kodu üretmek "
+                                "için Neon Console > Billing bölümünde AI Gateway kredisi gerekir."
+                            )
+                        else:
+                            message = (
+                                "Neon AI Gateway kredisi bulunmadığından yerel oyun motoru kullanıldı. "
+                                "Serbest promptlardan özel oyun kodu üretmek için Neon AI Gateway kredisi gerekir."
+                            )
+                    elif ai_error:
+                        ai_status = "ai_error_fallback"
+                        message = "AI üretimi tamamlanamadı: " + ai_error + " Yerel oyun motoru açıldı."
                     else:
                         ai_status = "not_configured"
                         message = (
-                            "Yerel oyun motoru isteğini desteklenen türe dönüştürdü. "
-                            "Gerçek AI üretimi için sunucuya GAME_AI_API_KEY eklenmeli."
+                            "Yerel oyun motoru kullanıldı. Özel oyun kodu üretimi için sunucu tarafı "
+                            "GAME_AI_API_KEY yapılandırılmalı."
                         )
 
                 await report(98, "OYUN MOTORUNA YÜKLENİYOR")
