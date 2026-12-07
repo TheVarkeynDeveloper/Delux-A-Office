@@ -87,7 +87,7 @@ def _normalize_spec(raw: object, prompt: str) -> dict:
         "world": "Neon şehir",
         "mission": "Engellerden kaç, enerji kürelerini topla ve rekorunu kır.",
         "difficulty": "normal",
-        "player_color": #00e5f5,
+        "player_color": "#00e5f5",
         "accent_color": "#5ce1ff",
         "background_color": "#090d18",
         "target_score": 30,
