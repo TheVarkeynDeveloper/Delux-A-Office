@@ -56,7 +56,6 @@ function App() {
   const [bootMinimumPassed, setBootMinimumPassed] = useState(false);
   const [bootReveal, setBootReveal] = useState(false);
   const [supportUnread, setSupportUnread] = useState(0);
-  const [globalPrankVisible, setGlobalPrankVisible] = useState(true);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -228,7 +227,6 @@ function App() {
   if (!bootMinimumPassed || !bootReveal) {
     return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
   }
-  if (globalPrankVisible) return <MehemePrankScreen onDismiss={() => setGlobalPrankVisible(false)}/>;
   if (authState === "unavailable") {
     return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-alert"><Shield size={22}/></span><b>OTURUM KONTROLÜ YAPILAMADI</b><small>Sunucuya ulaşılamadı. Oturumun silinmedi.</small><button className="session-retry" onClick={() => setAuthRetryToken(value => value + 1)}>YENİDEN DENE <RefreshCw size={15}/></button></div></main>;
   }
@@ -341,22 +339,6 @@ function BootScreen({ progress, authState, apiState }) {
       </div>
       <div className="boot-console-bottom"><span>ESTABLISHING SECURE WORKSPACE</span><span> DHT / 2026</span></div>
     </section>
-  </main>;
-}
-
-function MehemePrankScreen({ onDismiss }) {
-  return <main className="meheme-prank-screen">
-    <div className="meheme-prank-grid"/>
-    <div className="meheme-prank-orb meheme-prank-orb-a"/>
-    <div className="meheme-prank-orb meheme-prank-orb-b"/>
-    <div className="meheme-prank-card">
-      <span className="meheme-prank-kicker">DELUX FRIENDSHIP PROTOCOL</span>
-      <h1>meheme kuna ğo bışo</h1>
-      <div className="meheme-prank-faces" aria-label="Gülen yüzler">😂 😁 😆 🤣 😜 😂</div>
-      <p>GİRİŞ EKRANI GEÇİCİ OLARAK ELE GEÇİRİLDİ</p>
-      <button type="button" onClick={onDismiss}>ŞAKAYI BİTİR · DEVAM ET</button>
-    </div>
-    <div className="meheme-prank-footer">DELUX HACK TOOLS · JUST FOR FUN</div>
   </main>;
 }
 
