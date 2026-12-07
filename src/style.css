@@ -2543,3 +2543,38 @@ body{
 @keyframes entry-boot-logo-pulse{to{transform:translateY(-3px) scale(1.04);box-shadow:0 0 24px #00eaff88,0 0 48px #a34cff66,inset 0 0 18px #ffffff20}}
 @media(max-width:520px){.entry-boot-card{padding:36px 22px 29px}.entry-boot-card h2{font-size:19px}.entry-boot-card>p{font-size:7px;letter-spacing:.7px}.entry-boot-kicker{font-size:7px;letter-spacing:1px}}
 @media(prefers-reduced-motion:reduce){.entry-boot-overlay:before,.entry-boot-card,.entry-boot-logo,.entry-boot-card h2 em,.entry-boot-track span,.entry-boot-spectrum,.entry-boot-orbit{animation:none!important}}
+
+
+/* DELUX ENTRY — balance violet with emerald ambient lighting */
+.entry-shell{
+  background:
+    radial-gradient(ellipse at 18% 78%,#12d87828 0,transparent 34%),
+    radial-gradient(ellipse at 82% 18%,#19ef8b22 0,transparent 31%),
+    radial-gradient(ellipse at 50% 43%,#25103955 0,transparent 39%),
+    radial-gradient(ellipse at 7% 17%,#c5164018 0,transparent 33%),
+    #07090b!important;
+}
+.entry-glow-purple{
+  background:#16d982!important;
+  opacity:.32!important;
+}
+.entry-glow-red{
+  background:#1fe89a!important;
+  opacity:.24!important;
+}
+.entry-login-card{
+  background:
+    radial-gradient(ellipse at 8% 0%,#16d98216,transparent 44%),
+    linear-gradient(120deg,#111d19,#0d0912 70%)!important;
+}
+.entry-login-art{
+  background:
+    radial-gradient(ellipse at 25% 25%,#22ed9b30,transparent 48%),
+    radial-gradient(ellipse at 78% 82%,color-mix(in srgb,var(--option-glow) 22%,transparent),transparent 50%),
+    linear-gradient(145deg,#10251c,#100a17)!important;
+}
+.entry-bg-grid{
+  background-image:
+    linear-gradient(#42ffad0d 1px,transparent 1px),
+    linear-gradient(90deg,#42ffad0d 1px,transparent 1px)!important;
+}
