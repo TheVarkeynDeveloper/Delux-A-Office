@@ -916,3 +916,22 @@ body{
 @media(prefers-reduced-motion:reduce){
   .entry-trace-run,.entry-trace-run tspan{animation:none!important;opacity:0}
 }
+
+/* Restore the original highlighted SEÇ word treatment */
+.entry-heading h1 em.entry-trace-word{
+  display:inline-block;
+  position:relative;
+  margin-top:8px;
+  padding:5px 23px 9px;
+  color:#fff;
+  font-style:normal;
+  letter-spacing:5px;
+  -webkit-text-stroke:0 transparent;
+  background:linear-gradient(100deg,#ff477d 0%,#d64cff 48%,#8f6bff 100%);
+  clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);
+  filter:drop-shadow(0 0 13px #c13cff99);
+  text-shadow:0 2px 12px #3b124c;
+}
+.entry-heading h1 em.entry-trace-word .entry-trace-letter{
+  color:#fff;
+}
