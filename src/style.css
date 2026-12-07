@@ -4551,3 +4551,15 @@ body{
 @media(prefers-reduced-motion:reduce){
   .sidebar .nav-link.nav-game-hub{animation:none!important}
 }
+
+
+/* Requested sidebar accents: Rockstar/Other red, support green, store gold */
+.sidebar .nav-link.nav-red-hub{color:#ff7777!important;border:1px solid rgba(255,65,65,.34)!important;background:linear-gradient(100deg,rgba(255,35,35,.12),rgba(130,10,10,.045))!important;box-shadow:inset 0 0 10px rgba(255,35,35,.05),0 0 9px rgba(255,35,35,.12)!important;text-shadow:0 0 7px rgba(255,65,65,.48)!important}
+.sidebar .nav-link.nav-red-hub>svg:first-child{color:#ff5555!important;filter:drop-shadow(0 0 5px rgba(255,45,45,.8))!important}
+.sidebar .nav-link.nav-red-hub:hover,.sidebar .nav-link.nav-red-hub.nav-active{color:#fff!important;border-color:#ff5555!important;background:linear-gradient(100deg,rgba(255,35,35,.25),rgba(150,10,10,.12))!important;box-shadow:inset 0 0 14px rgba(255,45,45,.12),0 0 13px rgba(255,35,35,.28)!important}
+.sidebar .nav-link.nav-support-green{color:#8dffad!important;border:1px solid rgba(65,255,125,.34)!important;background:linear-gradient(100deg,rgba(25,210,90,.13),rgba(10,110,55,.05))!important;box-shadow:inset 0 0 10px rgba(45,255,110,.05),0 0 9px rgba(45,255,110,.12)!important;text-shadow:0 0 7px rgba(65,255,125,.55)!important}
+.sidebar .nav-link.nav-support-green>svg:first-child{color:#55ff91!important;filter:drop-shadow(0 0 5px rgba(65,255,125,.85))!important}
+.sidebar .nav-link.nav-support-green:hover,.sidebar .nav-link.nav-support-green.nav-active{color:#eaffef!important;border-color:#55ff91!important;background:linear-gradient(100deg,rgba(25,210,90,.25),rgba(10,110,55,.12))!important;box-shadow:inset 0 0 14px rgba(45,255,110,.12),0 0 13px rgba(45,255,110,.28)!important}
+.sidebar .nav-link.nav-store-gold{color:#ffe66b!important;border:1px solid rgba(255,215,40,.42)!important;background:linear-gradient(100deg,rgba(255,205,20,.16),rgba(160,115,0,.06))!important;box-shadow:inset 0 0 12px rgba(255,215,40,.07),0 0 11px rgba(255,205,20,.16)!important;text-shadow:0 0 8px rgba(255,220,65,.7),0 0 16px rgba(255,190,20,.35)!important}
+.sidebar .nav-link.nav-store-gold>svg:first-child{color:#ffdf45!important;filter:drop-shadow(0 0 6px rgba(255,215,40,.95))!important}
+.sidebar .nav-link.nav-store-gold:hover,.sidebar .nav-link.nav-store-gold.nav-active{color:#fff8c9!important;border-color:#ffe45c!important;background:linear-gradient(100deg,rgba(255,205,20,.28),rgba(160,115,0,.12))!important;box-shadow:inset 0 0 16px rgba(255,215,40,.13),0 0 14px rgba(255,205,20,.3)!important}
