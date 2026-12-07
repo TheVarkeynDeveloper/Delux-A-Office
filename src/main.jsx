@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronRight,
+  Activity, AlertCircle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
-  Gamepad2, Gauge, Globe2, HardDrive, LayoutDashboard, LockKeyhole, Menu, MessageSquareText, Network, Plus, ShoppingBag,
-  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserRound, X, Zap
+  Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag,
+  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, X, Zap
 } from "lucide-react";
 import "./style.css";
 
@@ -48,6 +48,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [authState, setAuthState] = useState("restoring");
   const [authRetryToken, setAuthRetryToken] = useState(0);
+  const [supportUnread, setSupportUnread] = useState(0);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -137,6 +138,31 @@ function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
+
+  useEffect(() => {
+    const canManage = ["admin", "developer"].includes(user?.role);
+    if (!canManage) {
+      setSupportUnread(0);
+      return undefined;
+    }
+    let active = true;
+    const refreshUnread = async () => {
+      try {
+        const response = await fetch(API_BASE + "/api/v1/support/notifications/unread-count", {
+          credentials: "include", cache: "no-store"
+        });
+        if (!response.ok) throw new Error("Bildirim sayısı alınamadı.");
+        const data = await response.json();
+        if (active) setSupportUnread(Number(data.unread) || 0);
+      } catch {
+        // Keep the last known badge value through a temporary API reconnect.
+      }
+    };
+    refreshUnread();
+    const timer = window.setInterval(refreshUnread, 18000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [user?.role, page]);
+
   const visibleTools = useMemo(() => TOOLS.filter((tool) => {
     const matchCategory = category === "Tümü" || tool.category === category;
     const q = search.trim().toLocaleLowerCase("tr-TR");
@@ -145,6 +171,7 @@ function App() {
 
   const openTool = (id) => { setSelected(id); setPage("tools"); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const canViewLocal = !["member", "vip"].includes(user?.role);
+  const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
     ["home", "Kontrol Merkezi", LayoutDashboard],
     ["tools", "Tool Kütüphanesi", Cpu],
@@ -152,7 +179,7 @@ function App() {
     ["game-cheats", "OYUN HİLELERİ", Crosshair],
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
-    ["support", "DESTEK TALEBİ", MessageSquareText],
+    ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
     ["about", "Platform Bilgisi", CircleHelp],
@@ -187,7 +214,7 @@ function App() {
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
       {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
-        <Icon size={17}/><span>{label}</span><ChevronRight size={14}/>
+        <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
         <div className="mini-shield"><Shield size={18}/></div>
@@ -218,7 +245,8 @@ function App() {
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
-        {["games", "game-cheats", "python-tools", "termux-tools", "support", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
+        {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
+        {["games", "game-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -803,6 +831,360 @@ function AboutPage({ apiState }) {
   </div>;
 }
 
+
+
+const SUPPORT_STATUS = {
+  open: "Açık", in_progress: "İnceleniyor", waiting_user: "Yanıt bekleniyor",
+  resolved: "Çözüldü", closed: "Kapatıldı"
+};
+const SUPPORT_PRIORITY = { low: "Düşük", normal: "Normal", high: "Yüksek", urgent: "Acil" };
+const SUPPORT_CATEGORY = {
+  account: "Hesap", access: "Giriş / erişim", technical: "Teknik sorun",
+  suggestion: "Öneri", other: "Diğer"
+};
+function supportDate(value) {
+  return value ? new Date(value).toLocaleString("tr-TR", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" }) : "";
+}
+
+function SupportMessageForm({ onSubmit, submitting, ticketMode = false }) {
+  const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState("technical");
+  const [priority, setPriority] = useState("normal");
+  const [message, setMessage] = useState("");
+  const [files, setFiles] = useState([]);
+  const [localError, setLocalError] = useState("");
+  const [previews, setPreviews] = useState([]);
+
+  useEffect(() => {
+    const next = files.map(file => ({ name:file.name, url:URL.createObjectURL(file) }));
+    setPreviews(next);
+    return () => next.forEach(item => URL.revokeObjectURL(item.url));
+  }, [files]);
+
+  const chooseFiles = (event) => {
+    const selected = Array.from(event.target.files || []);
+    if (selected.length > 3) {
+      setLocalError("Bir mesajda en fazla 3 görsel ekleyebilirsin.");
+      event.target.value = "";
+      return;
+    }
+    if (selected.some(file => !["image/jpeg","image/png","image/webp"].includes(file.type))) {
+      setLocalError("Yalnızca JPG, PNG veya WebP görselleri kabul edilir.");
+      event.target.value = "";
+      return;
+    }
+    if (selected.some(file => file.size > 2 * 1024 * 1024) || selected.reduce((sum,file)=>sum+file.size,0) > 5 * 1024 * 1024) {
+      setLocalError("Her görsel en fazla 2 MB, toplam yükleme en fazla 5 MB olabilir.");
+      event.target.value = "";
+      return;
+    }
+    setLocalError("");
+    setFiles(selected);
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setLocalError("");
+    const formElement = event.currentTarget;
+    if (ticketMode && subject.trim().length < 5) {
+      setLocalError("Konu başlığını en az 5 karakter yaz.");
+      return;
+    }
+    if (message.trim().length < 10) {
+      setLocalError("Mesajını en az 10 karakter olacak şekilde yaz.");
+      return;
+    }
+    const form = new FormData();
+    form.append("message", message.trim());
+    if (ticketMode) {
+      form.append("subject", subject.trim());
+      form.append("category", category);
+      form.append("priority", priority);
+    }
+    files.forEach(file => form.append("attachments", file));
+    const success = await onSubmit(form);
+    if (success) {
+      setSubject("");
+      setMessage("");
+      setFiles([]);
+      setLocalError("");
+      const input = formElement.querySelector('input[type="file"]');
+      if (input) input.value = "";
+    }
+  };
+
+  return <form className="support-compose" onSubmit={submit}>
+    {ticketMode && <>
+      <label className="support-field">Konu başlığı
+        <input value={subject} maxLength={120} onChange={event=>setSubject(event.target.value)} placeholder="Örn. Hesabıma giriş yapamıyorum" />
+      </label>
+      <div className="support-field-grid">
+        <label className="support-field">Kategori
+          <select value={category} onChange={event=>setCategory(event.target.value)}>
+            <option value="account">Hesap</option><option value="access">Giriş / erişim</option>
+            <option value="technical">Teknik sorun</option><option value="suggestion">Öneri</option><option value="other">Diğer</option>
+          </select>
+        </label>
+        <label className="support-field">Öncelik
+          <select value={priority} onChange={event=>setPriority(event.target.value)}>
+            <option value="low">Düşük</option><option value="normal">Normal</option><option value="high">Yüksek</option>
+          </select>
+        </label>
+      </div>
+    </>}
+    <label className="support-field">Açıklama
+      <textarea value={message} maxLength={5000} onChange={event=>setMessage(event.target.value)} placeholder={ticketMode ? "Sorunu, gördüğün hata mesajını ve denediğin adımları anlat..." : "Yanıtını buraya yaz..."} rows={ticketMode ? 6 : 4}/>
+      <small>{message.length}/5000</small>
+    </label>
+    <div className="support-upload-row">
+      <label className="support-upload-button"><ImagePlus size={16}/> Görsel ekle
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={chooseFiles}/>
+      </label>
+      <span>JPG / PNG / WebP · Her biri 2 MB · En fazla 3 görsel</span>
+    </div>
+    {previews.length > 0 && <div className="support-preview-grid">{previews.map(item=><div className="support-preview" key={item.url}><img src={item.url} alt={item.name}/><small>{item.name}</small></div>)}</div>}
+    {localError && <div className="support-inline-error"><AlertCircle size={15}/>{localError}</div>}
+    <div className="support-compose-footer"><small>Şifre, API anahtarı veya ödeme bilgisi ekleme.</small><button className="btn-primary" disabled={submitting}><Send size={15}/>{submitting ? "GÖNDERİLİYOR..." : ticketMode ? "TALEBİ GÖNDER" : "YANITI GÖNDER"}</button></div>
+  </form>;
+}
+
+function SupportCenter({ user, notify, onUnreadChange }) {
+  const isOperator = ["admin", "developer"].includes(user?.role);
+  const [tickets, setTickets] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [detail, setDetail] = useState(null);
+  const [view, setView] = useState("list");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState("");
+  const [unread, setUnread] = useState(0);
+
+  const refreshNotifications = async () => {
+    if (!isOperator) return;
+    try {
+      const [countResponse, listResponse] = await Promise.all([
+        fetch(API_BASE + "/api/v1/support/notifications/unread-count", { credentials:"include", cache:"no-store" }),
+        fetch(API_BASE + "/api/v1/support/notifications", { credentials:"include", cache:"no-store" })
+      ]);
+      if (!countResponse.ok || !listResponse.ok) throw new Error("Bildirimler alınamadı.");
+      const countData = await countResponse.json();
+      const listData = await listResponse.json();
+      setUnread(Number(countData.unread) || 0);
+      onUnreadChange(Number(countData.unread) || 0);
+      setNotifications(listData.notifications || []);
+    } catch {
+      // Keep the last known notifications during a temporary network interruption.
+    }
+  };
+
+  const loadTickets = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const url = isOperator
+        ? API_BASE + "/api/v1/support/admin/tickets?status_filter=" + encodeURIComponent(statusFilter === "all" ? "" : statusFilter) + "&search=" + encodeURIComponent(search)
+        : API_BASE + "/api/v1/support/tickets";
+      const response = await fetch(url, { credentials:"include", cache:"no-store" });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Talepler yüklenemedi.");
+      setTickets(data.tickets || []);
+      if (selectedId && !(data.tickets || []).some(ticket => ticket.id === selectedId)) {
+        setSelectedId("");
+        setDetail(null);
+      }
+    } catch (err) {
+      setError(err.message || "Destek sunucusuna ulaşılamadı.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTickets();
+    refreshNotifications();
+    const timer = window.setInterval(() => { loadTickets(); refreshNotifications(); }, 20000);
+    return () => window.clearInterval(timer);
+  }, [isOperator, statusFilter, search]);
+
+  const openTicket = async (ticketId) => {
+    setSelectedId(ticketId);
+    setView("detail");
+    setDetailLoading(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/support/tickets/" + encodeURIComponent(ticketId), {
+        credentials:"include", cache:"no-store"
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Talep detayı açılamadı.");
+      setDetail(data);
+      await refreshNotifications();
+      loadTickets();
+    } catch (err) {
+      setError(err.message || "Talep detayı alınamadı.");
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const createTicket = async (form) => {
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/support/tickets", {
+        method:"POST", credentials:"include", body:form
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Talep gönderilemedi.");
+      notify("Destek talebin #" + data.ticket.ticket_number + " oluşturuldu.");
+      await loadTickets();
+      setView("detail");
+      await openTicket(data.ticket.id);
+      return true;
+    } catch (err) {
+      setError(err.message || "Talep gönderilemedi.");
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const sendReply = async (form) => {
+    if (!selectedId) return false;
+    setSubmitting(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/support/tickets/" + encodeURIComponent(selectedId) + "/messages", {
+        method:"POST", credentials:"include", body:form
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Yanıt gönderilemedi.");
+      await openTicket(selectedId);
+      await loadTickets();
+      notify("Yanıtın gönderildi.");
+      return true;
+    } catch (err) {
+      setError(err.message || "Yanıt gönderilemedi.");
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const updateTicket = async (patch) => {
+    if (!isOperator || !selectedId) return;
+    setUpdating(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/support/admin/tickets/" + encodeURIComponent(selectedId), {
+        method:"PATCH", credentials:"include",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify(patch)
+      });
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error(data.detail || "Talep güncellenemedi.");
+      await openTicket(selectedId);
+      await loadTickets();
+      notify("Talep bilgileri güncellendi.");
+    } catch (err) {
+      setError(err.message || "Talep güncellenemedi.");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const markAllRead = async () => {
+    try {
+      const response = await fetch(API_BASE + "/api/v1/support/notifications/read-all", {
+        method:"POST", credentials:"include"
+      });
+      if (!response.ok) throw new Error("Bildirimler güncellenemedi.");
+      await refreshNotifications();
+    } catch (err) {
+      setError(err.message || "Bildirimler güncellenemedi.");
+    }
+  };
+
+  const activeTicket = detail?.ticket;
+  return <div className="support-page">
+    <div className="page-heading support-heading">
+      <div className="eyebrow">{isOperator ? "DELUX CORE / SUPPORT DESK" : "DELUX / MEMBER CARE"}</div>
+      <h1>Destek <i>{isOperator ? "Talepleri" : "Merkezi"}</i></h1>
+      <p>{isOperator ? "Gelen talepleri incele, yanıtla ve durumlarını yönet." : "Sorununu bize ilet; yanıtları ve talep durumunu buradan takip et."}</p>
+    </div>
+    {error && <div className="support-error"><AlertCircle size={16}/>{error}</div>}
+    {isOperator && <section className="support-notification-panel">
+      <div className="support-section-head">
+        <div><span className="eyebrow">LIVE INBOX</span><h2>Bildirimler <b>{unread}</b></h2></div>
+        <button className="support-quiet-button" onClick={markAllRead} disabled={unread===0}>TÜMÜNÜ OKUNDU İŞARETLE</button>
+      </div>
+      {notifications.length ? <div className="support-notification-list">
+        {notifications.slice(0,5).map(item=><button key={item.id} className={"support-notification " + (!item.read_at ? "is-unread" : "")} onClick={()=>openTicket(item.ticket_id)}>
+          <span className="support-notification-dot"/><span className="support-notification-copy"><b>{item.title}</b><small>{item.body}</small></span><time>{supportDate(item.created_at)}</time>
+        </button>)}
+      </div> : <p className="support-muted">Yeni bildirim bulunmuyor.</p>}
+    </section>}
+    <div className="support-toolbar">
+      <div><span className="support-toolbar-kicker">{isOperator ? "OPERATOR PANEL" : "YOUR REQUESTS"}</span><h2>{isOperator ? "Talep kutusu" : "Taleplerim"} <small>{tickets.length}</small></h2></div>
+      <div className="support-toolbar-actions">
+        {isOperator && <><select value={statusFilter} onChange={event=>setStatusFilter(event.target.value)} aria-label="Talep durumu filtresi">
+          <option value="all">Tüm durumlar</option><option value="open">Açık</option><option value="in_progress">İnceleniyor</option><option value="waiting_user">Yanıt bekliyor</option><option value="resolved">Çözüldü</option><option value="closed">Kapatıldı</option>
+        </select><input className="support-search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Konu / kullanıcı ara..."/></>}
+        <button className="btn-primary support-new-button" onClick={()=>{setView("new");setSelectedId("");setDetail(null);}}><Plus size={15}/>YENİ TALEP</button>
+      </div>
+    </div>
+    <div className="support-workspace">
+      <aside className="support-ticket-list">
+        <div className="support-list-head"><b>{isOperator ? "GELEN TALEPLER" : "TALEP GEÇMİŞİ"}</b><button onClick={()=>{loadTickets();refreshNotifications();}} title="Yenile"><RefreshCw size={14}/></button></div>
+        {loading ? <div className="support-list-empty">Talepler yükleniyor…</div> : tickets.length ? tickets.map(ticket=><button key={ticket.id} className={"support-ticket-item " + (selectedId===ticket.id ? "is-selected" : "")} onClick={()=>openTicket(ticket.id)}>
+          <span className={"support-status-dot status-" + ticket.status}/><span className="support-ticket-copy">
+            <b>#{ticket.ticket_number} · {ticket.subject}</b>
+            <small>{isOperator ? ticket.requester + " · " : ""}{ticket.last_message || "Henüz mesaj yok"}</small>
+            <em>{SUPPORT_STATUS[ticket.status] || ticket.status} · {supportDate(ticket.last_message_at || ticket.updated_at)}</em>
+          </span>
+          {isOperator && Number(ticket.unread_count)>0 && <i className="support-item-unread">{ticket.unread_count}</i>}
+        </button>) : <div className="support-list-empty">{isOperator ? "Bu filtrede talep yok." : "Henüz destek talebin yok."}</div>}
+      </aside>
+      <main className="support-thread-panel">
+        {view === "new" ? <>
+          <div className="support-thread-heading"><span className="support-thread-icon"><Ticket size={20}/></span><div><b>Yeni destek talebi</b><small>Talebin kayıt altına alınacak ve destek ekibine bildirilecek.</small></div></div>
+          <SupportMessageForm ticketMode submitting={submitting} onSubmit={createTicket}/>
+        </> : activeTicket && view === "detail" ? <>
+          <div className="support-thread-heading">
+            <span className="support-thread-icon"><MessageSquareText size={20}/></span>
+            <div><b>#{activeTicket.ticket_number} · {activeTicket.subject}</b><small>{activeTicket.requester} · {SUPPORT_CATEGORY[activeTicket.category] || activeTicket.category} · {supportDate(activeTicket.created_at)}</small></div>
+            <span className={"support-status-pill status-" + activeTicket.status}>{SUPPORT_STATUS[activeTicket.status]}</span>
+          </div>
+          {isOperator && <div className="support-admin-controls">
+            <label>Durum<select value={activeTicket.status} disabled={updating} onChange={event=>updateTicket({status:event.target.value})}>
+              {Object.entries(SUPPORT_STATUS).map(([value,label])=><option value={value} key={value}>{label}</option>)}
+            </select></label>
+            <label>Öncelik<select value={activeTicket.priority} disabled={updating} onChange={event=>updateTicket({priority:event.target.value})}>
+              {Object.entries(SUPPORT_PRIORITY).map(([value,label])=><option value={value} key={value}>{label}</option>)}
+            </select></label>
+            <span className={"support-priority priority-" + activeTicket.priority}>{SUPPORT_PRIORITY[activeTicket.priority]}</span>
+          </div>}
+          <div className="support-messages">
+            {detailLoading ? <div className="support-list-empty">Konuşma yükleniyor…</div> : (detail.messages || []).map(item=><article className={"support-message " + (item.is_staff ? "from-staff" : "from-user")} key={item.id}>
+              <div className="support-message-meta"><b>{item.sender}</b><span>{item.is_staff ? "DESTEK EKİBİ" : "ÜYE"} · {supportDate(item.created_at)}</span></div>
+              <p>{item.body}</p>
+              {item.attachments?.length > 0 && <div className="support-attachment-grid">{item.attachments.map(file=><a key={file.id} href={API_BASE + "/api/v1/support/attachments/" + file.id} target="_blank" rel="noreferrer" title={file.filename}>
+                <img src={API_BASE + "/api/v1/support/attachments/" + file.id} alt={file.filename}/>
+                <small><Paperclip size={12}/>{file.filename}</small>
+              </a>)}</div>}
+            </article>)}
+          </div>
+          {activeTicket.status === "closed" && !isOperator ? <div className="support-closed-note">Bu talep kapatılmış. Yeni bir konu için yeni talep oluşturabilirsin.</div> : <SupportMessageForm submitting={submitting} onSubmit={sendReply}/>}
+        </> : detailLoading ? <div className="support-placeholder"><span className="session-restore-orb"/><b>TALEP AÇILIYOR</b></div> : <div className="support-placeholder"><span className="support-placeholder-icon"><Ticket size={25}/></span><b>Bir talep seç</b><p>Detayları, mesajları ve eklenen görselleri görmek için soldan bir talep aç veya yeni talep oluştur.</p></div>}
+      </main>
+    </div>
+    <p className="support-privacy"><ShieldCheck size={14}/> Talepler yalnızca ilgili kullanıcı ve yetkili destek ekibi tarafından görüntülenebilir. Görseller özel olarak saklanır.</p>
+  </div>;
+}
 
 const WORKSPACE_SECTIONS = {
   games: {
