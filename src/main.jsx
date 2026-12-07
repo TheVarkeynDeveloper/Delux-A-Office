@@ -252,12 +252,14 @@ function App() {
       <div className="sidebar-status"><span className="live-dot"/> SİTE DURUMU</div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
       {nav.map(([id, label, Icon]) => {
-        const navTone = id === "vip-features" ? "nav-vip-hub "
+        const navTone = id === "home" ? "nav-home-blue "
+          : (id === "anonymous-chat" ? "nav-anonymous-orange "
+          : (id === "vip-features" ? "nav-vip-hub "
           : (["tools-platform", "mc-server", "steam-games", "epic-games", "rockstar-games", "other-games"].includes(id) ? "nav-game-hub "
           : (id === "support" ? "nav-support-green "
           : (id === "store" ? "nav-store-gold "
           : (id.startsWith("vip-") ? "nav-sub-link nav-vip-link "
-          : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link nav-green-muted " : "")))));
+          : (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link nav-green-muted " : ""))))));
         return <button key={id} className={"nav-link " + navTone + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
           <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
         </button>;
