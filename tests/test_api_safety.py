@@ -176,8 +176,8 @@ class SupportValidationTests(unittest.TestCase):
 
     def test_only_supported_raster_image_signatures_are_accepted(self):
         from backend.support import detect_image_type
-        self.assertEqual(detect_image_type(b"\\xff\\xd8\\xffsample")[0], "image/jpeg")
-        self.assertEqual(detect_image_type(b"\\x89PNG\\r\\n\\x1a\\nsample")[0], "image/png")
+        self.assertEqual(detect_image_type(b"\xff\xd8\xffsample")[0], "image/jpeg")
+        self.assertEqual(detect_image_type(b"\x89PNG\r\n\x1a\nsample")[0], "image/png")
         self.assertEqual(detect_image_type(b"RIFF0000WEBPsample")[0], "image/webp")
         with self.assertRaises(HTTPException):
             detect_image_type(b"<svg xmlns='http://www.w3.org/2000/svg'></svg>")
