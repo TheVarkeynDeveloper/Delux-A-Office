@@ -83,28 +83,29 @@ def _request_fingerprint(request: Request) -> str:
     return hmac.new(JWT_SECRET.encode(), address.encode(), hashlib.sha256).hexdigest()
 
 
-async def _rate_limit(request: Request, username: str) -> None:
+async def _rate_limit(request: Request, username: str, action: str = "login") -> None:
     db = _db()
     fingerprint = _request_fingerprint(request)
     row = await db.fetchrow(
         """SELECT count(*) AS attempts FROM delux_auth.auth_attempts
-           WHERE success = false
+           WHERE action = $3
+           AND ($3 = 'register' OR success = false)
            AND created_at > now() - interval '15 minutes'
            AND (username = $1 OR ip_hash = $2)""",
-        username.lower(), fingerprint,
+        username.lower(), fingerprint, action,
     )
     if row and row["attempts"] >= 12:
         raise HTTPException(status_code=429, detail="Çok fazla deneme. 15 dakika sonra tekrar dene.")
 
 
-async def _record_attempt(request: Request, username: str, success: bool) -> None:
+async def _record_attempt(request: Request, username: str, success: bool, action: str = "login") -> None:
     await _db().execute(
-        "INSERT INTO delux_auth.auth_attempts(username, ip_hash, success) VALUES($1,$2,$3)",
-        username.lower(), _request_fingerprint(request), success,
+        "INSERT INTO delux_auth.auth_attempts(username, ip_hash, success, action) VALUES($1,$2,$3,$4)",
+        username.lower(), _request_fingerprint(request), success, action,
     )
-    if success:
+    if success and action == "login":
         await _db().execute(
-            "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false",
+            "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false AND action='login'",
             username.lower(),
         )
 
@@ -165,12 +166,15 @@ async def init_auth() -> None:
                 username text NOT NULL,
                 ip_hash text NOT NULL,
                 success boolean NOT NULL DEFAULT false,
+                action text NOT NULL DEFAULT 'login',
                 created_at timestamptz NOT NULL DEFAULT now()
             )
         """)
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT 'login'")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_created_idx ON delux_auth.auth_attempts(created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_ip_idx ON delux_auth.auth_attempts(ip_hash, created_at)")
+        await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_action_ip_idx ON delux_auth.auth_attempts(action, ip_hash, created_at)")
         await conn.execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
         # One-time role account provisioning; remove BOOTSTRAP_ACCOUNTS_JSON after successful boot.
         import json
@@ -204,7 +208,7 @@ async def register(body: RegisterBody, request: Request, response: Response):
         raise HTTPException(status_code=400, detail="Kullanıcı adı 3-24 karakter olmalı; harf, rakam, nokta, tire kullan.")
     if len(body.password) < 12:
         raise HTTPException(status_code=400, detail="Parola en az 12 karakter olmalı.")
-    await _rate_limit(request, username)
+    await _rate_limit(request, username, "register")
     try:
         row = await _db().fetchrow(
             "INSERT INTO delux_auth.users(username,password_hash,role) VALUES($1,$2,'member') RETURNING id",
@@ -212,7 +216,7 @@ async def register(body: RegisterBody, request: Request, response: Response):
         )
     except asyncpg.UniqueViolationError:
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten kullanılıyor.") from None
-    await _record_attempt(request, username, True)
+    await _record_attempt(request, username, True, "register")
     _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(row["id"]), "role": "member"}, 720), 720)
     return {"ok": True, "user": {"username": username, "role": "member"}}
 
