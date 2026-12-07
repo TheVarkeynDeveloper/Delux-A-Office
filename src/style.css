@@ -2860,3 +2860,76 @@ body{
 .username-disclaimer b{display:block;margin-bottom:4px;color:#ff9bce;font-size:9px;letter-spacing:.14em}
 @media(max-width:700px){.username-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.username-hero{align-items:flex-start;flex-wrap:wrap}.username-live-tag{margin-left:75px}.username-progress-meta{flex-direction:column;gap:4px}}
 @media(max-width:520px){.username-input-wrap{flex-wrap:wrap}.username-input-wrap input{min-width:calc(100% - 45px)}.username-input-wrap button{width:100%}.username-result-row{align-items:flex-start;flex-wrap:wrap}.username-state{margin-left:47px}.username-filter-tabs button{font-size:8px}}
+
+
+/* PYTHON TOOLKIT — premium neon pink username search card */
+.workspace-section-python-tools .tool-card{
+  position:relative;
+  overflow:hidden;
+  border:1px solid rgba(255,82,177,.72);
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(255,45,160,.19),transparent 48%),
+    linear-gradient(145deg,#281026 0%,#160d1b 58%,#100b18 100%);
+  box-shadow:inset 0 0 22px rgba(255,45,160,.10),0 0 0 1px rgba(255,82,177,.18),0 0 22px rgba(255,45,160,.18);
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease,filter .22s ease;
+}
+.workspace-section-python-tools .tool-card::before{
+  content:"";
+  position:absolute;
+  inset:5px;
+  border:1px solid rgba(255,105,190,.38);
+  border-radius:7px;
+  pointer-events:none;
+  box-shadow:inset 0 0 14px rgba(255,65,170,.08),0 0 12px rgba(255,65,170,.10);
+}
+.workspace-section-python-tools .tool-card::after{
+  content:"";
+  position:absolute;
+  top:0;left:-65%;
+  width:42%;height:100%;
+  transform:skewX(-22deg);
+  background:linear-gradient(90deg,transparent,rgba(255,180,225,.10),transparent);
+  animation:python-pink-sheen 5s ease-in-out infinite;
+  pointer-events:none;
+}
+.workspace-section-python-tools .tool-card:hover{
+  transform:translateY(-4px);
+  border-color:#ff9bd1;
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(255,45,160,.25),transparent 48%),
+    linear-gradient(145deg,#3a1230 0%,#1d1024 58%,#130c1d 100%);
+  box-shadow:inset 0 0 26px rgba(255,45,160,.16),0 0 0 1px rgba(255,120,195,.45),0 0 18px rgba(255,45,160,.52),0 0 38px rgba(255,45,160,.25);
+}
+.workspace-section-python-tools .tool-icon{
+  color:#ff9bd1;
+  border:1px solid rgba(255,105,190,.82);
+  background:linear-gradient(145deg,#641b4a,#2b1230);
+  box-shadow:0 0 16px rgba(255,45,160,.32),inset 0 0 12px rgba(255,90,180,.17);
+}
+.workspace-section-python-tools .kind-online{
+  color:#ffb3dc;
+  border:1px solid rgba(255,105,190,.48);
+  background:rgba(130,25,88,.34);
+  box-shadow:0 0 11px rgba(255,45,160,.18);
+}
+.workspace-section-python-tools .tool-card h3{
+  color:#fff0fa;
+  text-shadow:0 0 12px rgba(255,75,175,.45);
+}
+.workspace-section-python-tools .tool-card p{color:#d6b6cc}
+.workspace-section-python-tools .tool-card-bottom{
+  border-color:rgba(255,105,190,.28);
+  color:#c99ab8;
+}
+.workspace-section-python-tools .open-label{
+  color:#ff8ac8;
+  text-shadow:0 0 10px rgba(255,45,160,.72);
+}
+@keyframes python-pink-sheen{
+  0%,65%{left:-65%;opacity:0}
+  72%{opacity:1}
+  100%{left:130%;opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace-section-python-tools .tool-card::after{animation:none}
+}
