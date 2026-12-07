@@ -4,7 +4,7 @@ import {
   Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
-  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, X, Zap
+  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
 
@@ -179,6 +179,9 @@ function App() {
     ["home", "Kontrol Merkezi", LayoutDashboard],
     ["database", "DATABASE", Database],
     ["tools", "Tool Kütüphanesi", Cpu],
+    ["tools-platform", "TOOLLAR", Wrench],
+    ["termux-tools", "TERMUX TOOLLARI", Terminal],
+    ["python-tools", "PYTHON TOOLLARI", Code2],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
@@ -187,8 +190,6 @@ function App() {
     ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
     ["other-games", "OTHER GAMES", Gamepad2],
-    ["python-tools", "PYTHON TOOLLARI", Code2],
-    ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
@@ -223,7 +224,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
@@ -257,7 +258,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {["mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "other-games", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
+        {["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "other-games", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -2144,6 +2145,15 @@ const WORKSPACE_SECTIONS = {
     status: "KULLANIM KAPSAMI",
     message: "Bu bölüm çevrimdışı ve tek oyunculu modlama yardımcılarına ayrılmıştır. Çevrimiçi oyunlarda hile, koruma atlatma veya diğer oyunculara müdahale araçları içermez."
   },
+  "tools-platform": {
+    eyebrow: "DELUX / TOOL ENVIRONMENT",
+    title: "TOOLLAR",
+    description: "Termux ve Python çalışma alanları. İhtiyacın olan ortamı seçerek araçlarına geç.",
+    cards: [
+      { title: "TERMUX TOOLLARI", description: "Android üzerinde Termux ile kullanılacak komut satırı ve sistem yardımcıları.", icon: Terminal, page: "termux-tools" },
+      { title: "PYTHON TOOLLARI", description: "Python tabanlı scriptler, otomasyonlar ve geliştirme yardımcıları.", icon: Code2, page: "python-tools" }
+    ]
+  },
   "python-tools": {
     eyebrow: "PYTHON / TOOLKIT",
     title: "Python Toolları",
@@ -2173,7 +2183,7 @@ const WORKSPACE_SECTIONS = {
   }
 };
 
-function WorkspaceSectionPage({ page, openTool }) {
+function WorkspaceSectionPage({ page, openTool, setPage }) {
   const section = WORKSPACE_SECTIONS[page];
   if (!section) return null;
   return <div className={"workspace-section-page workspace-section-" + page}>
@@ -2185,11 +2195,11 @@ function WorkspaceSectionPage({ page, openTool }) {
     {section.cards?.length > 0 && <div className="workspace-section-grid">
       {section.cards.map(card => {
         const Icon = card.icon;
-        return <article className="workspace-section-card" key={card.tool}>
+        return <article className="workspace-section-card" key={card.tool || card.page || card.title}>
           <span className="workspace-section-icon"><Icon size={19}/></span>
           <h2>{card.title}</h2>
           <p>{card.description}</p>
-          <button onClick={() => openTool(card.tool)}>ARACI AÇ <ArrowUpRight size={15}/></button>
+          <button onClick={() => card.page ? setPage(card.page) : openTool(card.tool)}>{card.page ? "BÖLÜME GİT" : "ARACI AÇ"} <ArrowUpRight size={15}/></button>
         </article>;
       })}
     </div>}
