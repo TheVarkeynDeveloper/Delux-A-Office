@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import re
 from datetime import datetime, timedelta, timezone
@@ -73,14 +74,14 @@ def _clear_auth_cookies(response: Response) -> None:
 
 def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
-    if origin and origin.rstrip("/") != FRONTEND_ORIGIN.rstrip("/"):
+    if not origin or origin.rstrip("/") != FRONTEND_ORIGIN.rstrip("/"):
         raise HTTPException(status_code=403, detail="İstek kaynağı doğrulanamadı.")
 
 
 def _request_fingerprint(request: Request) -> str:
     # Do not persist raw IP addresses.
     address = request.client.host if request.client else "unknown"
-    return hashlib.sha256(address.encode()).hexdigest()
+    return hmac.new(JWT_SECRET.encode(), address.encode(), hashlib.sha256).hexdigest()
 
 
 async def _rate_limit(request: Request, username: str) -> None:
@@ -88,7 +89,8 @@ async def _rate_limit(request: Request, username: str) -> None:
     fingerprint = _request_fingerprint(request)
     row = await db.fetchrow(
         """SELECT count(*) AS attempts FROM delux_auth.auth_attempts
-           WHERE created_at > now() - interval '15 minutes'
+           WHERE success = false
+           AND created_at > now() - interval '15 minutes'
            AND (username = $1 OR ip_hash = $2)""",
         username.lower(), fingerprint,
     )
@@ -113,9 +115,13 @@ async def current_user(request: Request) -> asyncpg.Record:
     if not token:
         raise HTTPException(status_code=401, detail="Giriş yapmalısın.")
     data = _decode(token, "session")
+    try:
+        user_id = UUID(data["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="Oturum geçersiz. Yeniden giriş yap.") from None
     user = await _db().fetchrow(
         "SELECT id, username, role FROM delux_auth.users WHERE id=$1",
-        UUID(data["sub"]),
+        user_id,
     )
     if not user:
         raise HTTPException(status_code=401, detail="Hesap bulunamadı.")
@@ -158,6 +164,8 @@ async def init_auth() -> None:
         """)
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_created_idx ON delux_auth.auth_attempts(created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
+        await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_ip_idx ON delux_auth.auth_attempts(ip_hash, created_at)")
+        await conn.execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
         # One-time role account provisioning; remove BOOTSTRAP_ACCOUNTS_JSON after successful boot.
         import json
         raw_accounts = os.getenv("BOOTSTRAP_ACCOUNTS_JSON", "").strip()
