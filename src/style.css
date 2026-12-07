@@ -2182,3 +2182,117 @@ body{
   box-shadow:0 0 13px #ff8a36,0 0 24px #ff762b88;
 }
 .support-new-ticket-panel .ticket-launch-logs i{background:#ffad68;box-shadow:0 0 7px #ffad68}
+
+
+/* DELUX SUPPORT — clear, animated ticket composer hierarchy */
+.support-new-ticket-panel{
+  position:relative;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 8% 0%,#ff8a3614,transparent 38%),
+    linear-gradient(155deg,#15100d 0%,#0d0b0a 58%,#100c09 100%)!important;
+}
+.support-new-ticket-panel:after{
+  content:"";position:absolute;inset:0 0 auto;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#ff6b35,#ffd09a,#ff6b35,transparent);
+  background-size:220% 100%;animation:ticket-topline-flow 4s linear infinite;
+}
+@keyframes ticket-topline-flow{to{background-position:220% 0}}
+.support-new-ticket-panel .support-compose-ticket{
+  position:relative;overflow:hidden;
+  border:1px solid #70401f!important;border-radius:13px!important;
+  background:linear-gradient(145deg,#1a120d 0%,#100d0a 55%,#17100b 100%)!important;
+  box-shadow:inset 0 1px #ffffff0b,0 14px 36px #0007,0 0 25px #ff792015!important;
+  animation:ticket-compose-enter .65s cubic-bezier(.2,.85,.25,1) both;
+}
+@keyframes ticket-compose-enter{
+  from{opacity:0;transform:translateY(18px) scale(.975);filter:blur(3px)}
+  to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}
+}
+.support-new-ticket-panel .support-form-hero{
+  position:relative;overflow:hidden;border:1px solid #a45b30!important;border-radius:10px!important;
+  background:radial-gradient(ellipse at 0% 0%,#ff8a3630,transparent 58%),linear-gradient(110deg,#49230f,#21140e 75%)!important;
+  box-shadow:inset 0 1px #ffffff12,0 0 22px #ff81251c!important;
+}
+.support-new-ticket-panel .support-form-hero:after{
+  content:"";position:absolute;top:-80%;left:-35%;width:28%;height:260%;
+  transform:rotate(25deg);background:linear-gradient(90deg,transparent,#ffffff13,transparent);
+  animation:ticket-hero-sheen 5s ease-in-out infinite;pointer-events:none;
+}
+@keyframes ticket-hero-sheen{0%,35%{left:-35%}75%,100%{left:125%}}
+.support-form-steps{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:18px 0 20px;padding:12px 14px;border:1px solid #70401f;
+  border-radius:9px;background:linear-gradient(90deg,#1b120d,#120e0b,#1b120d);
+}
+.support-form-steps>span:not(.support-step-line){display:flex;align-items:center;gap:7px;color:#90745e;font:700 8px 'DM Mono',monospace;letter-spacing:.8px}
+.support-form-steps>span i{
+  display:grid;place-items:center;width:25px;height:25px;border:1px solid #654027;
+  border-radius:50%;background:#1a110b;color:#c79a75;font:9px 'DM Mono';font-style:normal;
+}
+.support-form-steps>span.is-active{color:#ffd09a}
+.support-form-steps>span.is-active i{
+  border-color:#ff9a3c;background:#4a240f;color:#ffe5cc;
+  box-shadow:0 0 13px #ff8a3655,inset 0 0 8px #ff8a3628;
+}
+.support-step-line{height:1px;width:clamp(12px,5vw,46px);background:linear-gradient(90deg,#75401f,#d17a3b,#75401f)}
+.support-new-ticket-panel .support-form-fields{
+  display:grid;gap:14px;padding:16px;border:1px solid #4d301f;
+  border-radius:10px;background:linear-gradient(145deg,#17100c,#100c09);
+  box-shadow:inset 0 1px #ffffff08;
+}
+.support-new-ticket-panel .support-compose-ticket .support-field{
+  display:flex;flex-direction:column;gap:8px;min-width:0;
+}
+.support-new-ticket-panel .support-compose-ticket .support-field-caption{
+  display:flex;align-items:center;gap:8px;color:#ffb477!important;
+  font:800 9px 'DM Mono',monospace;letter-spacing:1.2px;
+}
+.support-new-ticket-panel .support-compose-ticket .support-field-caption:before{
+  content:"";width:5px;height:5px;border-radius:50%;background:#ff9a3c;
+  box-shadow:0 0 9px #ff9a3c;
+}
+.support-new-ticket-panel .support-compose-ticket .support-field input,
+.support-new-ticket-panel .support-compose-ticket .support-field select,
+.support-new-ticket-panel .support-compose-ticket .support-field textarea{
+  border:1px solid #654027!important;border-radius:8px!important;
+  background:linear-gradient(145deg,#0d0b09,#15100c)!important;
+  transition:border-color .2s,box-shadow .2s,transform .2s!important;
+}
+.support-new-ticket-panel .support-compose-ticket .support-field input:focus,
+.support-new-ticket-panel .support-compose-ticket .support-field select:focus,
+.support-new-ticket-panel .support-compose-ticket .support-field textarea:focus{
+  border-color:#ff9a3c!important;box-shadow:0 0 0 3px #ff8a3624,0 0 22px #ff8a3624!important;
+  transform:translateY(-1px);
+}
+.support-new-ticket-panel .support-compose-ticket .support-message-field{
+  margin-top:16px;padding:15px;border:1px solid #4d301f;border-radius:10px;
+  background:linear-gradient(145deg,#17100c,#100c09);
+}
+.support-new-ticket-panel .support-compose-ticket .support-char-count{color:#c08a61}
+.support-new-ticket-panel .support-compose-ticket .support-upload-row{
+  margin-top:14px;border:1px dashed #9a5a32!important;border-radius:9px!important;
+  background:linear-gradient(90deg,#21140d,#17100b)!important;
+}
+.support-new-ticket-panel .support-compose-ticket .support-compose-footer{
+  margin-top:16px;padding-top:15px;border-top:1px solid #59351f!important;
+}
+.support-new-ticket-panel .support-compose-ticket .support-compose-footer .btn-primary{
+  min-height:46px;border-radius:8px!important;letter-spacing:.6px;
+  background:linear-gradient(105deg,#9e4218,#e96e26 58%,#ff9e46)!important;
+  box-shadow:0 5px 20px #ff762b30,0 0 0 1px #ffc07830 inset!important;
+  transition:transform .2s,box-shadow .2s!important;
+}
+.support-new-ticket-panel .support-compose-ticket .support-compose-footer .btn-primary:hover:not(:disabled){
+  transform:translateY(-2px);box-shadow:0 8px 27px #ff762b55,0 0 0 1px #ffe0bd66 inset!important;
+}
+@media(max-width:520px){
+  .support-form-steps{gap:6px;padding:10px 7px}
+  .support-form-steps>span:not(.support-step-line){gap:4px;font-size:7px}
+  .support-form-steps>span i{width:22px;height:22px;font-size:8px}
+  .support-new-ticket-panel .support-compose-ticket .support-message-field{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .support-new-ticket-panel:after,.support-new-ticket-panel .support-form-hero:after,
+  .support-new-ticket-panel .support-compose-ticket{animation:none!important}
+}
