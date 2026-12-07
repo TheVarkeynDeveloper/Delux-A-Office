@@ -1992,3 +1992,62 @@ body{
   outline:2px solid #ffe16b;
   outline-offset:3px;
 }
+
+
+/* DELUX SUPPORT — premium support intake and moderator showcase */
+.support-heading{margin-bottom:17px}
+.support-team-panel{position:relative;overflow:hidden;margin:0 0 20px;padding:17px 18px;border:1px solid #63417b;border-radius:12px;background:radial-gradient(ellipse at 96% 0%,#a64cdb1b,transparent 38%),linear-gradient(145deg,#1b1126,#0d0a13 78%);box-shadow:inset 0 1px #ffffff0b,0 13px 32px #0005}
+.support-team-panel:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,#d16cff,#7542bd,#39204b);box-shadow:0 0 15px #bc57ff80}
+.support-team-header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
+.support-team-kicker{color:#c18be0;font:8px 'DM Mono';letter-spacing:1.25px}
+.support-team-header h2{margin:5px 0 3px;color:#fff;font-size:17px}
+.support-team-header h2 i{color:#d49bff;font-style:normal;text-shadow:0 0 15px #bd67ff4a}
+.support-team-header p{margin:0;color:#a995b4;font-size:9px}
+.support-team-demo{display:inline-flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid #75508c;border-radius:5px;background:#23142d;color:#d9b3ee;font:7px 'DM Mono';letter-spacing:.8px;white-space:nowrap}
+.support-team-demo i{width:6px;height:6px;border-radius:50%;background:#c17be5;box-shadow:0 0 9px #bd67ff}
+.support-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:15px}
+.support-team-member{display:flex;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid #3d2b4a;border-radius:8px;background:linear-gradient(130deg,#21152c,#110d17)}
+.support-team-avatar{position:relative;display:grid;place-items:center;width:39px;height:39px;flex:none;border:1px solid #8c5baa;border-radius:50%;background:radial-gradient(circle at 35% 25%,#875ba0,#382044 68%);color:#f2d9ff;box-shadow:inset 0 0 13px #e2b2ff20,0 0 14px #a84fd21c}
+.support-team-avatar span{font:700 10px 'DM Mono';letter-spacing:.2px}
+.support-team-avatar i{position:absolute;right:-1px;bottom:0;width:10px;height:10px;border:2px solid #160f1e;border-radius:50%;background:#40db83;box-shadow:0 0 9px #39e785}
+.support-team-member.is-offline .support-team-avatar i{background:#ff526c;box-shadow:0 0 9px #ff405c}
+.support-team-info{display:grid;gap:4px;min-width:0;flex:1}
+.support-team-info b{color:#fff;font-size:10px}
+.support-team-info small{overflow:hidden;color:#a995b4;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.support-team-presence{display:inline-flex;align-items:center;gap:5px;flex:none;padding:5px 6px;border:1px solid #285e45;border-radius:4px;background:#10251b;color:#8cebb0;font:7px 'DM Mono';letter-spacing:.25px}
+.support-team-presence i{width:5px;height:5px;border-radius:50%;background:#40db83;box-shadow:0 0 7px #39e785}
+.support-team-member.is-offline .support-team-presence{border-color:#703242;background:#2b111a;color:#ff9bad}
+.support-team-member.is-offline .support-team-presence i{background:#ff526c;box-shadow:0 0 7px #ff405c}
+.support-team-foot{display:flex;align-items:flex-start;gap:7px;margin-top:11px;padding-top:10px;border-top:1px solid #392747;color:#9e8ca9;font-size:8px;line-height:1.6}
+.support-team-foot svg{flex:none;color:#c18be0}
+.support-compose-ticket{display:grid;gap:15px;margin-top:16px;padding:16px;border:1px solid #583c6b;border-radius:10px;background:radial-gradient(ellipse at 100% 0%,#8b3cc117,transparent 40%),linear-gradient(145deg,#171020,#0c0911)}
+.support-form-hero{position:relative;display:flex;align-items:center;gap:12px;overflow:hidden;padding:13px;border:1px solid #5e3a73;border-radius:8px;background:linear-gradient(105deg,#291738,#15101d)}
+.support-form-hero-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border:1px solid #a85bd0;border-radius:10px;background:linear-gradient(145deg,#542d69,#271435);color:#f0ccff;box-shadow:0 0 16px #b74de62c}
+.support-form-hero>div:nth-child(2){display:grid;gap:4px;min-width:0}
+.support-form-hero>div:nth-child(2)>span{color:#c18be0;font:7px 'DM Mono';letter-spacing:1px}
+.support-form-hero>div:nth-child(2)>b{color:#fff;font-size:12px}
+.support-form-hero>div:nth-child(2)>small{color:#a995b4;font-size:8px;line-height:1.5}
+.support-form-hero-mark{margin-left:auto;color:#6f4c80;font:700 21px 'DM Mono';letter-spacing:1px}
+.support-form-hero-mark span{display:block;text-align:right;color:#af7ccc;font-size:8px}
+.support-form-fields{display:grid;gap:12px}
+.support-compose-ticket .support-field{display:grid;gap:7px;margin:0;color:#d5c4df;font-size:9px}
+.support-compose-ticket .support-field-caption{color:#b48acb;font:7px 'DM Mono';letter-spacing:1px}
+.support-compose-ticket .support-field input,.support-compose-ticket .support-field select,.support-compose-ticket .support-field textarea{width:100%;min-width:0;border:1px solid #493354;border-radius:7px;background:#0c0911;color:#f7eefb;padding:11px 12px;font:10px/1.55 inherit;transition:border-color .2s,box-shadow .2s}
+.support-compose-ticket .support-field input::placeholder,.support-compose-ticket .support-field textarea::placeholder{color:#796d82}
+.support-compose-ticket .support-field input:focus,.support-compose-ticket .support-field select:focus,.support-compose-ticket .support-field textarea:focus{border-color:#be6be9;box-shadow:0 0 0 2px #a52eea25,0 0 16px #a52eea17;outline:none}
+.support-compose-ticket .support-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.support-compose-ticket .support-message-field{position:relative}
+.support-compose-ticket .support-message-field textarea{min-height:150px;resize:vertical;padding-bottom:27px}
+.support-compose-ticket .support-char-count{justify-self:end;margin-top:-25px;margin-right:9px;color:#8d7c99;font:7px 'DM Mono'}
+.support-compose-ticket .support-upload-row{display:flex;align-items:center;gap:11px;flex-wrap:wrap;padding:11px;border:1px dashed #634778;border-radius:7px;background:#120d19}
+.support-compose-ticket .support-upload-button{border-color:#704a88;background:#241530;color:#e3b9fa}
+.support-compose-ticket .support-upload-row>span{color:#9d8aa8;font:8px 'DM Mono'}
+.support-compose-ticket .support-compose-footer{padding-top:13px;border-top:1px solid #382543}
+.support-compose-ticket .support-compose-footer>small{display:flex;align-items:center;gap:6px;color:#9c8aa7;font-size:8px;line-height:1.5}
+.support-compose-ticket .support-compose-footer>small svg{flex:none;color:#bd8bd8}
+.support-compose-ticket .support-compose-footer .btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border:1px solid #c57be8;border-radius:7px;background:linear-gradient(100deg,#612d7b,#9b43bf);color:#fff;font:800 8px 'DM Mono';letter-spacing:.45px;box-shadow:0 0 18px #a54bd532}
+.support-compose-ticket .support-compose-footer .btn-primary:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 0 25px #bd67ff5a}
+.support-compose-ticket .btn-primary:disabled{opacity:.55;cursor:wait}
+.support-compose-reply .support-compose-footer>small{display:flex;align-items:center;gap:6px}
+@media(max-width:760px){.support-team-grid{grid-template-columns:1fr}.support-team-member{max-width:none}.support-team-header{align-items:flex-start}}
+@media(max-width:520px){.support-team-panel{padding:14px}.support-team-header{flex-direction:column}.support-form-hero{align-items:flex-start}.support-form-hero-mark{font-size:16px}.support-compose-ticket{padding:12px}.support-compose-ticket .support-field-grid{grid-template-columns:1fr}.support-compose-ticket .support-compose-footer{align-items:stretch;flex-direction:column}.support-compose-ticket .support-compose-footer .btn-primary{width:100%}}
