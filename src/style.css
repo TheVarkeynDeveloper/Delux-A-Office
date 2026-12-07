@@ -4909,3 +4909,10 @@ body{
 .anon-compose-bottom button:hover{filter:brightness(1.09);box-shadow:0 0 24px #ff812066!important}
 .anon-error{color:#ffaaaa!important;background:#ff44440b!important}.anon-footnote{color:#b69c8c!important}.anon-footnote svg{color:#ff9b4a!important}
 .anon-log-row{border-bottom-color:#ff96351c!important}.anon-log-row b{color:#ffbd83!important}.anon-log-row small{color:#b19785!important}.anon-log-row p{color:#f1e2d7!important}.anon-log-row button{background:#ff555510!important;border-color:#ff8a3244!important;color:#ffad8c!important}
+
+.anon-report{display:inline-flex!important;margin-top:8px!important;padding:5px 9px!important;border:1px solid #ff963544!important;border-radius:8px!important;background:#ff8a3210!important;color:#ffbd83!important;font-size:10px!important;letter-spacing:.06em!important;cursor:pointer!important}
+.anon-report:hover{background:#ff8a3220!important;box-shadow:0 0 12px #ff8a3220!important}
+.anon-admin-content{padding:16px!important;display:flex!important;flex-direction:column!important;gap:12px!important}
+.anon-admin-content h3{margin:12px 0 0!important;color:#ffad65!important;font-size:12px!important;letter-spacing:.12em!important}
+.anon-admin-summary{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+.anon-admin-summary span{padding:7px 10px!important;border:1px solid #ff963533!important;border-radius:9px!important;color:#ffc18d!important;background:#ff8a3210!important;font-size:11px!important}
