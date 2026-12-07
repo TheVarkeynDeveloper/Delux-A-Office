@@ -8,7 +8,7 @@ from starlette.requests import Request
 from backend import auth
 from pydantic import ValidationError
 
-from backend.auth import LoginBody
+from backend.auth import LoginBody, RoleChangeBody
 from backend.main import InspectRequest, evaluate_headers, validate_public_url
 
 
@@ -84,6 +84,27 @@ class ApiContractTests(unittest.TestCase):
 
 
 class AuthRateLimitTests(unittest.TestCase):
+    def test_role_change_accepts_only_supported_roles(self):
+        body = RoleChangeBody(role="vip")
+        self.assertEqual(body.role, "vip")
+        with self.assertRaises(ValidationError):
+            RoleChangeBody(role="owner")
+
+    def test_admin_routes_reject_non_admin_accounts(self):
+        auth._require_admin({"role": "admin"})
+        with self.assertRaises(HTTPException) as caught:
+            auth._require_admin({"role": "member"})
+        self.assertEqual(caught.exception.status_code, 403)
+
+    def test_session_cookie_is_http_only_and_cross_site_compatible(self):
+        from fastapi import Response
+        response = Response()
+        auth._set_cookie(response, auth.SESSION_COOKIE, "test-token", 60)
+        header = response.headers["set-cookie"].lower()
+        self.assertIn("httponly", header)
+        self.assertIn("samesite=none", header)
+        if auth.COOKIE_SECURE:
+            self.assertIn("secure", header)
     class FakeDatabase:
         def __init__(self):
             self.query = ""
