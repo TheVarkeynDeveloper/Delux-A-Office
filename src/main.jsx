@@ -320,6 +320,8 @@ function AnonymousChatPage({ user, notify }) {
   const [error, setError] = useState("");
   const [adminMode, setAdminMode] = useState(false);
   const [logs, setLogs] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [audit, setAudit] = useState([]);
   const listRef = useRef(null);
   const canModerate = ["admin", "developer"].includes(user?.role);
   const wordCount = draft.trim() ? draft.trim().split(/\s+/).length : 0;
@@ -355,10 +357,14 @@ function AnonymousChatPage({ user, notify }) {
   useEffect(() => {
     if (!adminMode || !canModerate) return;
     let alive = true;
-    fetch(API_BASE + "/api/v1/anonymous-chat/admin/logs?limit=150", { credentials:"include", cache:"no-store" })
-      .then(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail || "Kayıtlar alınamadı."); return d; })
-      .then(d => { if(alive) setLogs(d.logs || []); })
-      .catch(e => { if(alive) setError(e.message); });
+    Promise.all([
+      fetch(API_BASE + "/api/v1/anonymous-chat/admin/logs?limit=150", { credentials:"include", cache:"no-store" }),
+      fetch(API_BASE + "/api/v1/anonymous-chat/admin/reports?limit=150", { credentials:"include", cache:"no-store" }),
+      fetch(API_BASE + "/api/v1/anonymous-chat/admin/audit?limit=150", { credentials:"include", cache:"no-store" })
+    ]).then(async responses => {
+      const data = await Promise.all(responses.map(async r => { const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail || "Yönetim kayıtları alınamadı."); return d; }));
+      if(alive){setLogs(data[0].logs||[]);setReports(data[1].reports||[]);setAudit(data[2].audit||[]);}
+    }).catch(e => { if(alive) setError(e.message); });
     return () => { alive = false; };
   }, [adminMode, canModerate]);
 
@@ -398,7 +404,15 @@ function AnonymousChatPage({ user, notify }) {
       <div className="anon-panel-head"><div><span className="anon-pulse"/> <b>{adminMode ? "YÖNETİCİ KAYIT MERKEZİ" : "GLOBAL SOHBET AKIŞI"}</b><small>{adminMode ? "Gönderen hesap bilgileri yalnızca yetkililere açıktır." : "Yeni mesajlar otomatik olarak eklenir."}</small></div>
         {canModerate && <button className="anon-admin-toggle" onClick={()=>setAdminMode(v=>!v)}>{adminMode?"SOHBETE DÖN":"YÖNETİCİ KAYITLARI"}</button>}
       </div>
-      {adminMode ? <div className="anon-log-list">{logs.map(item=><article className="anon-log-row" key={item.id}><div><b>{item.sender_username}</b><small>Hesap: {item.sender_user_id} · {new Date(item.created_at).toLocaleString("tr-TR")}</small><p>{item.message}</p></div><button onClick={()=>remove(item.id)} disabled={!!item.deleted_at}>{item.deleted_at?"KALDIRILDI":"MESAJI KALDIR"}</button></article>)}</div> :
+      {adminMode ? <div className="anon-admin-content">
+        <div className="anon-admin-summary"><span>MESAJ: {logs.length}</span><span>ŞİKÂYET: {reports.length}</span><span>İŞLEM KAYDI: {audit.length}</span></div>
+        <h3>MESAJ KAYITLARI</h3>
+        <div className="anon-log-list">{logs.map(item=><article className="anon-log-row" key={item.id}><div><b>{item.sender_username}</b><small>Hesap: {item.sender_user_id} · {new Date(item.created_at).toLocaleString("tr-TR")} · Şikâyet: {item.report_count||0}</small><p>{item.message}</p></div><button onClick={()=>remove(item.id)} disabled={!!item.deleted_at}>{item.deleted_at?"KALDIRILDI":"MESAJI KALDIR"}</button></article>)}</div>
+        <h3>ŞİKÂYETLER</h3>
+        <div className="anon-log-list">{reports.map(item=><article className="anon-log-row" key={item.id}><div><b>{item.sender_username} · Mesaj #{item.message_id}</b><small>Şikâyet eden: {item.reporter_username} · {new Date(item.created_at).toLocaleString("tr-TR")}</small><p>{item.reason} — “{item.message}”</p></div></article>)}</div>
+        <h3>YÖNETİCİ İŞLEM GEÇMİŞİ</h3>
+        <div className="anon-log-list">{audit.map(item=><article className="anon-log-row" key={item.id}><div><b>{item.actor_username} · {item.action}</b><small>Hedef hesap: {item.target_user_id||"—"} · Mesaj #{item.message_id||"—"} · {new Date(item.created_at).toLocaleString("tr-TR")}</small><p>{item.details}</p></div></article>)}</div>
+      </div> :
       <div className="anon-message-list" ref={listRef}>
         {loading && <div className="anon-empty">SOHBET YÜKLENİYOR...</div>}
         {!loading && !messages.length && <div className="anon-empty">İLK MESAJI SEN BAŞLAT.</div>}
