@@ -2441,10 +2441,11 @@ function UsernameSearch() {
   const [items, setItems] = useState([]);
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
 
   async function startScan(event) {
     event.preventDefault();
-    setError(""); setItems([]); setSummary(null); setProgress(1); setBusy(true);
+    setError(""); setItems([]); setSummary(null); setFilter("all"); setProgress(1); setBusy(true);
     try {
       const response = await fetch(API_BASE + "/api/v1/username-search", {
         method: "POST", credentials: "include",
@@ -2481,7 +2482,6 @@ function UsernameSearch() {
           }
         }
       }
-      if (!summary && !items.length) setStage("Tarama akışı tamamlandı.");
     } catch (err) {
       setError(err.message || "API bağlantısı kurulamadı.");
     } finally {
@@ -2493,40 +2493,72 @@ function UsernameSearch() {
     possible: "OLASI PROFİL", not_found: "BULUNAMADI", blocked: "ERİŞİM KISITLI",
     unknown: "DOĞRULANAMADI", error: "HATA"
   }[state] || "BİLİNMİYOR");
+  const counts = {
+    possible: items.filter(x => x.state === "possible").length,
+    not_found: items.filter(x => x.state === "not_found").length,
+    blocked: items.filter(x => x.state === "blocked").length,
+    uncertain: items.filter(x => ["unknown", "error"].includes(x.state)).length
+  };
+  const filters = [
+    {id:"all",label:"TÜMÜ",count:items.length},
+    {id:"possible",label:"OLASI PROFİLLER",count:counts.possible},
+    {id:"not_found",label:"BULUNAMAYAN",count:counts.not_found},
+    {id:"blocked",label:"ERİŞİM KISITLI",count:counts.blocked},
+    {id:"uncertain",label:"BELİRSİZ / HATA",count:counts.uncertain}
+  ];
+  const visibleItems = items.filter(item => filter === "all" ||
+    (filter === "uncertain" ? ["unknown","error"].includes(item.state) : item.state === filter));
 
   return <div className="work-card username-scan-card">
-    <div className="work-intro"><div className="work-icon"><Search size={20}/></div><div>
-      <b>Herkese açık kullanıcı adı taraması</b>
-      <p>İlk sürümde 50 platformun herkese açık profil adresine gerçek, oturumsuz HTTP GET kontrolü yapılır. Giriş yapılmaz, form gönderilmez ve özel bilgi toplanmaz.</p>
-    </div></div>
-    <form className="inspect-form" onSubmit={startScan}>
-      <label className="field-label" htmlFor="username-scan-input">Kullanıcı adı</label>
-      <div className="url-input"><span>@</span><input id="username-scan-input" required minLength={2} maxLength={30} pattern="[A-Za-z0-9._-]+" value={username} onChange={e=>setUsername(e.target.value)} placeholder="ornek_kullanici" disabled={busy}/></div>
-      <button className="btn-primary" disabled={busy || username.trim().length < 2}>
-        {busy ? <><RefreshCw className="spin" size={15}/> GERÇEK TARAMA SÜRÜYOR</> : <>TARAMAYI BAŞLAT <ArrowUpRight size={15}/></>}
-      </button>
+    <div className="username-hero">
+      <div className="username-hero-orb"><Search size={27}/></div>
+      <div className="username-hero-copy">
+        <span className="username-kicker">DELUX INTELLIGENCE / PUBLIC SEARCH</span>
+        <h2>KULLANICI ADI <em>ARA</em></h2>
+        <p>Bir kullanıcı adının herkese açık profil bağlantılarını seçili platformlarda kontrol et.</p>
+      </div>
+      <span className="username-live-tag"><i/> LIVE CHECK</span>
+    </div>
+    <form className="username-search-form" onSubmit={startScan}>
+      <label htmlFor="username-scan-input">ARAMA HEDEFİ</label>
+      <div className="username-input-wrap">
+        <span className="username-at">@</span>
+        <input id="username-scan-input" required minLength={2} maxLength={30} pattern="[A-Za-z0-9._-]+" value={username} onChange={e=>setUsername(e.target.value)} placeholder="kullanici_adi" disabled={busy}/>
+        <button type="submit" disabled={busy || username.trim().length < 2}>
+          {busy ? <><RefreshCw className="spin" size={15}/> TARAMA SÜRÜYOR</> : <>TARAMAYI BAŞLAT <ArrowUpRight size={15}/></>}
+        </button>
+      </div>
+      <small>50 platform · Herkese açık profil URL'leri · Oturumsuz HTTP kontrolleri</small>
     </form>
     {(busy || items.length > 0 || summary) && <div className="username-progress">
-      <div className="username-progress-head"><b>CANLI TARAMA</b><strong>{progress}%</strong></div>
+      <div className="username-progress-head"><b><i className={busy ? "username-pulse" : ""}/> CANLI TARAMA</b><strong>{progress}%</strong></div>
       <div className="username-progress-track"><span style={{width: progress + "%"}}/></div>
-      <small>{stage || "Platformlar kontrol ediliyor..."}</small>
-      <small>{items.length} / 50 platform yanıt verdi</small>
+      <div className="username-progress-meta"><small>{stage || "Platformlar kontrol ediliyor..."}</small><small>{items.length} / 50 kontrol edildi</small></div>
     </div>}
     {error && <div className="error-box">{error}</div>}
-    {summary && <div className="username-summary-grid">
-      <div><b>{summary.possible}</b><small>Olası profil</small></div>
-      <div><b>{summary.not_found}</b><small>Bulunamadı</small></div>
-      <div><b>{summary.blocked}</b><small>Erişim kısıtlı</small></div>
-      <div><b>{summary.unknown}</b><small>Belirsiz / hata</small></div>
+    {(items.length > 0 || summary) && <div className="username-dashboard">
+      <div className="username-section-title"><div><span>SCAN OVERVIEW</span><b>Tarama Özeti</b></div><small>{summary ? "TAMAMLANDI" : "DEVAM EDİYOR"}</small></div>
+      <div className="username-summary-grid">
+        <button type="button" className={filter==="possible" ? "active" : ""} onClick={()=>setFilter("possible")}><b>{counts.possible}</b><small>Olası profiller</small><i>URL yanıt verdi</i></button>
+        <button type="button" className={filter==="not_found" ? "active" : ""} onClick={()=>setFilter("not_found")}><b>{counts.not_found}</b><small>Bulunamadı</small><i>404 / bulunamadı işareti</i></button>
+        <button type="button" className={filter==="blocked" ? "active" : ""} onClick={()=>setFilter("blocked")}><b>{counts.blocked}</b><small>Erişim kısıtlı</small><i>Koruma / engel</i></button>
+        <button type="button" className={filter==="uncertain" ? "active" : ""} onClick={()=>setFilter("uncertain")}><b>{counts.uncertain}</b><small>Belirsiz / hata</small><i>Kesin sonuç yok</i></button>
+      </div>
+      <div className="username-filter-bar">
+        <div className="username-section-title"><div><span>RESULT EXPLORER</span><b>Sonuçları Filtrele</b></div><small>{visibleItems.length} SONUÇ</small></div>
+        <div className="username-filter-tabs">
+          {filters.map(option=><button type="button" key={option.id} className={filter===option.id ? "active" : ""} onClick={()=>setFilter(option.id)}>{option.label}<span>{option.count}</span></button>)}
+        </div>
+      </div>
+      <div className="username-results">
+        {visibleItems.length ? visibleItems.map(item=><div className="username-result-row" key={item.platform}>
+          <div className="username-platform-mark">{item.platform.slice(0,1).toUpperCase()}</div>
+          <div className="username-platform-info"><b>{item.platform}</b><small>{item.detail}</small><a href={item.url} target="_blank" rel="noopener noreferrer">PROFİL ADRESİNİ AÇ <ArrowUpRight size={12}/></a></div>
+          <span className={"username-state username-state-" + item.state}>{stateLabel(item.state)}{item.status ? " · " + item.status : ""}</span>
+        </div>) : <div className="username-empty-filter"><Search size={19}/><b>Bu filtrede sonuç yok</b><small>Başka bir sonuç kategorisi seçebilirsin.</small></div>}
+      </div>
     </div>}
-    {items.length > 0 && <div className="username-results">
-      <div className="username-results-head"><b>PLATFORM SONUÇLARI</b><span>{items.length} yanıt</span></div>
-      {items.map(item=><div className="username-result-row" key={item.platform}>
-        <div><b>{item.platform}</b><small>{item.detail}</small><a href={item.url} target="_blank" rel="noopener noreferrer">Profili aç <ArrowUpRight size={12}/></a></div>
-        <span className={"username-state username-state-" + item.state}>{stateLabel(item.state)}{item.status ? " · " + item.status : ""}</span>
-      </div>)}
-    </div>}
-    {summary && <p className="username-disclaimer">{summary.note}</p>}
+    {summary && <div className="username-disclaimer"><b>SONUÇ NOTU</b>{summary.note} “Olası profil” etiketi kesin hesap doğrulaması veya hesap sahipliği anlamına gelmez.</div>}
   </div>;
 }
 
