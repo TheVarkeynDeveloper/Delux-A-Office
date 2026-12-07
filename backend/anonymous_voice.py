@@ -78,8 +78,7 @@ def _config():
 
 
 def _alias():
-    alphabet = string.ascii_uppercase + string.digits
-    return "Gezgin-" + "".join(secrets.choice(alphabet) for _ in range(4))
+    return "Anonim"
 
 
 @router.get("/rooms")
