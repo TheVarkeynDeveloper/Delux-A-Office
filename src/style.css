@@ -882,34 +882,38 @@ body{
 }
 
 
-/* One continuous neon pass: G -> İ -> ... -> Ç -> repeat */
-.entry-heading h1 .entry-trace-word{
-  display:inline-block;
-  padding:5px 9px 9px;
+/* Moving neon contour: a single travelling trace follows each glyph G -> Ç */
+.entry-heading h1.entry-trace-title{
+  display:block;width:min(100%,900px);margin:20px auto 11px;
+  padding:0;line-height:1;letter-spacing:0;text-shadow:none;
+  -webkit-text-stroke:0;background:none;filter:none;
 }
-.entry-heading h1 .entry-trace-letter{
-  display:inline-block;
-  color:#f8efff;
-  text-shadow:0 0 5px #fff8,0 0 12px #c44dff55;
-  animation:entry-letter-pass 4.8s linear infinite;
-  animation-delay:calc(var(--trace-index) * -0.3s);
-  will-change:text-shadow,color,filter;
+.entry-trace-svg{display:block;width:100%;height:auto;overflow:visible}
+.entry-trace-base{
+  fill:#f7edff;stroke:#f1caff;stroke-width:.55px;
+  paint-order:stroke fill;filter:drop-shadow(0 0 9px #c54cff66);
+  font-family:Arial,sans-serif;font-size:76px;font-weight:900;
 }
-.entry-heading h1 em .entry-trace-letter{
-  color:#f4dfff;
+.entry-trace-second{font-size:78px;fill:#fff}
+.entry-trace-run{
+  fill:none;stroke:#fff;stroke-width:2.2px;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:2 1000;stroke-dashoffset:0;
+  filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 7px #ed9bff) drop-shadow(0 0 15px #b52dff);
+  animation:entry-contour-travel 5.1s linear infinite;
 }
-@keyframes entry-letter-pass{
-  0%,4.8%{
-    color:#fff;
-    filter:brightness(1.8);
-    text-shadow:0 0 3px #fff,0 0 8px #fff,0 0 17px #f3a5ff,0 0 30px #c13cff,0 0 48px #9d35ff;
-  }
-  5%,100%{
-    color:#f8efff;
-    filter:brightness(1);
-    text-shadow:0 0 5px #fff8,0 0 12px #c44dff55;
-  }
+.entry-trace-run tspan{animation:none}
+.entry-trace-run-second{font-size:78px}
+.entry-trace-run tspan{
+  animation:entry-contour-flash 5.1s linear infinite;
+  animation-delay:calc(var(--trace-index) * .3s);
+}
+@keyframes entry-contour-flash{
+  0%,5%{opacity:1;stroke-dasharray:2 1000;stroke-dashoffset:0}
+  5.1%,100%{opacity:0;stroke-dasharray:2 1000;stroke-dashoffset:-1000}
+}
+@media(max-width:650px){
+  .entry-heading h1.entry-trace-title{width:100%;margin:17px auto 9px}
 }
 @media(prefers-reduced-motion:reduce){
-  .entry-heading h1 .entry-trace-letter{animation:none;filter:none}
+  .entry-trace-run,.entry-trace-run tspan{animation:none!important;opacity:0}
 }

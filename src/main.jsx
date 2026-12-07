@@ -253,10 +253,17 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     {screen === "welcome" || screen === "transition" ? <section className={"entry-content " + (screen === "transition" ? "entry-is-transitioning" : "")}>
       <div className="entry-heading">
         <div className="entry-kicker"><span/> AUTHENTICATION GATE <span/></div>
-        <h1 aria-label="GİRİŞ KAPISINI SEÇ">
-          <span className="entry-trace-word">{[..."GİRİŞ"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index}} key={"a"+index}>{letter}</span>)}{" "}
-          {[..."KAPISINI"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index+5}} key={"b"+index}>{letter}</span>)}</span>
-          <br/><em className="entry-trace-word">{[..."SEÇ"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index+13}} key={"c"+index}>{letter}</span>)}<span className="entry-trace-letter" style={{"--trace-index":16}}>.</span></em>
+        <h1 className="entry-trace-title" aria-label="GİRİŞ KAPISINI SEÇ">
+          <svg className="entry-trace-svg" viewBox="0 0 1000 190" role="img" aria-hidden="true">
+            <text className="entry-trace-base" x="500" y="78" textAnchor="middle" textLength="930" lengthAdjust="spacingAndGlyphs">GİRİŞ KAPISINI</text>
+            <text className="entry-trace-base entry-trace-second" x="500" y="169" textAnchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs">SEÇ</text>
+            <text className="entry-trace-run" x="500" y="78" textAnchor="middle" textLength="930" lengthAdjust="spacingAndGlyphs">
+              {[..."GİRİŞ KAPISINI"].map((letter,index)=><tspan key={"top"+index} style={{"--trace-index":index}}>{letter}</tspan>)}
+            </text>
+            <text className="entry-trace-run entry-trace-run-second" x="500" y="169" textAnchor="middle" textLength="300" lengthAdjust="spacingAndGlyphs">
+              {[..."SEÇ"].map((letter,index)=><tspan key={"bottom"+index} style={{"--trace-index":index+14}}>{letter}</tspan>)}
+            </text>
+          </svg>
         </h1>
         <p>Delux dünyasına açılan erişim alanını belirle.</p>
         <div className="entry-heading-line"><span/></div>
