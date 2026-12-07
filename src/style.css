@@ -5218,3 +5218,35 @@ body{
 .nav-link.nav-game-create:hover{color:#ffd0a0;background:linear-gradient(90deg,#ff8a2620,transparent 82%)}
 .nav-link.nav-game-create.nav-active{color:#ffbd7b;border-left-color:#ff8a26;background:linear-gradient(90deg,#ff8a2624,transparent 92%);box-shadow:inset 0 0 18px #ff8a260b,0 0 17px #ff8a260b}
 .nav-link.nav-game-create>svg:first-child{color:#ff9b4c;filter:drop-shadow(0 0 5px #ff8a2670)}
+
+
+
+/* GAME CREATE — bright neon turquoise sidebar identity */
+.nav-link.nav-game-create{
+  color:#53f4ff;
+  border-left:2px solid #00e5f566;
+  background:linear-gradient(90deg,#00e5f51a,transparent 78%);
+  text-shadow:0 0 10px #00ddeb55;
+  transition:color .2s,background .2s,box-shadow .2s;
+}
+.nav-link.nav-game-create:hover{
+  color:#c5fcff;
+  border-left-color:#61f5ff;
+  background:linear-gradient(90deg,#00e5f52b,transparent 88%);
+  box-shadow:inset 0 0 20px #00e5f510,0 0 17px #00e5f51b;
+}
+.nav-link.nav-game-create.nav-active{
+  color:#bafaff;
+  border-left-color:#36f1ff;
+  background:linear-gradient(90deg,#00e5f536,transparent 94%);
+  text-shadow:0 0 7px #00e5f5,0 0 18px #00e5f580;
+  box-shadow:inset 0 0 22px #00e5f51c,0 0 20px #00e5f526;
+}
+.nav-link.nav-game-create>svg:first-child{
+  color:#49f1ff;
+  filter:drop-shadow(0 0 5px #00e5f5) drop-shadow(0 0 12px #00e5f580);
+}
+.nav-link.nav-game-create>svg:last-child{
+  color:#7df7ff;
+  filter:drop-shadow(0 0 7px #00e5f5);
+}
