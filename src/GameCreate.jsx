@@ -10,18 +10,54 @@ const TEMPLATES = [
   { id: "runner", name: "NEON RUNNER", kind: "runner", desc: "Hızlı refleks, engeller ve skor yarışı", prompt: "Neon ışıklı fütüristik bir şehirde geçen, karakterin zıplayarak engellerden kaçtığı ve enerji küreleri topladığı akıcı bir sonsuz koşu oyunu oluştur." },
   { id: "platformer", name: "CYBER PLATFORM", kind: "platformer", desc: "Platformlar, zıplama ve keşif", prompt: "Robot karakterli, neon ormanda platformların üzerinde ilerlediğim, kristal topladığım ve çıkış portalına ulaştığım bir platform oyunu oluştur." },
   { id: "topdown", name: "NEON ADVENTURE", kind: "topdown", desc: "Keşif, görev ve düşmanlardan kaçış", prompt: "Yukarıdan görünümlü neon bir şehir macerası oluştur. Haritada dolaşıp enerji kristalleri toplayayım ve beni takip eden robotlardan kaçayım." },
-  { id: "breakout", name: "BLOCK BREAKER", kind: "breakout", desc: "Klasik blok kırma, modern neon görünüm", prompt: "Uzay temalı neon bir blok kırma oyunu oluştur. Topu hareketli platformla sektirip bütün enerji bloklarını temizleyeyim." }
+  { id: "breakout", name: "BLOCK BREAKER", kind: "breakout", desc: "Klasik blok kırma, modern neon görünüm", prompt: "Uzay temalı neon bir blok kırma oyunu oluştur. Topu hareketli platformla sektirip bütün enerji bloklarını temizleyeyim." },
+  { id: "slicer", name: "SLICE MASTER", kind: "slicer", desc: "Ekmek ve meyveleri kaydırarak dilimle, kombo yap", prompt: "Neon temalı ekmek dilimleme oyunu yap. Farklı ekmekler ekranda havaya fırlasın. Fare veya parmakla üzerlerinden kaydırınca dilimlensin. Dilimleme animasyonu, parçacıklar, kombo, puan, seviye ve giderek artan hız olsun." }
 ];
 
 const KIND_NAMES = {
   runner: "SONSUZ KOŞU",
   platformer: "PLATFORM MACERASI",
   topdown: "YUKARIDAN GÖRÜNÜM",
-  breakout: "BLOK KIRMA"
+  breakout: "BLOK KIRMA",
+  slicer: "DİLİMLEME OYUNU"
 };
 
 function requestHeaders() {
   return { "Content-Type": "application/json", "Accept": "application/json" };
+}
+
+async function consumeGameStream(response, onProgress) {
+  if (!response.body) throw new Error("Sunucu canlı oyun akışını başlatamadı.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let result = null;
+  const consumeBlock = (block) => {
+    const dataLine = block.split(/\r?\n/).find(line => line.startsWith("data:"));
+    if (!dataLine) return;
+    let event;
+    try { event = JSON.parse(dataLine.slice(5).trim()); }
+    catch { throw new Error("Oyun üretim sunucusundan geçersiz yanıt geldi."); }
+    if (event.type === "progress") onProgress?.(event);
+    else if (event.type === "result") result = event;
+    else if (event.type === "error") throw new Error(event.message || "Oyun oluşturulamadı.");
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() || "";
+      for (const block of blocks) consumeBlock(block.replace(/\r/g, ""));
+      if (done) break;
+    }
+    if (buffer.trim()) consumeBlock(buffer.replace(/\r/g, ""));
+  } catch (error) {
+    try { await reader.cancel(); } catch { /* stream already closed */ }
+    throw error;
+  }
+  if (!result?.spec) throw new Error("Oyun üretimi tamamlandı ancak oyun verisi alınamadı.");
+  return result;
 }
 
 async function apiRequest(url, options) {
@@ -77,20 +113,6 @@ export default function GameCreate({ apiBase, notify }) {
 
   useEffect(() => { refreshProjects(); }, [apiBase]);
 
-  useEffect(() => {
-    if (!busy) return undefined;
-    const timer = window.setInterval(() => {
-      setProgress(value => {
-        const next = Math.min(93, value + (value < 35 ? 4 : value < 72 ? 2 : 1));
-        if (next < 35) setStage("OYUN TASARIMI HAZIRLANIYOR");
-        else if (next < 70) setStage("OYUN MEKANİKLERİ OLUŞTURULUYOR");
-        else setStage("ÖNİZLEME MOTORU HAZIRLANIYOR");
-        return next;
-      });
-    }, 170);
-    return () => window.clearInterval(timer);
-  }, [busy]);
-
   const generateGame = async (event) => {
     event?.preventDefault();
     const cleanPrompt = prompt.trim();
@@ -103,10 +125,20 @@ export default function GameCreate({ apiBase, notify }) {
     setStage("İSTEK ANALİZ EDİLİYOR");
     setGameResult("");
     try {
-      const data = await apiRequest(apiBase + "/api/v1/game-lab/generate", {
+      const response = await fetch(apiBase + "/api/v1/game-lab/generate", {
         method: "POST",
+        credentials: "include",
+        cache: "no-store",
         headers: requestHeaders(),
         body: JSON.stringify({ prompt: cleanPrompt })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Oyun üretim isteği tamamlanamadı.");
+      }
+      const data = await consumeGameStream(response, eventData => {
+        setProgress(Math.max(1, Math.min(100, Number(eventData.progress) || 1)));
+        setStage(eventData.stage || "OYUN OLUŞTURULUYOR");
       });
       setProgress(100);
       setStage("OYUNUN HAZIR");
@@ -117,15 +149,16 @@ export default function GameCreate({ apiBase, notify }) {
       setPlaying(true);
       setAiStatus(data.ai_status || "unknown");
       setAiMessage(data.message || "");
-      notify(data.ai_status === "connected" ? "Yapay zekâ oyun taslağını oluşturdu." : "Oynanabilir oyun taslağı hazır.");
-    } catch (error) {
-      setGameResult(error.message || "Oyun oluşturulamadı.");
-      notify(error.message || "Oyun oluşturulamadı.");
-    } finally {
+      notify(data.ai_status === "connected" ? "Yapay zekâ isteğine özel oyun oluşturdu." : "İsteğine uygun oynanabilir oyun hazır.");
       window.setTimeout(() => {
         setBusy(false);
         setProgress(0);
-      }, 420);
+      }, 700);
+    } catch (error) {
+      setGameResult(error.message || "Oyun oluşturulamadı.");
+      notify(error.message || "Oyun oluşturulamadı.");
+      setBusy(false);
+      setProgress(0);
     }
   };
 
@@ -290,7 +323,7 @@ export default function GameCreate({ apiBase, notify }) {
 
           <div className="game-ai-status-card">
             <span className={"game-ai-status-light " + (aiStatus === "connected" ? "is-connected" : aiStatus === "not_configured" ? "is-limited" : "")}/>
-            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "not_configured" ? "OYUN MOTORU HAZIR" : aiStatus === "saved" ? "KAYITLI PROJE" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
+            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "not_configured" ? "YEREL OYUN MOTORU AKTİF" : aiStatus === "saved" ? "KAYITLI PROJE" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
           </div>
 
           {gameResult && <div className="game-error-banner"><AlertCircle size={15}/>{gameResult}</div>}
@@ -326,13 +359,13 @@ export default function GameCreate({ apiBase, notify }) {
                 {!playing && !gameResult && <div className="game-pause-overlay"><span><Pause size={22}/></span><b>OYUN DURAKLATILDI</b><button onClick={() => setPlaying(true)}><Play size={14}/> DEVAM ET</button></div>}
               </div>
               <div className="game-touch-controls">
-                <div><span>OYUN KONTROLLERİ</span><small><Keyboard size={12}/> KLAVYE / DOKUNMATİK</small></div>
-                <div className="game-touch-pad">
+                <div><span>OYUN KONTROLLERİ</span><small><Keyboard size={12}/> {spec.kind === "slicer" ? "FARE / PARMAKLA KAYDIR" : "KLAVYE / DOKUNMATİK"}</small></div>
+                {spec.kind !== "slicer" && <div className="game-touch-pad">
                   <button onPointerDown={() => { inputRef.current.ArrowLeft = true; }} onPointerUp={() => { inputRef.current.ArrowLeft = false; }} onPointerLeave={() => { inputRef.current.ArrowLeft = false; }} aria-label="Sola git"><ArrowLeft size={17}/></button>
                   <button onPointerDown={() => { inputRef.current.ArrowUp = true; inputRef.current[" "] = true; }} onPointerUp={() => { inputRef.current.ArrowUp = false; inputRef.current[" "] = false; }} onPointerLeave={() => { inputRef.current.ArrowUp = false; inputRef.current[" "] = false; }} aria-label="Zıpla veya yukarı git"><ArrowUp size={17}/></button>
                   <button onPointerDown={() => { inputRef.current.ArrowDown = true; }} onPointerUp={() => { inputRef.current.ArrowDown = false; }} onPointerLeave={() => { inputRef.current.ArrowDown = false; }} aria-label="Aşağı git"><ArrowDown size={17}/></button>
                   <button onPointerDown={() => { inputRef.current.ArrowRight = true; }} onPointerUp={() => { inputRef.current.ArrowRight = false; }} onPointerLeave={() => { inputRef.current.ArrowRight = false; }} aria-label="Sağa git"><ArrowRight size={17}/></button>
-                </div>
+                </div>}
                 <div className="game-score-chip"><Trophy size={14}/><span>SKOR</span><b>{score}</b></div>
               </div>
               <div className="game-stage-footer">
@@ -380,6 +413,8 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     let obstacles = [], coins = [], bricks = [], ball = { x: 480, y: 330, vx: 4, vy: -4 };
     let paddle = { x: 430, y: 470, w: 110, h: 13 };
     let enemy = { x: 730, y: 260, r: 17 };
+    let slicerItems = [], sliceParticles = [], slashTrail = [], missedItems = 0, slicerCombo = 0, lastSliceFrame = -100;
+    const pointerState = { active: false, x: 0, y: 0, previousX: 0, previousY: 0 };
     const platforms = [{x:0,y:470,w:960,h:70},{x:205,y:380,w:145,h:14},{x:410,y:315,w:140,h:14},{x:635,y:365,w:135,h:14}];
     const setScore = value => {
       score = Math.max(0, Math.floor(value));
@@ -459,11 +494,95 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       glowRect(paddle.x,paddle.y,paddle.w,paddle.h,"#ff8a26");
       ctx.save();ctx.shadowColor=spec.accent_color;ctx.shadowBlur=22;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ball.x,ball.y,10,0,Math.PI*2);ctx.fill();ctx.restore();
     };
+    const drawSlicer = () => {
+      const floor = ctx.createLinearGradient(0,390,0,H);
+      floor.addColorStop(0,"#26343b");floor.addColorStop(1,"#0c151c");
+      ctx.fillStyle=floor;ctx.fillRect(0,390,W,150);
+      ctx.strokeStyle="rgba(255,255,255,.07)";ctx.lineWidth=2;
+      for(let x=-40;x<W+80;x+=90){ctx.beginPath();ctx.moveTo(x,390);ctx.lineTo(x+55,H);ctx.stroke();}
+      const fruitMode = /MEYVE|FRUIT/i.test(spec.world || "");
+      for(const item of slicerItems){
+        if(item.sliced)continue;
+        ctx.save();ctx.translate(item.x,item.y);ctx.rotate(item.rotation);
+        ctx.shadowColor=spec.player_color || "#f5b65c";ctx.shadowBlur=22;
+        if(fruitMode){
+          ctx.fillStyle=item.color || "#fb7185";ctx.beginPath();ctx.arc(0,0,item.radius,0,Math.PI*2);ctx.fill();
+          ctx.shadowBlur=0;ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=3;ctx.beginPath();ctx.arc(-7,-8,8,.2,2.6);ctx.stroke();
+          ctx.fillStyle="#70df83";ctx.fillRect(-2,-item.radius-7,5,12);
+        }else{
+          ctx.fillStyle="#b9783e";ctx.beginPath();ctx.roundRect(-item.radius*1.35,-item.radius*.72,item.radius*2.7,item.radius*1.44,item.radius*.65);ctx.fill();
+          ctx.shadowBlur=0;ctx.strokeStyle="#e8b875";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(-item.radius*1.22,-item.radius*.62,item.radius*2.44,item.radius*1.24,item.radius*.55);ctx.stroke();
+          ctx.strokeStyle="rgba(76,39,19,.65)";ctx.lineWidth=3;
+          for(let cut=-1;cut<=1;cut++){ctx.beginPath();ctx.moveTo(cut*13-4,-item.radius*.42);ctx.lineTo(cut*13+5,item.radius*.36);ctx.stroke();}
+          ctx.fillStyle="#f2c98e";ctx.fillRect(-item.radius*.65,-2,item.radius*1.3,3);
+        }
+        ctx.restore();
+      }
+      ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
+      for(const trail of slashTrail){
+        ctx.globalAlpha=Math.max(0,trail.life/10);
+        ctx.strokeStyle=spec.accent_color || "#8bfbff";ctx.lineWidth=8;ctx.shadowColor=spec.accent_color || "#8bfbff";ctx.shadowBlur=20;
+        ctx.beginPath();ctx.moveTo(trail.x1,trail.y1);ctx.lineTo(trail.x2,trail.y2);ctx.stroke();
+      }
+      ctx.restore();
+      for(const particle of sliceParticles){
+        ctx.save();ctx.globalAlpha=Math.max(0,particle.life/26);ctx.fillStyle=particle.color;ctx.shadowColor=particle.color;ctx.shadowBlur=12;
+        ctx.beginPath();ctx.arc(particle.x,particle.y,particle.size,0,Math.PI*2);ctx.fill();ctx.restore();
+      }
+      ctx.fillStyle="rgba(6,13,20,.78)";ctx.fillRect(20,78,320,48);
+      ctx.fillStyle=spec.accent_color || "#8bfbff";ctx.font="bold 14px Arial";ctx.fillText("KAYDIR VE DİLİMLE",36,98);
+      ctx.fillStyle="rgba(230,240,250,.68)";ctx.font="12px Arial";ctx.fillText("Fare veya parmağınla hedeflerin üzerinden geç",36,116);
+      ctx.textAlign="right";ctx.fillStyle="#f5c875";ctx.font="bold 14px Arial";ctx.fillText("KAÇAN: "+missedItems+"/5",W-28,78);ctx.textAlign="left";
+    };
+    const pointToSegmentDistance = (px,py,x1,y1,x2,y2) => {
+      const dx=x2-x1,dy=y2-y1,length=dx*dx+dy*dy;
+      if(!length)return Math.hypot(px-x1,py-y1);
+      const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/length));
+      return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+    };
+    const canvasPoint = event => {
+      const rect=canvas.getBoundingClientRect();
+      return {x:(event.clientX-rect.left)*(W/rect.width),y:(event.clientY-rect.top)*(H/rect.height)};
+    };
+    const handleSliceDown = event => {
+      if(kind!=="slicer")return;
+      event.preventDefault();
+      const point=canvasPoint(event);
+      pointerState.active=true;
+      pointerState.x=pointerState.previousX=point.x;
+      pointerState.y=pointerState.previousY=point.y;
+      try{canvas.setPointerCapture(event.pointerId);}catch{}
+    };
+    const handleSliceMove = event => {
+      if(kind!=="slicer"||!pointerState.active)return;
+      const point=canvasPoint(event);
+      slashTrail.push({x1:pointerState.previousX,y1:pointerState.previousY,x2:point.x,y2:point.y,life:10});
+      let slicedAny=false;
+      for(const item of slicerItems){
+        if(item.sliced)continue;
+        if(pointToSegmentDistance(item.x,item.y,pointerState.previousX,pointerState.previousY,point.x,point.y)<item.radius*.9){
+          item.sliced=true;
+          slicerCombo=frame-lastSliceFrame<24?slicerCombo+1:1;
+          lastSliceFrame=frame;
+          score+=10+Math.max(0,slicerCombo-1)*5;
+          slicedAny=true;
+          for(let i=0;i<10;i++){
+            const angle=Math.random()*Math.PI*2,force=1+Math.random()*4;
+            sliceParticles.push({x:item.x,y:item.y,vx:Math.cos(angle)*force,vy:Math.sin(angle)*force,size:2+Math.random()*3,life:26,color:i%2?(spec.accent_color||"#8bfbff"):"#f4c27a"});
+          }
+        }
+      }
+      if(slicedAny)onScoreRef.current(score);
+      pointerState.previousX=pointerState.x=point.x;
+      pointerState.previousY=pointerState.y=point.y;
+    };
+    const handleSliceUp = () => {pointerState.active=false;};
     const render = () => {
       drawBackground();
       if(kind==="runner")drawRunner();
       else if(kind==="platformer")drawPlatformer();
       else if(kind==="topdown")drawTopdown();
+      else if(kind==="slicer")drawSlicer();
       else drawBreakout();
       drawHud();
       if(!playingRef.current && !ended){
@@ -526,11 +645,28 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       if(bricks.every(brick=>!brick.alive))end("SEVİYE TAMAMLANDI");
       if(!ended)setScore(score);
     };
+    const updateSlicer = () => {
+      if(frame%54===0){
+        const radius=24+Math.random()*9;
+        slicerItems.push({x:110+Math.random()*740,y:H+24,radius,vx:(Math.random()-.5)*3.2,vy:-12-Math.random()*3,rotation:(Math.random()-.5)*.7,spin:(Math.random()-.5)*.08,sliced:false,color:["#fb7185","#facc15","#a3e635","#60a5fa"][Math.floor(Math.random()*4)]});
+      }
+      for(const item of slicerItems){
+        item.x+=item.vx;item.y+=item.vy;item.vy+=.19;item.rotation+=item.spin;
+        if(item.y>H+52&&!item.sliced){item.sliced=true;missedItems+=1;}
+      }
+      slicerItems=slicerItems.filter(item=>!item.sliced);
+      for(const particle of sliceParticles){particle.x+=particle.vx;particle.y+=particle.vy;particle.vy+=.12;particle.life-=1;}
+      sliceParticles=sliceParticles.filter(particle=>particle.life>0);
+      for(const trail of slashTrail)trail.life-=1;
+      slashTrail=slashTrail.filter(trail=>trail.life>0);
+      if(missedItems>=5)end("DİLİMLEME TURU BİTTİ");
+    };
     const update = () => {
       frame++;
       if(kind==="runner")updateRunner();
       else if(kind==="platformer")updatePlatformer();
       else if(kind==="topdown")updateTopdown();
+      else if(kind==="slicer")updateSlicer();
       else updateBreakout();
     };
     const keyDown = event => {
@@ -541,6 +677,10 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     const keyUp = event => { keys[event.key]=false; };
     window.addEventListener("keydown",keyDown,{passive:false});
     window.addEventListener("keyup",keyUp);
+    canvas.addEventListener("pointerdown",handleSliceDown);
+    canvas.addEventListener("pointermove",handleSliceMove);
+    canvas.addEventListener("pointerup",handleSliceUp);
+    canvas.addEventListener("pointercancel",handleSliceUp);
     const loop = () => {
       if(playingRef.current&&!ended)update();
       render();
@@ -552,6 +692,10 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       window.cancelAnimationFrame(raf);
       window.removeEventListener("keydown",keyDown);
       window.removeEventListener("keyup",keyUp);
+      canvas.removeEventListener("pointerdown",handleSliceDown);
+      canvas.removeEventListener("pointermove",handleSliceMove);
+      canvas.removeEventListener("pointerup",handleSliceUp);
+      canvas.removeEventListener("pointercancel",handleSliceUp);
       for(const key of Object.keys(keys))keys[key]=false;
     };
   }, [spec, restartToken, inputRef]);
