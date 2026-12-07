@@ -5,3 +5,4 @@ asyncpg>=0.30,<1
 pwdlib[argon2]>=0.2.1,<1
 PyJWT>=2.10,<3
 python-multipart>=0.0.20,<1
+pyflakes>=3.2,<4
