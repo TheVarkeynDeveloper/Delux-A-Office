@@ -1871,3 +1871,25 @@ body{
   color:#eac0ff;
   background:linear-gradient(145deg,#52216c,#23112e);
 }
+
+
+/* TOOLLAR HUB — purple environment cards */
+.workspace-section-tools-platform .workspace-section-card{
+  border-color:#704092;
+  background:
+    radial-gradient(ellipse at 100% 0%,#9b45d326,transparent 48%),
+    linear-gradient(145deg,#21112d,#100b17 82%);
+}
+.workspace-section-tools-platform .workspace-section-card:hover{
+  border-color:#d276ff;
+  box-shadow:0 0 24px #b34be52b,0 15px 36px #0007;
+}
+.workspace-section-tools-platform .workspace-section-icon{
+  border-color:#b45bdd;
+  color:#f0cfff;
+  background:linear-gradient(145deg,#622a80,#291338);
+  box-shadow:0 0 18px #b34be53b;
+}
+.workspace-section-tools-platform .workspace-section-card button{
+  color:#e8b4ff;
+}
