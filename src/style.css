@@ -2399,11 +2399,11 @@ body{
   padding:2px;border:1px solid transparent;border-radius:15px;
   background:
     linear-gradient(145deg,#0b0d16,#0b0d16) padding-box,
-    linear-gradient(90deg,#54f5ff,#6487ff,#bd68ff,#ff69c8,#65ffd0,#54f5ff) border-box;
-  background-size:100% 100%,300% 100%;
+    linear-gradient(90deg,#ff003c,#ff7a00,#ffe600,#35ff3b,#00eaff,#245bff,#a000ff,#ff00b8,#ff003c) border-box;
+  background-size:100% 100%,260% 100%;
   background-position:0 0,0% 50%;
-  animation:home-frame-colors 8s linear infinite;
-  box-shadow:0 0 18px #688aff20,0 0 34px #688aff12,0 18px 42px #0005;
+  animation:home-frame-colors 2s linear infinite;
+  box-shadow:0 0 18px #ff00b855,0 0 34px #00eaff33,0 18px 42px #0005;
 }
 .home-nav-grid:before,.home-nav-grid:after{content:none!important;display:none!important}
 .home-nav-card{
@@ -2464,7 +2464,7 @@ body{
   box-shadow:inset 0 1px #ffffff0b,0 0 18px #6d8cff12;
 }
 .home-footnote svg{color:#77eaff}
-@keyframes home-frame-colors{to{background-position:0 0,300% 50%}}
+@keyframes home-frame-colors{to{background-position:0 0,260% 50%}}
 @keyframes home-spectrum-flow{to{background-position:0 220%}}
 @keyframes home-spectrum-text{to{background-position:260% center}}
 @media(prefers-reduced-motion:reduce){
