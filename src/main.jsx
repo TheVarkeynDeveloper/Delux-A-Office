@@ -306,9 +306,24 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [introProgress, setIntroProgress] = useState(1);
+  const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    let value = 1;
+    const timer = window.setInterval(() => {
+      value = Math.min(100, value + 1);
+      setIntroProgress(value);
+      if (value >= 100) {
+        window.clearInterval(timer);
+        window.setTimeout(() => setIntroDone(true), 420);
+      }
+    }, 22);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -446,6 +461,20 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       <span>BLACK / CRIMSON / ULTRAVIOLET</span>
       <span>SECURE ACCESS ENVIRONMENT <i/></span>
     </footer>
+    {!introDone && <div className="entry-boot-overlay" role="status" aria-live="polite">
+      <div className="entry-boot-card">
+        <div className="entry-boot-orbit entry-boot-orbit-a"/>
+        <div className="entry-boot-orbit entry-boot-orbit-b"/>
+        <div className="entry-boot-logo"><Terminal size={30}/></div>
+        <div className="entry-boot-kicker"><i/> DELUX SYSTEM INITIALIZATION <i/></div>
+        <h2>DELUX <em>HACK TOOLS</em></h2>
+        <p>GÜVENLİ ERİŞİM ARAYÜZÜ BAŞLATILIYOR</p>
+        <div className="entry-boot-progress-head"><span>BOOT SEQUENCE</span><b>{introProgress}%</b></div>
+        <div className="entry-boot-track"><span style={{width: introProgress + "%"}}/></div>
+        <div className="entry-boot-status"><span><i/> CORE MODULES</span><b>{introProgress < 34 ? "INITIALIZING" : introProgress < 68 ? "SYNCHRONIZING" : introProgress < 100 ? "FINALIZING" : "READY"}</b></div>
+        <div className="entry-boot-spectrum"/>
+      </div>
+    </div>}
   </main>;
 }
 
