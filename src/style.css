@@ -2296,3 +2296,44 @@ body{
   .support-new-ticket-panel:after,.support-new-ticket-panel .support-form-hero:after,
   .support-new-ticket-panel .support-compose-ticket{animation:none!important}
 }
+
+
+/* DELUX SUPPORT CENTER — amber theme for the normal overview */
+.support-page .support-team-panel{
+  border-color:#8a4b28;
+  background:radial-gradient(ellipse at 96% 0%,#ff8a321c,transparent 40%),linear-gradient(145deg,#24150e,#100b08 78%);
+  box-shadow:inset 0 1px #ffffff0b,0 13px 32px #0005,0 0 22px #ff7b2410;
+}
+.support-page .support-team-panel:before{background:linear-gradient(180deg,#ffd09a,#ff8a32,#8e3e19);box-shadow:0 0 16px #ff8a3280}
+.support-page .support-team-kicker,.support-page .support-team-foot svg{color:#ffb36f}
+.support-page .support-team-header h2 i{color:#ffad61;text-shadow:0 0 15px #ff8a324a}
+.support-page .support-team-demo{border-color:#96542d;background:#2a180e;color:#ffd0a0}
+.support-page .support-team-demo i{background:#ff9a3c;box-shadow:0 0 9px #ff9a3c}
+.support-page .support-team-member{border-color:#57351f;background:linear-gradient(130deg,#2a1a10,#140d09)}
+.support-page .support-team-avatar{border-color:#b96b37;background:radial-gradient(circle at 35% 25%,#a96232,#482511 68%);color:#fff0df;box-shadow:inset 0 0 13px #ffd0a020,0 0 14px #ff8a321c}
+.support-page .support-team-avatar i{border-color:#1b100a}
+.support-page .support-team-foot{border-top-color:#56331e}
+.support-page .support-toolbar-kicker{color:#ffad61}
+.support-page .support-toolbar h2 small{color:#c08a61}
+.support-page .support-new-button{border-color:#ff9a3c!important;background:linear-gradient(110deg,#ffad55,#f16b24)!important;color:#211006!important;box-shadow:0 0 18px #ff852e40!important}
+.support-page .support-new-button:hover{box-shadow:0 0 25px #ff852e70!important;filter:brightness(1.08)}
+.support-page .support-ticket-list,.support-page .support-thread-panel:not(.support-new-ticket-panel){
+  border-color:#57351f;background:linear-gradient(145deg,#1d130d,#0d0907 80%);
+}
+.support-page .support-list-head{border-bottom-color:#4b2c19;color:#f2c49c}
+.support-page .support-list-head button{color:#ffad61}
+.support-page .support-ticket-item{border-bottom-color:#382316}
+.support-page .support-ticket-item:hover,.support-page .support-ticket-item.is-selected{background:linear-gradient(100deg,#39200f,#1a100a)}
+.support-page .support-ticket-item.is-selected{box-shadow:inset 2px 0 #ff9a3c}
+.support-page .support-ticket-copy em{color:#c08a61}
+.support-page .support-item-unread{background:#713512;color:#ffe2c6}
+.support-page .support-placeholder-icon,.support-page .support-thread-icon{
+  border-color:#b96831;background:linear-gradient(145deg,#6b3518,#2c160b);color:#ffe0c2;box-shadow:0 0 17px #ff8a322e;
+}
+.support-page .support-placeholder>b{color:#fff1e4}
+.support-page .support-placeholder>p{color:#c0a18a}
+.support-page .support-privacy svg{color:#ffad61}
+.support-page .support-error{border-color:#9b4b31;background:#2a130d;color:#ffc0a8}
+@media(max-width:760px){
+  .support-page .support-team-grid{grid-template-columns:1fr}
+}
