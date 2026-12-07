@@ -3,34 +3,52 @@
 Turkish-first, defensive and local-first tool platform.
 
 ## Working modules
-- HIRA SENTINEL: bounded, read-only HTTP GET inspection of security headers and TLS details for public URLs the operator owns or is authorized to assess.
-- HTTP Header Inspector: selected response header inspection, using the same restricted GET endpoint.
-- Local Network Notes: manual device inventory stored only in browser local storage. No network discovery.
-- FPS Overlay Demo: measures this page's animation-frame rate only; it is not an overlay for other applications.
-- Crosshair Studio: browser preview and PNG export.
-- Mod Organizer: local mod list and notes; does not download or modify game files.
+- **HIRA SENTINEL:** bounded, read-only HTTP GET inspection of security headers and TLS details for public URLs the operator owns or is authorized to assess.
+- **HTTP Header Inspector:** selected response header inspection using the same restricted GET endpoint.
+- **Local Network Notes:** manual device inventory stored only in browser local storage. No network discovery.
+- **FPS Overlay Demo:** measures this page's animation-frame rate only; it is not an overlay for other applications.
+- **Crosshair Studio:** browser preview and PNG export.
+- **Mod Organizer:** local mod list and notes; it does not download or modify game files.
 
 ## Stack
 - Frontend: React + Vite
 - API: FastAPI + aiohttp
-- Hosting: Render static site + free web service
+- Database: Neon Postgres
+- Hosting: Render static site + web service
 
 ## Local development
+
 Frontend:
-\`npm install\`
-\`npm run dev\`
+```bash
+npm install
+npm run dev
+```
 
 API:
-\`python -m venv .venv\`
-\`pip install -r backend/requirements.txt\`
-\`uvicorn backend.main:app --reload\`
+```bash
+python -m venv .venv
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload
+```
 
 ## API configuration
-Set \`VITE_API_BASE_URL\` on the static-site build to the API service origin. If omitted, the app uses \`https://deluxhacktools-api.onrender.com\`.
+- `VITE_API_BASE_URL`: frontend build-time API origin. If omitted, the app uses the Render API URL.
+- `DATABASE_URL`: Neon Postgres connection string.
+- `JWT_SECRET`: random secret with at least 40 characters.
+- `FRONTEND_ORIGIN`: exact frontend origin, for example `https://deluxhacktools.onrender.com`.
+- `COOKIE_SECURE=true`: secure, HttpOnly session cookie over HTTPS.
+
+The browser sends an authenticated JSON POST to the inspection API. The API then makes only bounded GET requests to the submitted public target. It does not submit forms, log in, crawl, scan ports, or read response bodies.
+
+## Accounts and roles
+- Public registration creates **member** accounts only.
+- VIP, Admin, and Developer roles must be provisioned by the owner; users cannot grant themselves elevated roles.
+- Role-specific management dashboards, billing, email verification, and password-reset workflows are not part of this release.
+- Two-factor authentication and CAPTCHA are intentionally disabled in this version.
 
 ## Safety and privacy
-- API requests use GET only, no login, no form submission, no crawling, no port scanning, and no response-body download.
-- The API rejects private, local, non-global IP targets and non-standard ports, validates redirect destinations, and applies per-IP rate limiting.
-- Local tool records remain in browser local storage unless exported by the user.
-- No account, admin, VIP, payment, or server-side user database is enabled in this version.
+- The inspection endpoint requires an authenticated session and explicit authorization confirmation.
+- Private/local IP ranges, non-standard ports, and unsafe redirect destinations are rejected.
+- Passwords are stored as Argon2 hashes; browser sessions use signed, HttpOnly cookies.
+- Local tool records remain in browser local storage unless the user exports them.
 - Never commit API keys, credentials, or private user data.
