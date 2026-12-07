@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import SpeedTest from "@cloudflare/speedtest";
 import {
   Activity, AlertCircle, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
@@ -697,15 +696,16 @@ function IpIntelligence({ notify }) {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 12000);
     try {
-      // GeoJS detects the public IP of the visitor making this browser request.
-      const response = await fetch("https://get.geojs.io/v1/ip/geo.json", {
+      // The Delux API proxies provider requests server-side to avoid browser VPN/CORS failures.
+      const response = await fetch(API_BASE + "/api/v1/network/ip", {
         method: "GET",
+        credentials: "include",
         headers: { "Accept": "application/json" },
         cache: "no-store",
         signal: controller.signal
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(`IP servisi yanıt vermedi (${response.status}).`);
+      if (!response.ok) throw new Error(result.detail || `IP servisi yanıt vermedi (${response.status}).`);
       if (!result.ip) throw new Error("IP bilgisi sağlayıcıdan alınamadı.");
       const now = Date.now();
       setData(result);
@@ -884,107 +884,133 @@ function NetworkSpeedTest() {
   const [stage, setStage] = useState("HAZIR");
   const [result, setResult] = useState(null);
   const [warning, setWarning] = useState("");
-  const engineRef = useRef(null);
 
-  useEffect(() => () => {
-    try { engineRef.current?.pause(); } catch {
-      // Ignore teardown errors if a test was already finished.
+  const mbps = (bytes, milliseconds) => milliseconds > 0 ? (bytes * 8 / (milliseconds / 1000) / 1e6) : 0;
+  const makePayload = size => {
+    const payload = new Uint8Array(size);
+    if (window.crypto?.getRandomValues) {
+      for (let offset = 0; offset < size; offset += 65536) {
+        window.crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, size)));
+      }
+    } else {
+      for (let i = 0; i < size; i += 1) payload[i] = Math.floor(Math.random() * 256);
     }
-  }, []);
+    return payload;
+  };
 
-  function startSpeedTest() {
+  async function timedFetch(url, options = {}) {
+    const started = performance.now();
+    const response = await fetch(url, {
+      cache: "no-store",
+      credentials: "include",
+      ...options
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.detail || `Delux hız API'si yanıt vermedi (${response.status}).`);
+    }
+    return { response, elapsed: performance.now() - started };
+  }
+
+  async function startSpeedTest() {
+    if (running) return;
     setResult(null);
     setWarning("");
-    setStage("TEST BAŞLATILIYOR");
+    setStage("API BAĞLANTISI KONTROL EDİLİYOR");
     setRunning(true);
-
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 75000);
     try {
-      const engine = new SpeedTest({
-        autoStart: false,
-        abortTestDuration: 60000,
-        abortRequestDuration: 15000,
-        bandwidthFinishRequestDuration: 900,
-        measurements: [
-          { type: "latency", numPackets: 6 },
-          { type: "download", bytes: 1e6, count: 2, bypassMinDuration: true },
-          { type: "latency", numPackets: 10 },
-          { type: "download", bytes: 1e6, count: 3 },
-          { type: "download", bytes: 1e7, count: 2 },
-          { type: "upload", bytes: 2.5e5, count: 2 },
-          { type: "upload", bytes: 1e6, count: 2 },
-          { type: "upload", bytes: 5e6, count: 1 }
-        ]
-      });
-      engineRef.current = engine;
-
-      engine.onResultsChange = event => {
-        const labels = {
-          latency: "GECİKME ÖLÇÜLÜYOR",
-          download: "DOWNLOAD ÖLÇÜLÜYOR",
-          upload: "UPLOAD ÖLÇÜLÜYOR",
-          packetLoss: "PAKET KAYBI ÖLÇÜMÜ"
-        };
-        if (event?.type && labels[event.type]) setStage(labels[event.type]);
-      };
-      engine.onRunningChange = active => setRunning(Boolean(active));
-      engine.onError = (message, status) => {
-        setWarning(status ? `${message} (HTTP ${status})` : String(message));
-      };
-      engine.onFinish = results => {
-        const read = method => {
-          try {
-            const value = results?.[method]?.();
-            return typeof value === "number" && Number.isFinite(value) ? value : null;
-          } catch {
-            return null;
-          }
-        };
-        const points = method => {
-          try {
-            const value = results?.[method]?.();
-            return Array.isArray(value) ? value : [];
-          } catch {
-            return [];
-          }
-        };
-        const downloadPoints = points("getDownloadBandwidthPoints");
-        const uploadPoints = points("getUploadBandwidthPoints");
-        const bytes = [...downloadPoints, ...uploadPoints].reduce((sum, point) => sum + Number(point.transferSize || point.bytes || 0), 0);
-        setResult({
-          download: read("getDownloadBandwidth"),
-          upload: read("getUploadBandwidth"),
-          latency: read("getUnloadedLatency"),
-          jitter: read("getUnloadedJitter"),
-          loadedDownloadLatency: read("getDownLoadedLatency"),
-          loadedUploadLatency: read("getUpLoadedLatency"),
-          duration: read("getTotalDurationMs"),
-          bytes
+      const pingSamples = [];
+      for (let i = 0; i < 4; i += 1) {
+        setStage(`PING ÖLÇÜLÜYOR · ${i + 1}/4`);
+        const { elapsed } = await timedFetch(API_BASE + "/api/v1/network/ping?run=" + Date.now() + "-" + i, {
+          method: "GET",
+          signal: controller.signal
         });
-        setStage("TEST TAMAMLANDI");
-        setRunning(false);
-      };
-      engine.play();
+        pingSamples.push(elapsed);
+      }
+
+      const downloadBytes = 4 * 1024 * 1024;
+      const uploadBytes = 2 * 1024 * 1024;
+      let totalDownloadBytes = 0;
+      let totalDownloadMs = 0;
+      for (let i = 0; i < 2; i += 1) {
+        setStage(`DOWNLOAD ÖLÇÜLÜYOR · ${i + 1}/2`);
+        const started = performance.now();
+        const response = await fetch(
+          API_BASE + "/api/v1/network/speed/download?size=" + downloadBytes + "&run=" + Date.now() + "-" + i,
+          { method: "GET", credentials: "include", cache: "no-store", signal: controller.signal }
+        );
+        if (!response.ok) {
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.detail || `İndirme testi başarısız (${response.status}).`);
+        }
+        const data = await response.arrayBuffer();
+        totalDownloadBytes += data.byteLength;
+        totalDownloadMs += performance.now() - started;
+      }
+
+      let totalUploadBytes = 0;
+      let totalUploadMs = 0;
+      for (let i = 0; i < 2; i += 1) {
+        setStage(`UPLOAD ÖLÇÜLÜYOR · ${i + 1}/2`);
+        const payload = makePayload(uploadBytes);
+        const started = performance.now();
+        const response = await fetch(API_BASE + "/api/v1/network/speed/upload?run=" + Date.now() + "-" + i, {
+          method: "POST",
+          credentials: "include",
+          cache: "no-store",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: payload,
+          signal: controller.signal
+        });
+        const elapsed = performance.now() - started;
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.detail || `Yükleme testi başarısız (${response.status}).`);
+        const accepted = Number(body.received_bytes);
+        if (!accepted || accepted !== payload.byteLength) throw new Error("Yükleme verisi sunucuya eksiksiz ulaşmadı.");
+        totalUploadBytes += accepted;
+        totalUploadMs += elapsed;
+      }
+
+      const sortedPing = [...pingSamples].sort((a,b) => a-b);
+      const ping = (sortedPing[1] + sortedPing[2]) / 2;
+      const jitter = pingSamples.slice(1).reduce((sum, value, index) => sum + Math.abs(value - pingSamples[index]), 0) / Math.max(1, pingSamples.length - 1);
+      setResult({
+        download: mbps(totalDownloadBytes, totalDownloadMs),
+        upload: mbps(totalUploadBytes, totalUploadMs),
+        latency: ping,
+        jitter,
+        loadedDownloadLatency: null,
+        loadedUploadLatency: null,
+        bytes: totalDownloadBytes + totalUploadBytes,
+        duration: totalDownloadMs + totalUploadMs + pingSamples.reduce((a,b) => a+b,0),
+        server: "Delux API / Render"
+      });
+      setStage("TEST TAMAMLANDI");
     } catch (err) {
+      setWarning(err.name === "AbortError"
+        ? "Test zaman aşımına uğradı. Bağlantı veya VPN testi engelliyor olabilir."
+        : (err.message || "Hız testi tamamlanamadı."));
+      setStage("TEST BAŞARISIZ");
+    } finally {
+      window.clearTimeout(timeout);
       setRunning(false);
-      setStage("TEST BAŞLATILAMADI");
-      setWarning(err.message || "Hız testi başlatılamadı.");
     }
   }
 
-  const speed = value => value == null ? "Ölçülemedi" : (value / 1000000).toFixed(2) + " Mbps";
-  const latency = value => value == null ? "Ölçülemedi" : value.toFixed(1) + " ms";
-  const volume = bytes => {
-    if (!bytes) return "—";
-    return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : (bytes / 1e3).toFixed(0) + " KB";
-  };
+  const speed = value => value == null ? "—" : value.toFixed(2) + " Mbps";
+  const latency = value => value == null ? "—" : value.toFixed(1) + " ms";
+  const volume = bytes => !bytes ? "—" : (bytes / 1e6).toFixed(1) + " MB";
 
   return <section className="ip-speedtest">
     <div className="ip-speedtest-heading">
-      <div><span className="eyebrow">CLOUDFLARE EDGE / REAL TRANSFER TEST</span><h3>İnternet hız testi</h3><p>Gerçek indirme ve yükleme trafiğiyle ölçüm yapar.</p></div>
+      <div><span className="eyebrow">DELUX API / REAL TRANSFER TEST</span><h3>İnternet hız testi</h3><p>Delux API düğümüne gerçek indirme ve yükleme trafiği gönderir.</p></div>
       <span className={"ip-speedtest-status " + (running ? "is-testing" : result ? "is-done" : "")}><i/>{running ? "TEST ÇALIŞIYOR" : result ? "TAMAMLANDI" : "BEKLEMEDE"}</span>
     </div>
     <div className="ip-speedtest-action">
-      <p>Test sırasında en fazla yaklaşık 33 MB veri aktarılır. Sonuçlar internet hattına, Wi-Fi sinyaline, cihaza ve Cloudflare bağlantı noktasına göre değişebilir.</p>
+      <p>Test başına yaklaşık 12.6 MB veri aktarılır: 8.4 MB indirme ve 4.2 MB yükleme. Sonuç, cihazın Delux sunucusuna olan bağlantısını ölçer; genel ISS hattı için yaklaşık göstergedir.</p>
       <button className="ip-speedtest-button" onClick={startSpeedTest} disabled={running}>
         {running ? <><RefreshCw className="spin" size={14}/> {stage}</> : <><Activity size={15}/> {result ? "YENİDEN TEST ET" : "HIZ TESTİNİ BAŞLAT"}</>}
       </button>
@@ -994,15 +1020,16 @@ function NetworkSpeedTest() {
     {result && <div className="ip-speedtest-results">
       <div className="ip-speed-metric ip-speed-download"><Download size={17}/><small>DOWNLOAD</small><strong>{speed(result.download)}</strong></div>
       <div className="ip-speed-metric ip-speed-upload"><Upload size={17}/><small>UPLOAD</small><strong>{speed(result.upload)}</strong></div>
-      <div className="ip-speed-metric"><Activity size={17}/><small>IDLE PING</small><strong>{latency(result.latency)}</strong></div>
+      <div className="ip-speed-metric"><Activity size={17}/><small>API PING</small><strong>{latency(result.latency)}</strong></div>
       <div className="ip-speed-metric"><Activity size={17}/><small>JITTER</small><strong>{latency(result.jitter)}</strong></div>
       <div className="ip-speed-metric"><Download size={17}/><small>DOWNLOAD PING</small><strong>{latency(result.loadedDownloadLatency)}</strong></div>
       <div className="ip-speed-metric"><Upload size={17}/><small>UPLOAD PING</small><strong>{latency(result.loadedUploadLatency)}</strong></div>
-      <div className="ip-speed-extra"><span>Aktarılan veri <b>{volume(result.bytes)}</b></span><span>Test süresi <b>{result.duration == null ? "—" : (result.duration / 1000).toFixed(1) + " sn"}</b></span><span>Ölçüm ağı <b>Cloudflare Edge</b></span></div>
+      <div className="ip-speed-extra"><span>Aktarılan veri <b>{volume(result.bytes)}</b></span><span>Test süresi <b>{(result.duration / 1000).toFixed(1)} sn</b></span><span>Ölçüm noktası <b>{result.server}</b></span></div>
     </div>}
-    <p className="ip-speed-disclosure"><ShieldCheck size={14}/> Hız testi yalnızca sen başlattığında çalışır. Test trafiği Cloudflare sunucularına gider; Cloudflare ölçüm sonuçlarını toplu bağlantı kalitesi analizlerinde kullanabileceğini belirtir.</p>
+    <p className="ip-speed-disclosure"><ShieldCheck size={14}/> Test yalnızca sen başlattığında çalışır. Yükleme verisi sunucuda kaydedilmez; hız testi sonucu bu oturumda görüntülenir.</p>
   </section>;
 }
+
 
 function TrafficAwarenessDemo() {
   const [step, setStep] = useState(0);
