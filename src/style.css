@@ -4242,3 +4242,55 @@ body{
 @media(prefers-reduced-motion:reduce){
   .sidebar .nav-link.nav-vip-hub{animation:none!important}
 }
+
+
+/* VIP CATEGORY LOCK CARD — matching neon-gold VIP hub */
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-card{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(255,215,76,.62)!important;
+  background:
+    radial-gradient(ellipse at 88% 0%,rgba(255,207,48,.20),transparent 47%),
+    radial-gradient(ellipse at 6% 100%,rgba(255,184,28,.09),transparent 48%),
+    linear-gradient(145deg,#26200f 0%,#171a20 78%)!important;
+  box-shadow:inset 0 1px rgba(255,244,184,.10),inset 0 0 32px rgba(255,203,40,.07),
+    0 16px 42px rgba(0,0,0,.30),0 0 18px rgba(255,202,38,.15)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-card:before{
+  height:2px!important;
+  background:linear-gradient(90deg,transparent,#fff0a1 20%,#ffd943 55%,#ffb91c 78%,transparent)!important;
+  box-shadow:0 0 9px rgba(255,219,83,.85),0 0 18px rgba(255,190,26,.40)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-emblem{
+  color:#fff0a0!important;
+  border-color:rgba(255,226,105,.78)!important;
+  background:linear-gradient(145deg,rgba(255,221,75,.28),rgba(255,174,17,.10))!important;
+  box-shadow:0 0 18px rgba(255,211,55,.30),inset 0 0 14px rgba(255,235,132,.12)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-kicker{
+  color:#ffe16b!important;
+  text-shadow:0 0 9px rgba(255,213,65,.60)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-card h2{
+  color:#fff1ab!important;
+  text-shadow:0 0 8px rgba(255,218,85,.38),0 0 18px rgba(255,188,25,.20)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-card p{
+  color:#d0c6a8!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-foot{
+  border-top-color:rgba(255,215,76,.30)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-foot>span{
+  color:#ffe078!important;
+  text-shadow:0 0 7px rgba(255,211,68,.38)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-foot button{
+  color:#fff1a6!important;
+  border:1px solid rgba(255,222,98,.70)!important;
+  background:linear-gradient(110deg,#594416,#312719)!important;
+  box-shadow:inset 0 0 12px rgba(255,225,93,.08),0 0 12px rgba(255,203,44,.18)!important;
+}
+.workspace-section-page[class*="workspace-section-vip-"] .vip-lock-foot button:hover{
+  border-color:#fff0a0!important;
+  box-shadow:inset 0 0 15px rgba(255,225,93,.13),0 0 17px rgba(255,203,44,.32)!important;
+}
