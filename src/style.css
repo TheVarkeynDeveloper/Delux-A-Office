@@ -4920,3 +4920,30 @@ body{
 .public-anon-shell{min-height:100vh;padding:24px 14px 48px;background:radial-gradient(ellipse at 50% -10%,rgba(255,119,28,.12),transparent 48%),#090b10;display:flex;justify-content:center;align-items:flex-start}
 .public-anon-shell .anon-page{width:min(100%,1050px);margin:0 auto}
 .anon-public-note{padding:15px 18px;border-top:1px solid #ff963526;background:#ff8a320b;color:#ffbd83;text-align:center;font-size:11px;letter-spacing:.08em;line-height:1.7}
+
+
+/* Anonymous chat connection boot screen */
+.anon-connect-screen{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;min-height:min(76vh,760px);overflow:hidden;border:1px solid #ff96352b;border-radius:24px;background:radial-gradient(ellipse at 50% 38%,#ff842019,transparent 42%),radial-gradient(ellipse at 50% 100%,#5a1c0b22,transparent 48%),#090b10;color:#fff0e2}
+.anon-connect-grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#ff9a4010 1px,transparent 1px),linear-gradient(90deg,#ff9a4010 1px,transparent 1px);background-size:38px 38px;mask-image:radial-gradient(ellipse at center,#000 12%,transparent 78%);animation:anonGridDrift 14s linear infinite}
+.anon-connect-card{width:min(100% - 36px,510px);padding:clamp(25px,6vw,48px);border:1px solid #ff9a4a42;border-radius:22px;background:linear-gradient(145deg,#1b1514eF,#0c1119f2);box-shadow:0 22px 80px #0009,0 0 42px #ff7a1b13,inset 0 1px #fff1;text-align:center}
+.anon-connect-symbol{position:relative;display:grid;place-items:center;width:76px;height:76px;margin:0 auto 25px;border:1px solid #ff9a4a88;border-radius:22px;color:#ffad65;background:#ff8a3215;box-shadow:0 0 28px #ff8a3233,inset 0 0 22px #ff8a321b;animation:anonConnectPulse 1.7s ease-in-out infinite}
+.anon-connect-symbol span{position:absolute;right:8px;bottom:8px;width:10px;height:10px;border-radius:50%;background:#53f0a5;box-shadow:0 0 12px #53f0a5}
+.anon-connect-overline{color:#d49a6d;font:800 9px ui-monospace,monospace;letter-spacing:2.4px}
+.anon-connect-overline i{display:inline-block;width:5px;height:5px;margin:0 8px 1px;border-radius:50%;background:#53e9a1;box-shadow:0 0 8px #53e9a1}
+.anon-connect-card h2{margin:18px 0 10px;color:#fff0e2;font-size:clamp(23px,5vw,34px);line-height:1.22;letter-spacing:.07em}
+.anon-connect-card h2 em{color:#ff9a43;font-style:normal;text-shadow:0 0 20px #ff812d66}
+.anon-connect-card p{margin:0 auto 30px;color:#b99f8d;font-size:12px;line-height:1.7}
+.anon-connect-progress-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;color:#b99f8d;font:800 9px ui-monospace,monospace;letter-spacing:1px}
+.anon-connect-progress-head b{color:#ffb36f;font-size:16px;letter-spacing:0}
+.anon-connect-track{height:8px;overflow:hidden;border:1px solid #ff96352d;border-radius:20px;background:#ffffff0b;box-shadow:inset 0 1px 4px #0008}
+.anon-connect-track span{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#b94b16,#ff9a43 65%,#ffe0a7);box-shadow:0 0 16px #ff812077;transition:width .12s linear}
+.anon-connect-status{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:17px;color:#d8a982;font:800 9px ui-monospace,monospace;letter-spacing:1px}
+.anon-connect-status i{width:6px;height:6px;border-radius:50%;background:#55e9a3;box-shadow:0 0 9px #55e9a3;animation:anonPulse .8s infinite}
+.anon-connect-points{display:flex;justify-content:center;gap:7px;margin-top:25px}
+.anon-connect-points span{width:4px;height:4px;border-radius:50%;background:#ff9a43;box-shadow:0 0 8px #ff9a43;animation:anonConnectDots 1s infinite}
+.anon-connect-points span:nth-child(2){animation-delay:.16s}.anon-connect-points span:nth-child(3){animation-delay:.32s}
+.anon-connect-footer{position:absolute;bottom:18px;color:#6e625a;font:700 8px ui-monospace,monospace;letter-spacing:1.8px}.anon-connect-footer b{color:#ff9a43;margin:0 7px}
+@keyframes anonGridDrift{to{background-position:38px 38px}}
+@keyframes anonConnectPulse{50%{transform:translateY(-4px);box-shadow:0 0 38px #ff8a3255,inset 0 0 24px #ff8a3228}}
+@keyframes anonConnectDots{50%{opacity:.25;transform:translateY(-3px)}}
+@media(max-width:600px){.anon-connect-screen{min-height:70vh}.anon-connect-card{padding:30px 20px}}
