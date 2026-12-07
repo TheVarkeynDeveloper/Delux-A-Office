@@ -939,8 +939,16 @@ function NetworkSpeedTest() {
             return null;
           }
         };
-        const downloadPoints = read("getDownloadBandwidthPoints") || [];
-        const uploadPoints = read("getUploadBandwidthPoints") || [];
+        const points = method => {
+          try {
+            const value = results?.[method]?.();
+            return Array.isArray(value) ? value : [];
+          } catch {
+            return [];
+          }
+        };
+        const downloadPoints = points("getDownloadBandwidthPoints");
+        const uploadPoints = points("getUploadBandwidthPoints");
         const bytes = [...downloadPoints, ...uploadPoints].reduce((sum, point) => sum + Number(point.transferSize || point.bytes || 0), 0);
         setResult({
           download: read("getDownloadBandwidth"),
