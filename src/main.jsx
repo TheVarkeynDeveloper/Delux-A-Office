@@ -186,7 +186,7 @@ function App() {
     ["epic-games", "EPIC GAMES", Gamepad2],
     ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
-    ["other-games", "OTHER GAMES", Gamepad2]
+    ["other-games", "OTHER GAMES", Gamepad2],
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
