@@ -137,6 +137,24 @@ async def report_message(message_id: int, body: ReportBody, request: Request, us
     return {"reported": True}
 
 
+
+@router.get("/admin/audit")
+async def admin_audit(limit: int = Query(100, ge=1, le=300), user=Depends(current_user)):
+    if user["role"] not in {"admin", "developer"}:
+        raise HTTPException(status_code=403, detail="Bu kayıtları yalnızca yönetim ekibi görebilir.")
+    rows = await _db().fetch(
+        """SELECT id, actor_user_id, actor_username, action, message_id, target_user_id, details, created_at
+           FROM public.anon_chat_audit ORDER BY created_at DESC LIMIT $1""",
+        limit
+    )
+    return {"audit": [{
+        "id": r["id"], "actor_user_id": str(r["actor_user_id"]),
+        "actor_username": r["actor_username"], "action": r["action"],
+        "message_id": r["message_id"],
+        "target_user_id": str(r["target_user_id"]) if r["target_user_id"] else None,
+        "details": r["details"], "created_at": r["created_at"].isoformat()
+    } for r in rows]}
+
 @router.get("/admin/reports")
 async def admin_reports(limit: int = Query(100, ge=1, le=300), user=Depends(current_user)):
     if user["role"] not in {"admin", "developer"}:
@@ -164,15 +182,16 @@ async def admin_logs(limit: int = Query(100, ge=1, le=300), before: int = Query(
     if user["role"] not in {"admin", "developer"}:
         raise HTTPException(status_code=403, detail="Bu kayıtları yalnızca yönetim ekibi görebilir.")
     rows = await _db().fetch(
-        """SELECT id, sender_user_id, sender_username, message, created_at, deleted_at
-           FROM public.anon_chat_messages WHERE id < $1 ORDER BY id DESC LIMIT $2""",
+        """SELECT m.id, m.sender_user_id, m.sender_username, m.message, m.created_at, m.deleted_at,
+                  (SELECT count(*) FROM public.anon_chat_reports r WHERE r.message_id=m.id) AS report_count
+           FROM public.anon_chat_messages m WHERE m.id < $1 ORDER BY m.id DESC LIMIT $2""",
         before, limit
     )
     return {"logs": [{
         "id": r["id"], "sender_user_id": str(r["sender_user_id"]),
         "sender_username": r["sender_username"], "message": r["message"],
         "created_at": r["created_at"].isoformat(),
-        "deleted_at": r["deleted_at"].isoformat() if r["deleted_at"] else None
+        "deleted_at": r["deleted_at"].isoformat() if r["deleted_at"] else None, "report_count": r["report_count"]
     } for r in rows]}
 
 @router.delete("/admin/messages/{message_id}")
