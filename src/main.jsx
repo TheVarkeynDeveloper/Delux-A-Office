@@ -179,7 +179,11 @@ function App() {
     ["home", "Kontrol Merkezi", LayoutDashboard],
     ["database", "DATABASE", Database],
     ["tools", "Tool Kütüphanesi", Cpu],
-    ["games", "OYUNLAR", Gamepad2],
+    ["mc-server", "MC SERVER", Gamepad2],
+    ["steam-games", "STEAM GAMES", Gamepad2],
+    ["epic-games", "EPIC GAMES", Gamepad2],
+    ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
+    ["other-games", "OTHER GAMES", Gamepad2],
     ["game-cheats", "OYUN HİLELERİ", Crosshair],
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
@@ -251,7 +255,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {["games", "game-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
+        {["mc-server", "steam-games", "epic-games", "rockstar-games", "other-games", "game-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -2071,10 +2075,38 @@ function SupportCenter({ user, notify, onUnreadChange }) {
 }
 
 const WORKSPACE_SECTIONS = {
-  games: {
+  "mc-server": {
+    eyebrow: "MINECRAFT / SERVER CENTER",
+    title: "MC SERVER",
+    description: "Minecraft Java ve Bedrock sunucuları için araç alanı.",
+    status: "MINECRAFT ARAÇLARI HAZIRLANIYOR",
+    message: "Bu kategoriye sunucu erişilebilirlik kontrolü, sürüm ve oyuncu durumu gibi herkese açık kontroller eklenecek. Henüz aktif bir kontrol aracı yok."
+  },
+  "steam-games": {
+    eyebrow: "STEAM / GAME CENTER",
+    title: "STEAM GAMES",
+    description: "Steam oyunları ve herkese açık oyun/profil bilgileri için araç alanı.",
+    status: "STEAM ARAÇLARI HAZIRLANIYOR",
+    message: "Bu kategoriye oyun bilgisi, mağaza verileri ve herkese açık profil istatistikleri eklenecek. Hesap parolası isteyen bir araç sunulmayacak."
+  },
+  "epic-games": {
+    eyebrow: "EPIC GAMES / CENTER",
+    title: "EPIC GAMES",
+    description: "Epic Games kataloğu ve oyun servisleri için araç alanı.",
+    status: "EPIC GAMES ARAÇLARI HAZIRLANIYOR",
+    message: "Bu kategoriye oyun kataloğu, servis durumu ve herkese açık oyun bilgileri eklenecek. Henüz aktif bir entegrasyon yok."
+  },
+  "rockstar-games": {
+    eyebrow: "ROCKSTAR / GAME CENTER",
+    title: "ROCKSTAR GAMES",
+    description: "Rockstar Games oyunları için araç alanı.",
+    status: "ROCKSTAR ARAÇLARI HAZIRLANIYOR",
+    message: "Bu kategoriye GTA ve diğer Rockstar oyunları için güvenli, herkese açık bilgi araçları eklenecek. Henüz aktif bir araç yok."
+  },
+  "other-games": {
     eyebrow: "GAME CENTER / UTILITIES",
-    title: "Oyunlar",
-    description: "Oyun deneyimini kişiselleştiren ve performansı görüntüleyen mevcut yardımcılar.",
+    title: "OTHER GAMES",
+    description: "Farklı oyunlarda kullanabileceğin mevcut yardımcı araçlar.",
     cards: [
       { title: "FPS Overlay Demo", description: "Tarayıcı içinde FPS göstergesini canlı önizle.", icon: Gauge, tool: "fps" },
       { title: "Crosshair Studio", description: "Nişangâh tasarımını oluştur ve PNG olarak dışa aktar.", icon: Crosshair, tool: "crosshair" },
