@@ -180,11 +180,13 @@ function App() {
     ["database", "DATABASE", Database],
     ["tools", "Tool Kütüphanesi", Cpu],
     ["mc-server", "MC SERVER", Gamepad2],
+    ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
+    ["steam-cheats", "STEAM HİLELERİ", Crosshair],
     ["epic-games", "EPIC GAMES", Gamepad2],
+    ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
-    ["other-games", "OTHER GAMES", Gamepad2],
-    ["game-cheats", "OYUN HİLELERİ", Crosshair],
+    ["other-games", "OTHER GAMES", Gamepad2]
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
@@ -221,7 +223,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
@@ -255,7 +257,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {["mc-server", "steam-games", "epic-games", "rockstar-games", "other-games", "game-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
+        {["mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "other-games", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -2113,12 +2115,34 @@ const WORKSPACE_SECTIONS = {
       { title: "Mod Organizer", description: "Tek oyunculu mod listeni yerel olarak düzenle.", icon: FolderOpen, tool: "mods" }
     ]
   },
-  "game-cheats": {
-    eyebrow: "GAME MODS / SAFE SCOPE",
-    title: "Oyun Hileleri",
-    description: "Bu bölüm yalnızca izinli ve tek oyunculu oyun modları için kullanılabilir.",
-    status: "GÜVENLİ KULLANIM KAPSAMI",
-    message: "Çevrimiçi oyun hilesi, anti-cheat atlatma veya diğer oyuncuların deneyimini bozacak araçlar burada sunulmaz."
+  "mc-server-cheats": {
+    eyebrow: "MINECRAFT / SERVER ADMIN LAB",
+    title: "MC SERVER HİLELERİ",
+    description: "Kendi Minecraft sunucun için yönetim, test ve izinli eklenti araçları.",
+    status: "SUNUCU SAHİBİ / YETKİLİ YÖNETİCİ",
+    message: "Bu alan kendi sunucunda kullanabileceğin yönetim ve test yardımcıları için ayrıldı. Başka sunuculara müdahale eden, oyuncu hesaplarını hedefleyen veya korumaları aşan araçlar bulunmaz."
+  },
+  "steam-cheats": {
+    eyebrow: "STEAM / OFFLINE MOD LAB",
+    title: "STEAM HİLELERİ",
+    description: "Steam oyunlarında tek oyunculu ve çevrimdışı modlama yardımcıları.",
+    cards: [
+      { title: "Mod Organizer", description: "Tek oyunculu oyun modlarını yerel listende düzenle ve notlarını sakla.", icon: FolderOpen, tool: "mods" },
+      { title: "FPS Overlay Demo", description: "Tarayıcı tabanlı FPS göstergesini önizle ve ayarla.", icon: Gauge, tool: "fps" }
+    ],
+    status: "KULLANIM KAPSAMI",
+    message: "Yardımcılar çevrimdışı / tek oyunculu kullanım içindir. Çok oyunculu maçlarda haksız avantaj, anti-cheat atlatma veya hesap güvenliğini aşma araçları sunulmaz."
+  },
+  "epic-cheats": {
+    eyebrow: "EPIC GAMES / OFFLINE MOD LAB",
+    title: "EPIC GAME HİLELERİ",
+    description: "Epic Games kütüphanendeki desteklenen tek oyunculu oyunlar için modlama alanı.",
+    cards: [
+      { title: "Mod Organizer", description: "Tek oyunculu modlarını yerel olarak listele ve düzenle.", icon: FolderOpen, tool: "mods" },
+      { title: "Crosshair Studio", description: "Oyun dışı nişangâh tasarımını oluştur ve dışa aktar.", icon: Crosshair, tool: "crosshair" }
+    ],
+    status: "KULLANIM KAPSAMI",
+    message: "Bu bölüm çevrimdışı ve tek oyunculu modlama yardımcılarına ayrılmıştır. Çevrimiçi oyunlarda hile, koruma atlatma veya diğer oyunculara müdahale araçları içermez."
   },
   "python-tools": {
     eyebrow: "PYTHON / TOOLKIT",
