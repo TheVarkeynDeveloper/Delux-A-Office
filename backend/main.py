@@ -21,7 +21,7 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
-from backend.auth import router as auth_router, init_auth, close_auth, current_user
+from backend.auth import router as auth_router, init_auth, close_auth, current_user, database_ready
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -227,20 +227,23 @@ def safe_tls_info(response: aiohttp.ClientResponse) -> dict | None:
 
 @app.get("/health")
 async def health():
+    if not await database_ready():
+        raise HTTPException(status_code=503, detail="Hesap veritabanı hazır değil.")
     return {"status": "ok", "service": "delux-hack-tools-api", "version": APP_VERSION}
 
 
 @app.get("/api/v1/status")
 async def status():
+    db_ready = await database_ready()
     return {
         "platform": "DELUX HACK TOOLS",
-        "api": "online",
+        "api": "online" if db_ready else "degraded",
         "inspection": "read-only GET",
         "authentication": True,
-        "database": True,
+        "database": db_ready,
         "two_factor": "disabled",
         "captcha": "disabled",
-        "message": "Kalıcı hesap doğrulaması ve istek sınırı etkin.",
+        "message": "Kalıcı hesap doğrulaması ve istek sınırı etkin." if db_ready else "Hesap veritabanı bağlantısı yok.",
     }
 
 
