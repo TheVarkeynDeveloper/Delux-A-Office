@@ -1014,3 +1014,99 @@ body{
 @media(prefers-reduced-motion:reduce){
   .entry-option,.entry-option-icon:before,.entry-option-icon:after{transition:none!important;animation:none!important}
 }
+
+
+/* SIGNATURE ENTRY TITLE — premium engraved type + neon framing */
+.entry-heading{position:relative;isolation:isolate}
+.entry-heading h1{
+  display:block;
+  width:max-content;max-width:100%;
+  margin:25px auto 14px;
+  font-family:"Arial Black","Segoe UI",sans-serif;
+  font-size:clamp(38px,6.1vw,72px);
+  font-weight:950;
+  line-height:1.08;
+  letter-spacing:-2.6px;
+  text-align:center;
+  color:#fff;
+  -webkit-text-stroke:.65px #f5dcff;
+  text-shadow:0 2px 0 #55306c,0 5px 0 #21102f,0 9px 24px #000d,0 0 12px #f4d9ff88,0 0 34px #c14dff66;
+  filter:drop-shadow(0 8px 18px #0009);
+}
+.entry-heading h1>.entry-trace-word:first-child{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.025em;
+  padding:0 .12em .08em;
+  background:linear-gradient(180deg,#fff 0%,#f4eaff 42%,#bca8d2 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  -webkit-text-stroke:.55px #f6eaff;
+  text-shadow:0 0 1px #fff,0 0 15px #d9b8ff88,0 4px 0 #352143;
+}
+.entry-heading h1 em.entry-trace-word{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.045em;
+  margin-top:13px;
+  padding:7px 30px 11px;
+  min-width:2.8em;
+  color:#fff;
+  font-size:.83em;
+  font-weight:950;
+  letter-spacing:.13em;
+  line-height:1;
+  -webkit-text-stroke:.45px #fff;
+  background:linear-gradient(105deg,#ff477d 0%,#e044c9 34%,#a34dff 68%,#6d70ff 100%);
+  clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);
+  filter:drop-shadow(0 0 10px #e04cffbb) drop-shadow(0 9px 13px #0009);
+  text-shadow:0 1px 0 #7a246f,0 0 12px #fff,0 0 27px #e6a1ff;
+}
+.entry-heading h1 .entry-trace-letter{
+  display:inline-block;
+  transform:translateZ(0);
+  -webkit-text-stroke:inherit;
+  text-shadow:inherit;
+}
+.entry-heading h1 em .entry-trace-letter{
+  text-shadow:0 1px 0 #8a287d,0 0 9px #fff,0 0 19px #fff9;
+}
+.entry-heading h1:before,.entry-heading h1:after{
+  top:2px;width:17px;height:17px;border-width:2px;
+  border-color:#f0baff;
+  filter:drop-shadow(0 0 7px #d84cff) drop-shadow(0 0 15px #a43bff);
+}
+.entry-heading h1:before{left:-24px}
+.entry-heading h1:after{right:-24px}
+.entry-heading p{
+  margin-top:18px;
+  color:#e0d1eb;
+  font-size:clamp(11px,1.3vw,13px);
+  font-weight:600;
+  letter-spacing:.85px;
+  text-shadow:0 0 12px #c77aff55;
+}
+.entry-heading-line{
+  width:min(260px,48%);
+  height:1px;
+  margin:25px auto 0;
+  background:linear-gradient(90deg,transparent,#a45cff,#fff,#d94bff,transparent);
+  box-shadow:0 0 12px #b54cff88;
+}
+.entry-heading-line span{
+  width:54px;height:3px;
+  background:linear-gradient(90deg,#fff,#d98aff);
+  box-shadow:0 0 8px #fff,0 0 20px #d34cff,0 0 34px #8b35ff;
+}
+@media(max-width:650px){
+  .entry-heading h1{font-size:clamp(30px,8.4vw,48px);letter-spacing:-1.5px;margin-top:21px}
+  .entry-heading h1 em.entry-trace-word{margin-top:10px;padding:7px 22px 9px;letter-spacing:.11em}
+  .entry-heading h1:before{left:-15px}
+  .entry-heading h1:after{right:-15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .entry-heading h1,.entry-heading h1 .entry-trace-letter{animation:none!important;transition:none!important}
+}
