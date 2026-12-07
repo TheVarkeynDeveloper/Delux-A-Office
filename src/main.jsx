@@ -668,6 +668,127 @@ function InspectionResults({ result, detailed }) {
 }
 
 
+function SiteAvailabilityMonitor() {
+  const [services, setServices] = useState([
+    { id: "site", label: "WEB SİTESİ", target: window.location.host, state: "checking", status: null, pingMs: null, note: "İlk kontrol bekleniyor." },
+    { id: "api", label: "API + VERİTABANI", target: new URL(API_BASE).host, state: "checking", status: null, pingMs: null, note: "İlk kontrol bekleniyor." }
+  ]);
+  const [checking, setChecking] = useState(true);
+  const [lastCheck, setLastCheck] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+
+    const probe = async (service) => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+      const startedAt = performance.now();
+      try {
+        const response = await fetch(service.url, {
+          method: "GET",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "follow",
+          headers: { "Accept": service.id === "api" ? "application/json" : "text/html" },
+          signal: controller.signal
+        });
+        const pingMs = Math.round((performance.now() - startedAt) * 10) / 10;
+        const status = response.status;
+        if (response.body) {
+          try { await response.body.cancel(); } catch { /* response timing is already captured */ }
+        }
+        return {
+          id: service.id,
+          label: service.label,
+          target: service.target,
+          state: response.ok ? "online" : "degraded",
+          status,
+          pingMs,
+          note: response.ok
+            ? "Gerçek HTTP yanıtı alındı."
+            : status === 503 && service.id === "api"
+              ? "API erişilebilir; sağlık kontrolü/veritabanı hazır değil."
+              : "Sunucu yanıt verdi ancak başarılı HTTP durumu dönmedi."
+        };
+      } catch (error) {
+        return {
+          id: service.id,
+          label: service.label,
+          target: service.target,
+          state: "offline",
+          status: null,
+          pingMs: null,
+          note: error?.name === "AbortError"
+            ? "8 saniye içinde yanıt alınamadı."
+            : "Yanıt alınamadı; ağ, CORS veya servis erişimi kontrol edilmeli."
+        };
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    const check = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      if (active) setChecking(true);
+      const targets = [
+        { id: "site", label: "WEB SİTESİ", target: window.location.host, url: window.location.origin + "/" },
+        { id: "api", label: "API + VERİTABANI", target: new URL(API_BASE).host + "/health", url: API_BASE + "/health" }
+      ];
+      const results = await Promise.all(targets.map(probe));
+      if (active) {
+        setServices(results);
+        setLastCheck(new Date());
+        setChecking(false);
+      }
+      inFlight = false;
+    };
+
+    void check();
+    const intervalId = window.setInterval(check, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [refreshKey]);
+
+  return <section className="site-monitor-panel" aria-label="Canlı site ve API durumu">
+    <div className="site-monitor-head">
+      <div>
+        <small>LIVE SERVICE WATCH / REAL HTTP CHECK</small>
+        <h3>Site &amp; API <i>canlı durumu</i></h3>
+        <p>Durum ve yanıt süresi doğrudan tarayıcından ölçülür.</p>
+      </div>
+      <button type="button" className="site-monitor-refresh" onClick={() => setRefreshKey(value => value + 1)} disabled={checking}>
+        <RefreshCw size={14} className={checking ? "spin" : ""}/> {checking ? "KONTROL EDİLİYOR" : "YENİDEN KONTROL ET"}
+      </button>
+    </div>
+
+    <div className="site-monitor-grid">
+      {services.map(service => <article className={"site-monitor-card state-" + service.state} key={service.id}>
+        <div className="site-monitor-card-top">
+          <span>{service.label}</span>
+          <b className={"site-monitor-state state-" + service.state}><i/>{service.state === "online" ? "ONLINE" : service.state === "degraded" ? "DEGRADED" : service.state === "offline" ? "YANIT YOK" : "KONTROL"}</b>
+        </div>
+        <strong className="site-monitor-ping">{service.pingMs === null ? "—" : service.pingMs.toFixed(1)}<small>{service.pingMs === null ? "" : " ms"}</small></strong>
+        <div className="site-monitor-meta"><span>HTTP</span><b>{service.status ?? "—"}</b></div>
+        <div className="site-monitor-target">{service.target}</div>
+        <p>{service.note}</p>
+      </article>)}
+    </div>
+
+    <div className="site-monitor-footer">
+      <span><i className={checking ? "is-checking" : ""}/>{checking ? "Kontrol yapılıyor" : "Otomatik kontrol aktif · 30 sn"}</span>
+      <span>Son kontrol: <b>{lastCheck ? lastCheck.toLocaleTimeString("tr-TR") : "—"}</b></span>
+    </div>
+    <p className="site-monitor-note">Ping değeri ICMP ping değil; tarayıcından gerçek HTTP isteğinin yanıt süresidir. API kontrolü /health üzerinden veritabanı hazır olma durumunu da denetler. “Yanıt yok” ağ veya CORS kaynaklı da olabilir; tek başına kesin çökme kanıtı değildir.</p>
+  </section>;
+}
+
+
 function SiteSecurityAudit({ notify }) {
   const [url, setUrl] = useState("https://example.com");
   const [authorized, setAuthorized] = useState(false);
@@ -756,6 +877,8 @@ function SiteSecurityAudit({ notify }) {
       </div>
       <span className="site-audit-live"><i/> GET ONLY</span>
     </div>
+
+    <SiteAvailabilityMonitor />
 
     <form className="site-audit-form" onSubmit={runAudit}>
       <label htmlFor="site-audit-url">İNCELENECEK WEB SİTESİ</label>
