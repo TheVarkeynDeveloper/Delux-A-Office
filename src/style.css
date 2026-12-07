@@ -1143,3 +1143,52 @@ body{
 }
 .entry-option:disabled {cursor:wait}
 .auth-form input:focus-visible {outline:2px solid #e3a0ff;outline-offset:3px}
+
+
+/* HOME DASHBOARD — simplified hierarchy and tighter spacing */
+.home-dashboard{max-width:1440px;margin:0 auto}
+.home-welcome{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:2px 0 23px}
+.home-welcome h1{font-size:clamp(27px,3.2vw,39px);line-height:1.08;letter-spacing:-1.4px;margin:9px 0 7px;color:#fff}
+.home-welcome h1 i{font-style:normal;color:#d58aff;text-shadow:0 0 18px #b331ff66}
+.home-welcome p{margin:0;color:#a99eb1;font-size:11px;line-height:1.6}
+.home-status-card{min-width:185px;padding:13px 16px;border:1px solid #4b315b;border-radius:10px;background:linear-gradient(145deg,#171020,#0d0a12);box-shadow:inset 0 1px #ffffff08,0 9px 24px #0004}
+.home-status-top{display:flex;align-items:center;gap:7px;color:#a99bb4;font:8px 'DM Mono';letter-spacing:1.2px}
+.home-status-top i{width:6px;height:6px;border-radius:50%;background:#c879ff;box-shadow:0 0 9px #c879ff}
+.home-status-card strong,.home-status-card small{display:block}
+.home-status-card strong{font:700 15px 'DM Mono';letter-spacing:.5px;color:#e6b7ff;margin-top:8px}
+.home-status-card small{font-size:9px;color:#9c90a4;margin-top:4px}
+.home-status-card.is-online .home-status-top i{background:#52f5a0;box-shadow:0 0 9px #52f5a0}
+.home-status-card.is-online strong{color:#8cffbd}
+.home-status-card.is-offline .home-status-top i{background:#ff5576;box-shadow:0 0 9px #ff5576}
+.home-status-card.is-offline strong{color:#ff8ca2}
+.home-hero{min-height:275px;padding:35px 39px;margin-bottom:30px;border-radius:15px}
+.home-hero .hero-copy{max-width:650px}
+.home-hero .hero-copy h2{font-size:clamp(26px,3.2vw,39px);line-height:1.2;letter-spacing:-1.3px;margin:14px 0 11px;color:#fff}
+.home-hero .hero-copy h2 i{font-style:normal;color:#d58aff;text-shadow:0 0 18px #b331ff9c}
+.home-hero .hero-copy p{max-width:560px;font-size:11px;line-height:1.8}
+.home-hero-actions{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:21px}
+.home-hero-actions .btn-primary{margin:0}
+.home-secondary-link{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#d9b5ed;padding:10px 2px;font-size:10px}
+.home-secondary-link:hover{color:#fff;text-shadow:0 0 12px #d14cff}
+.home-section-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:0 0 13px}
+.home-section-heading .eyebrow{font-size:8px;letter-spacing:1.6px}
+.home-section-heading h2{font-size:19px;letter-spacing:-.4px;margin:5px 0 0;color:#fff}
+.home-tool-grid{margin-bottom:16px}
+.home-footnote{display:flex;align-items:center;gap:9px;padding:12px 14px;border:1px solid #392744;border-radius:8px;background:#100c15;color:#a99eb1;font-size:9px;line-height:1.5}
+.home-footnote svg{flex:none;color:#d58aff}
+@media(max-width:700px){
+ .home-welcome{align-items:flex-start;gap:12px;margin-bottom:17px}
+ .home-welcome h1{font-size:27px}
+ .home-welcome p{max-width:220px;font-size:10px}
+ .home-status-card{min-width:112px;padding:10px 11px}
+ .home-status-card strong{font-size:11px}
+ .home-status-card small{font-size:8px}
+ .home-hero{padding:23px 19px;margin-bottom:24px}
+ .home-hero .hero-copy h2{font-size:27px}
+ .home-hero .hero-copy p{font-size:10px}
+ .home-section-heading h2{font-size:17px}
+}
+@media(max-width:380px){
+ .home-welcome{display:block}
+ .home-status-card{margin-top:13px;max-width:180px}
+}
