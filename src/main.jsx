@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   Activity, ArrowLeft, ArrowRight, ArrowUpRight, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
-  Gauge, Globe2, HardDrive, LayoutDashboard, LockKeyhole, Menu, Network, Plus,
+  Gamepad2, Gauge, Globe2, HardDrive, LayoutDashboard, LockKeyhole, Menu, MessageSquareText, Network, Plus, ShoppingBag,
   RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Trash2, UserRound, X, Zap
 } from "lucide-react";
 import "./style.css";
@@ -144,10 +144,17 @@ function App() {
   }), [search, category]);
 
   const openTool = (id) => { setSelected(id); setPage("tools"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const canViewLocal = !["member", "vip"].includes(user?.role);
   const nav = [
     ["home", "Kontrol Merkezi", LayoutDashboard],
     ["tools", "Tool Kütüphanesi", Cpu],
-    ["local", "Yerel Kayıtlar", HardDrive],
+    ["games", "OYUNLAR", Gamepad2],
+    ["game-cheats", "OYUN HİLELERİ", Crosshair],
+    ["python-tools", "PYTHON TOOLLARI", Code2],
+    ["termux-tools", "TERMUX TOOLLARI", Terminal],
+    ["support", "DESTEK TALEBİ", MessageSquareText],
+    ["store", "MAĞAZA", ShoppingBag],
+    ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
     ["about", "Platform Bilgisi", CircleHelp],
     ...(user?.role === "admin" ? [["admin", "Kullanıcı Yönetimi", ShieldCheck]] : []),
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
@@ -207,10 +214,11 @@ function App() {
       </header>
 
       <section className="page-content">
-        {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage}/>}
+        {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal}/>}
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
-        {page === "local" && <LocalDataPage notify={setToast}/>}
+        {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
+        {["games", "game-cheats", "python-tools", "termux-tools", "support", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -487,7 +495,7 @@ function DeveloperPage({ apiState }) {
   </div>;
 }
 
-function HomePage({ apiState, openTool, setPage }) {
+function HomePage({ apiState, openTool, setPage, canViewLocal }) {
   const apiLabel = apiState === "online" ? "ÇEVRİMİÇİ" : apiState === "checking" ? "KONTROL EDİLİYOR" : "UYKUDA";
   return <div className="home-dashboard">
     <section className="home-welcome">
@@ -510,7 +518,7 @@ function HomePage({ apiState, openTool, setPage }) {
         <p>Pasif web güvenlik kontrolleri, yerel kayıtlar ve oyun yardımcıları. İhtiyacın olan modülü seç ve devam et.</p>
         <div className="home-hero-actions">
           <button className="btn-primary" onClick={() => setPage("tools")}>Araçları görüntüle <ArrowUpRight size={16}/></button>
-          <button className="home-secondary-link" onClick={() => setPage("local")}>Yerel kayıtlar <ArrowRight size={15}/></button>
+          {canViewLocal && <button className="home-secondary-link" onClick={() => setPage("local")}>Yerel kayıtlar <ArrowRight size={15}/></button>}
         </div>
       </div>
       <div className="hero-visual" aria-hidden="true">
@@ -792,6 +800,82 @@ function AboutPage({ apiState }) {
     <div className="about-card"><div className="eyebrow">ACCOUNT ACCESS</div><h2>Üyelik ve güvenli giriş</h2><p>Üye kaydı ve rol bazlı giriş API üzerinden çalışır. VIP, Admin ve Developer hesapları yalnızca önceden yetkilendirilmiş hesaplarla giriş yapabilir. Rol panelleri ve yönetim araçları ayrı geliştirme aşamasındadır.</p><span className="status-pill">KAYIT / GİRİŞ ETKİN</span></div>
     <div className="about-card"><div className="eyebrow">PRIVACY</div><h2>Veri kullanımı</h2><p>Yerel listeler cihazındaki tarayıcı depolamasında saklanır. Web analiz API'si yalnızca gönderdiğin URL'ye sınırlı GET isteği yapar; sayfa içeriğini indirmez veya kimlik bilgisi istemez.</p></div>
     <div className="about-card"><div className="eyebrow">SAFE USE</div><h2>Yetkili kullanım</h2><p>Web incelemesini yalnızca sahibi olduğun veya açıkça test iznin bulunan sitelerde çalıştır. Bu araç güvenlik denetiminin yerini tutmaz ve bir sitenin güvenli olduğunu garanti etmez.</p></div>
+  </div>;
+}
+
+
+const WORKSPACE_SECTIONS = {
+  games: {
+    eyebrow: "GAME CENTER / UTILITIES",
+    title: "Oyunlar",
+    description: "Oyun deneyimini kişiselleştiren ve performansı görüntüleyen mevcut yardımcılar.",
+    cards: [
+      { title: "FPS Overlay Demo", description: "Tarayıcı içinde FPS göstergesini canlı önizle.", icon: Gauge, tool: "fps" },
+      { title: "Crosshair Studio", description: "Nişangâh tasarımını oluştur ve PNG olarak dışa aktar.", icon: Crosshair, tool: "crosshair" },
+      { title: "Mod Organizer", description: "Tek oyunculu mod listeni yerel olarak düzenle.", icon: FolderOpen, tool: "mods" }
+    ]
+  },
+  "game-cheats": {
+    eyebrow: "GAME MODS / SAFE SCOPE",
+    title: "Oyun Hileleri",
+    description: "Bu bölüm yalnızca izinli ve tek oyunculu oyun modları için kullanılabilir.",
+    status: "GÜVENLİ KULLANIM KAPSAMI",
+    message: "Çevrimiçi oyun hilesi, anti-cheat atlatma veya diğer oyuncuların deneyimini bozacak araçlar burada sunulmaz."
+  },
+  "python-tools": {
+    eyebrow: "PYTHON / TOOLKIT",
+    title: "Python Toolları",
+    description: "Python tabanlı yardımcı araçların kategorisi.",
+    status: "HENÜZ YAYINLANMADI",
+    message: "Bu kategoride şu anda yayınlanmış bir araç bulunmuyor."
+  },
+  "termux-tools": {
+    eyebrow: "TERMUX / TOOLKIT",
+    title: "Termux Toolları",
+    description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
+    status: "HENÜZ YAYINLANMADI",
+    message: "Bu kategoride şu anda yayınlanmış bir araç bulunmuyor."
+  },
+  support: {
+    eyebrow: "HELP DESK",
+    title: "Destek Talebi",
+    description: "Hesap ve platform sorunları için destek alanı.",
+    status: "TALEP SİSTEMİ BAĞLANMADI",
+    message: "Destek taleplerini güvenli biçimde kaydeden bir API henüz bağlı değil; bu nedenle burada gönderim aktif değil."
+  },
+  store: {
+    eyebrow: "DELUX STORE",
+    title: "Mağaza",
+    description: "Platform ürünleri ve üyelik içerikleri.",
+    status: "MAĞAZA AKTİF DEĞİL",
+    message: "Ürün kataloğu ve güvenli ödeme altyapısı henüz tanımlanmadı."
+  }
+};
+
+function WorkspaceSectionPage({ page, openTool }) {
+  const section = WORKSPACE_SECTIONS[page];
+  if (!section) return null;
+  return <div className="workspace-section-page">
+    <div className="page-heading">
+      <div className="eyebrow">{section.eyebrow}</div>
+      <h1>{section.title}</h1>
+      <p>{section.description}</p>
+    </div>
+    {section.cards?.length > 0 && <div className="workspace-section-grid">
+      {section.cards.map(card => {
+        const Icon = card.icon;
+        return <article className="workspace-section-card" key={card.tool}>
+          <span className="workspace-section-icon"><Icon size={19}/></span>
+          <h2>{card.title}</h2>
+          <p>{card.description}</p>
+          <button onClick={() => openTool(card.tool)}>ARACI AÇ <ArrowUpRight size={15}/></button>
+        </article>;
+      })}
+    </div>}
+    {section.status && <div className="workspace-section-empty">
+      <span>{section.status}</span>
+      <p>{section.message}</p>
+    </div>}
   </div>;
 }
 
