@@ -46,6 +46,8 @@ function App() {
   const [portal, setPortal] = useState("welcome");
   const [accessType, setAccessType] = useState(null);
   const [user, setUser] = useState(null);
+  const [authState, setAuthState] = useState("restoring");
+  const [authRetryToken, setAuthRetryToken] = useState(0);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -56,14 +58,46 @@ function App() {
 
   useEffect(() => {
     let alive = true;
-    fetch(API_BASE + "/api/v1/auth/me", { credentials: "include" })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (alive && data?.authenticated) { setUser(data.user); setPortal("open"); }
-      })
-      .catch(() => {});
+    const restoreSession = async () => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 18000);
+        try {
+          const response = await fetch(API_BASE + "/api/v1/auth/me", {
+            credentials: "include",
+            cache: "no-store",
+            headers: { "Accept": "application/json" },
+            signal: controller.signal
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data?.authenticated && data?.user) {
+            if (alive) {
+              setUser(data.user);
+              setPortal("open");
+              setAuthState("authenticated");
+            }
+            return;
+          }
+          if (response.status === 401 || response.status === 403) {
+            if (alive) setAuthState("unauthenticated");
+            return;
+          }
+          lastError = new Error(data.detail || `Oturum servisi yanıt vermedi (${response.status}).`);
+        } catch (error) {
+          lastError = error;
+        } finally {
+          window.clearTimeout(timeout);
+        }
+        if (attempt === 0) await new Promise(resolve => window.setTimeout(resolve, 1200));
+      }
+      if (alive) setAuthState("unavailable");
+      if (lastError) console.warn("Session restore unavailable:", lastError.message);
+    };
+    setAuthState("restoring");
+    restoreSession();
     return () => { alive = false; };
-  }, []);
+  }, [authRetryToken]);
 
   useEffect(() => {
     let alive = true;
@@ -114,8 +148,17 @@ function App() {
     ["home", "Kontrol Merkezi", LayoutDashboard],
     ["tools", "Tool Kütüphanesi", Cpu],
     ["local", "Yerel Kayıtlar", HardDrive],
-    ["about", "Platform Bilgisi", CircleHelp]
+    ["about", "Platform Bilgisi", CircleHelp],
+    ...(user?.role === "admin" ? [["admin", "Kullanıcı Yönetimi", ShieldCheck]] : []),
+    ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
+
+  if (authState === "restoring") {
+    return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-orb"/><b>OTURUM DOĞRULANIYOR</b><small>GÜVENLİ BAĞLANTI KONTROL EDİLİYOR</small></div></main>;
+  }
+  if (authState === "unavailable") {
+    return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-alert"><Shield size={22}/></span><b>OTURUM KONTROLÜ YAPILAMADI</b><small>Sunucuya ulaşılamadı. Oturumun silinmedi.</small><button className="session-retry" onClick={() => setAuthRetryToken(value => value + 1)}>YENİDEN DENE <RefreshCw size={15}/></button></div></main>;
+  }
 
   if (portal !== "open") {
     return <EntryGate
@@ -123,7 +166,7 @@ function App() {
       access={accessType}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
-      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); }}
+      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); setAuthState("authenticated"); }}
     />;
   }
 
@@ -157,7 +200,7 @@ function App() {
           {user && <span className="signed-user">{user.username} <i className={"role-chip role-" + user.role}>{({member:"ÜYE",vip:"VIP",admin:"YÖNETİCİ",developer:"DEVELOPER"})[user.role] || user.role}</i></span>}
           <button className="logout-mini" onClick={async () => {
             await fetch(API_BASE + "/api/v1/auth/logout", { method:"POST", credentials:"include" }).catch(()=>{});
-            setUser(null); setPortal("welcome"); setAccessType(null);
+            setUser(null); setPortal("welcome"); setAccessType(null); setAuthState("unauthenticated");
           }}>ÇIKIŞ</button>
           <span className="avatar"><ShieldCheck size={16}/></span>
         </div>
@@ -168,6 +211,8 @@ function App() {
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && <LocalDataPage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
+        {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
+        {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
       <footer className="footer"><span>© 2026 DELUX HACK TOOLS</span><span>READ-ONLY SECURITY CHECKS <i>·</i> LOCAL-FIRST UTILITIES</span></footer>
     </main>
@@ -286,7 +331,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
         <h1 aria-label="GİRİŞ KAPISINI SEÇ">
           <span className="entry-trace-word">{[..."GİRİŞ"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index}} key={"a"+index}>{letter}</span>)}<span className="entry-trace-space" aria-hidden="true">{"\u00a0"}</span>
           {[..."KAPISINI"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index+5}} key={"b"+index}>{letter}</span>)}</span>
-          <br/><em className="entry-trace-word">{[..."SEÇ"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index+13}} key={"c"+index}>{letter}</span>)}<span className="entry-trace-letter" style={{"--trace-index":16}}>.</span></em>
+          <br/><em className="entry-trace-word">{[..."SEÇ"].map((letter,index)=><span className="entry-trace-letter" style={{"--trace-index":index+13}} key={"c"+index}>{letter}</span>)}<span className="entry-trace-period">.</span></em>
         </h1>
         <p>Delux dünyasına açılan erişim alanını belirle.</p>
         <div className="entry-heading-line"><span/></div>
@@ -348,6 +393,98 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       <span>SECURE ACCESS ENVIRONMENT <i/></span>
     </footer>
   </main>;
+}
+
+
+function AdminPage({ user }) {
+  const [accounts, setAccounts] = useState([]);
+  const [draftRoles, setDraftRoles] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadAccounts = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/auth/admin/users", {
+        credentials: "include", cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Kullanıcı listesi alınamadı.");
+      setAccounts(data.users || []);
+      setDraftRoles(Object.fromEntries((data.users || []).map(account => [account.id, account.role])));
+    } catch (err) {
+      setError(err.message || "Yönetim API'sine ulaşılamadı.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadAccounts(); }, []);
+
+  const saveRole = async (account) => {
+    const role = draftRoles[account.id];
+    if (!role || role === account.role || account.username === user.username) return;
+    setSaving(account.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/auth/admin/users/" + encodeURIComponent(account.id) + "/role", {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Rol güncellenemedi.");
+      setAccounts(items => items.map(item => item.id === account.id ? { ...item, role: data.user.role } : item));
+      setNotice(account.username + " hesabının rolü güncellendi.");
+    } catch (err) {
+      setError(err.message || "Rol güncellenemedi.");
+    } finally {
+      setSaving("");
+    }
+  };
+
+  return <div className="admin-page">
+    <div className="page-heading"><div className="eyebrow">DELUX CORE / ADMIN</div><h1>Kullanıcı <i>Yönetimi</i></h1><p>Hesapları görüntüle ve erişim seviyelerini yönet.</p></div>
+    <section className="admin-summary">
+      <div><small>TOPLAM HESAP</small><strong>{accounts.length}</strong></div>
+      <div><small>YÖNETİCİ OTURUMU</small><strong>{user.username}</strong></div>
+      <button className="admin-refresh" onClick={loadAccounts}><RefreshCw size={15}/> YENİLE</button>
+    </section>
+    {error && <div className="admin-message admin-error">{error}</div>}
+    {notice && <div className="admin-message admin-success">{notice}</div>}
+    <section className="admin-table-wrap">
+      <div className="admin-table-head"><b>HESAPLAR</b><span>{loading ? "YÜKLENİYOR..." : accounts.length + " KAYIT"}</span></div>
+      {loading ? <div className="admin-empty">Hesaplar getiriliyor…</div> : accounts.length ? accounts.map(account => <div className="admin-user-row" key={account.id}>
+        <div className="admin-user-info"><span className="admin-user-icon"><UserRound size={17}/></span><div><b>{account.username}</b><small>{new Date(account.created_at).toLocaleDateString("tr-TR")} · {account.username === user.username ? "Senin hesabın" : "Üye hesabı"}</small></div></div>
+        <div className="admin-role-actions">
+          <select aria-label={account.username + " rolü"} value={draftRoles[account.id] || account.role} disabled={account.username === user.username || saving === account.id} onChange={event => setDraftRoles(values => ({ ...values, [account.id]: event.target.value }))}>
+            <option value="member">Üye</option><option value="vip">VIP</option><option value="admin">Yönetici</option><option value="developer">Developer</option>
+          </select>
+          <button onClick={() => saveRole(account)} disabled={account.username === user.username || saving === account.id || draftRoles[account.id] === account.role}>
+            {saving === account.id ? "..." : "KAYDET"}
+          </button>
+        </div>
+      </div>) : <div className="admin-empty">Henüz kullanıcı kaydı bulunmuyor.</div>}
+    </section>
+    <p className="admin-footnote"><ShieldCheck size={15}/> Kendi hesabının rolü buradan değiştirilemez. Yetki kontrolü sunucu tarafında yapılır.</p>
+  </div>;
+}
+
+function DeveloperPage({ apiState }) {
+  return <div className="developer-page">
+    <div className="page-heading"><div className="eyebrow">DELUX CORE / DEVELOPER</div><h1>Geliştirici <i>Alanı</i></h1><p>Canlı platform durumuna ve teknik modüllere eriş.</p></div>
+    <div className="developer-grid">
+      <div className="developer-card"><small>ANALİZ API</small><b>{apiState === "online" ? "ONLINE" : apiState === "checking" ? "CHECKING" : "OFFLINE"}</b><span>Canlı sağlık kontrolü</span></div>
+      <div className="developer-card"><small>FRONTEND</small><b>VITE / REACT</b><span>Web istemcisi</span></div>
+      <div className="developer-card"><small>BACKEND</small><b>FASTAPI</b><span>Kimlik ve güvenlik API'si</span></div>
+      <div className="developer-card"><small>DATA LAYER</small><b>NEON POSTGRES</b><span>Kalıcı hesap veritabanı</span></div>
+    </div>
+  </div>;
 }
 
 function HomePage({ apiState, openTool, setPage }) {
