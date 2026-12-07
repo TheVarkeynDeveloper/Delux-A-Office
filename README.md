@@ -47,6 +47,13 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 - Developer accounts see a technical status area. Billing, email verification, and password-reset workflows are not part of this release.
 - Two-factor authentication and CAPTCHA are intentionally disabled in this version.
 
+## Support desk
+- Authenticated members and VIPs can open, track, and reply to support tickets.
+- Tickets include a subject, category, priority, message, and up to three private image attachments per message (JPEG/PNG/WebP, 2 MB each).
+- Admin and developer accounts share a protected support inbox with unread in-app notifications, search, status/priority controls, and reply threads.
+- New tickets and member replies notify staff; staff replies and status changes notify the requester.
+- Email and browser push delivery are not configured in this release.
+
 ## Safety and privacy
 - The inspection endpoint requires an authenticated session and explicit authorization confirmation.
 - Private/local IP ranges, non-standard ports, and unsafe redirect destinations are rejected.
