@@ -349,17 +349,78 @@ function AnonymousChatEntry({ user, notify }) {
 }
 
 
+
+function HackerAvatar() {
+  return <svg className="anon-hacker-art" viewBox="0 0 64 64" role="img" aria-label="Anonim hacker profili">
+    <path d="M8 59c1-12 8-19 17-22h14c9 3 16 10 17 22Z" fill="#101218" stroke="#ff8730" strokeWidth="1.5"/>
+    <path d="M13 37C10 15 19 5 32 5s22 10 19 32l-7 13H20Z" fill="#1b1e27" stroke="#ff9b45" strokeWidth="1.7"/>
+    <path d="M19 26c0-12 5-18 13-18s13 6 13 18v12l-7 10H26l-7-10Z" fill="#30333d"/>
+    <path d="M18 27h28v11H18Z" fill="#090b10"/>
+    <path d="m21 31 8 2-8 2Zm22 0-8 2 8 2Z" fill="#ffae59"/>
+    <path d="M25 43h14l-3 7h-8Z" fill="#11141a" stroke="#777d89" strokeWidth="1"/>
+    <path d="M13 48 7 57m44-9 6 9M22 16l-5 8m25-8 5 8" stroke="#ff8730" strokeWidth="1.2" opacity=".8"/>
+    <path d="M29 54h6m-10 3h14" stroke="#ff9b45" strokeWidth="1.4" strokeLinecap="round"/>
+  </svg>;
+}
+
+function AnonymousLaunchScreen({ mode, onComplete }) {
+  const [progress, setProgress] = useState(1);
+  useEffect(() => {
+    let finishTimer;
+    const timer = window.setInterval(() => {
+      setProgress(current => {
+        const next = Math.min(100, current + 1);
+        if (next >= 100) {
+          window.clearInterval(timer);
+          finishTimer = window.setTimeout(onComplete, 320);
+        }
+        return next;
+      });
+    }, 19);
+    return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
+  }, [mode, onComplete]);
+  const isVoice = mode === "voice";
+  const stage = progress < 22 ? "ANONİM OTURUM OLUŞTURULUYOR" :
+    progress < 46 ? "GÜVENLİ AĞ DÜĞÜMLERİ BULUNUYOR" :
+    progress < 70 ? (isVoice ? "SES KANALLARI HAZIRLANIYOR" : "CANLI MESAJ AKIŞI SENKRONİZE EDİLİYOR") :
+    progress < 94 ? (isVoice ? "LIVE AUDIO BAĞLANTISI KURULUYOR" : "ŞİFRELİ MESAJ KANALI AÇILIYOR") :
+    "SON KONTROLLER TAMAMLANIYOR";
+  return <section className={"anon-launch-screen " + (isVoice ? "anon-launch-voice" : "anon-launch-text")} aria-live="polite">
+    <div className="anon-launch-grid"/>
+    <div className="anon-launch-top"><span><i/> DELUX ANONYMOUS NETWORK</span><b>NODE / {isVoice ? "VOICE" : "TEXT"}</b></div>
+    <div className="anon-launch-main">
+      <div className="anon-launch-emblem">
+        <span className="anon-launch-ring anon-launch-ring-one"/>
+        <span className="anon-launch-ring anon-launch-ring-two"/>
+        <span className="anon-launch-avatar"><HackerAvatar/></span>
+        <i className="anon-launch-orbit-dot"/>
+      </div>
+      <div className="anon-launch-kicker">IDENTITY MASKED <i/> ENCRYPTED SESSION</div>
+      <h2>ANONİM <em>{isVoice ? "SES AĞI" : "MESAJ AĞI"}</em></h2>
+      <p>{isVoice ? "Ses odaları güvenli bağlantı için hazırlanıyor." : "Canlı mesaj ağı senkronize ediliyor. Anonim oturumun hazırlanıyor."}</p>
+      <div className="anon-launch-progress-head"><span>{stage}</span><b>{progress}%</b></div>
+      <div className="anon-launch-track"><span style={{width:progress + "%"}}/></div>
+      <div className="anon-launch-status"><i/>{progress === 100 ? "BAĞLANTI HAZIR" : "DELUX CORE / INITIALIZING"}</div>
+      <div className="anon-launch-packets"><span/><span/><span/><span/><span/><span/><span/></div>
+    </div>
+    <div className="anon-launch-bottom"><span>YOUR IDENTITY IS HIDDEN</span><b>DELUX <i>HACK TOOLS</i></b><span>{isVoice ? "REALTIME AUDIO" : "GLOBAL TEXT STREAM"}</span></div>
+  </section>;
+}
+
 function AnonymousChatHub({ user, notify }) {
   const [mode, setMode] = useState("choose");
+  const [launchMode, setLaunchMode] = useState("text");
+  const openMode = next => { setLaunchMode(next); setMode("launch"); };
+  const finishLaunch = () => setMode(launchMode);
   return <section className="anon-page anon-hub">
     <div className="anon-hero"><div className="anon-hero-orb"/><div className="anon-kicker"><span className="anon-live-dot"/> DELUX COMMUNITY / LIVE NETWORK</div>
       <h1>ANONİM <em>SOHBET</em></h1><p>Mesajla veya mikrofonla katıl. Sohbet sırasında gerçek kimliğin diğer katılımcılara gösterilmez.</p>
       <div className="anon-stats"><span>● CANLI TOPLULUK</span><span>GÜVENLİ OTURUM</span><span>MODERASYON AKTİF</span></div>
     </div>
     {mode === "choose" ? <div className="anon-mode-grid">
-      <button className="anon-mode-card anon-mode-text" onClick={()=>setMode("text")}><span className="anon-mode-icon"><MessageSquareText size={30}/></span><span className="anon-mode-kicker">GLOBAL TEXT NETWORK</span><b>ANONİM MESAJ SOHBETİ</b><small>Canlı ortak mesaj akışına katıl. Mesaj kuralları ve gönderim aralığı korunur.</small><i>SOHBETE GİR <ArrowUpRight size={16}/></i></button>
-      <button className="anon-mode-card anon-mode-voice" onClick={()=>setMode("voice")}><span className="anon-mode-icon"><Volume2 size={30}/></span><span className="anon-mode-kicker">LIVE AUDIO ROOMS</span><b>ANONİM SESLİ SOHBET</b><small>2, 3 veya 4 kişilik ses odası seç. Mikrofon izni yalnızca katılınca istenir.</small><i>SESLİ ODALARI AÇ <ArrowUpRight size={16}/></i></button>
-    </div> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":"DELUX TEXT NETWORK"}</span></div>}
+      <button className="anon-mode-card anon-mode-text" onClick={()=>openMode("text")}><span className="anon-mode-icon"><MessageSquareText size={30}/></span><span className="anon-mode-kicker">GLOBAL TEXT NETWORK</span><b>ANONİM MESAJ SOHBETİ</b><small>Canlı ortak mesaj akışına katıl. Mesaj kuralları ve gönderim aralığı korunur.</small><i>SOHBETE GİR <ArrowUpRight size={16}/></i></button>
+      <button className="anon-mode-card anon-mode-voice" onClick={()=>openMode("voice")}><span className="anon-mode-icon"><Volume2 size={30}/></span><span className="anon-mode-kicker">LIVE AUDIO ROOMS</span><b>ANONİM SESLİ SOHBET</b><small>2, 3 veya 4 kişilik ses odası seç. Mikrofon izni yalnızca katılınca istenir.</small><i>SESLİ ODALARI AÇ <ArrowUpRight size={16}/></i></button>
+    </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":"DELUX TEXT NETWORK"}</span></div>}
     {mode === "text" && <AnonymousChatPage user={user} notify={notify}/>}
     {mode === "voice" && <AnonymousVoicePage user={user}/>}
   </section>;
@@ -387,7 +448,7 @@ function AnonymousVoicePage({ user }) {
   useEffect(() => { refreshRooms(); const t=window.setInterval(refreshRooms,5000); return ()=>window.clearInterval(t); }, []);
   const syncMembers = room => {
     if (!room) return;
-    const all=[{identity:room.localParticipant.identity,name:room.localParticipant.name||"Sen",local:true},...Array.from(room.remoteParticipants.values()).map(p=>({identity:p.identity,name:p.name||"Gezgin",local:false}))];
+    const all=[{identity:room.localParticipant.identity,name:"Anonim",local:true},...Array.from(room.remoteParticipants.values()).map(p=>({identity:p.identity,name:"Anonim",local:false}))];
     setMembers(all);
   };
   const joinRoom = async () => {
@@ -450,9 +511,9 @@ function AnonymousVoicePage({ user }) {
       <div className="voice-join-panel"><div><b>{capacity} KİŞİLİK ODA</b><small>Uygun oda varsa katılırsın; yoksa yeni oda açılır. Dolu odaya giriş engellenir.</small></div><button onClick={joinRoom} disabled={connecting}>{connecting?<><RefreshCw className="spin" size={15}/> BAĞLANIYOR</>:<>ODAYA KATIL <ArrowUpRight size={16}/></>}</button></div>
       <div className="voice-safety-note"><ShieldCheck size={16}/><span>Anonim takma ad kullanılır; güvenlik ve kötüye kullanım incelemesi için platform hesabı sunucuda tutulur. Ses kaydı yapılmaz. Rahatsız edici davranışları bildir.</span></div>
     </> : <div className="voice-live-panel">
-      <div className="voice-live-top"><span><i/> BAĞLANTI AKTİF</span><b>{session.alias}</b><small>{session.capacity} kişilik oda</small></div>
+      <div className="voice-live-top"><span><i/> BAĞLANTI AKTİF</span><b>ANONİM</b><small>{session.capacity} kişilik oda</small></div>
       <div className="voice-orbit"><div className="voice-orbit-ring"/><div className="voice-orbit-core"><Volume2 size={31}/><small>LIVE AUDIO</small></div></div>
-      <div className="voice-member-list">{members.map(member=><div key={member.identity} className={"voice-member "+(member.local?"is-local":"")}><span className="voice-member-avatar"><UserRound size={17}/></span><b>{member.name}{member.local?" (Sen)":""}</b>{!member.local&&<button onClick={()=>report(member.identity)} title="Katılımcıyı bildir"><Flag size={14}/></button>}</div>)}</div>
+      <div className="voice-member-list">{members.map(member=><div key={member.identity} className={"voice-member "+(member.local?"is-local":"")}><span className="voice-member-avatar"><HackerAvatar/></span><b>ANONİM</b>{!member.local&&<button onClick={()=>report(member.identity)} title="Katılımcıyı bildir"><Flag size={14}/></button>}</div>)}</div>
       <div className="voice-controls"><button className={micOn?"voice-mic-on":"voice-mic-off"} onClick={toggleMic}>{micOn?<Volume2 size={19}/>:<VolumeX size={19}/>} {micOn?"MİKROFONU KAPAT":"MİKROFONU AÇ"}</button><button className="voice-leave" onClick={leaveRoom}><DoorOpen size={18}/> ODADAN AYRIL</button></div>
     </div>}
     <div ref={audioRef} className="voice-audio-mount" aria-hidden="true"/>
@@ -567,7 +628,7 @@ function AnonymousChatPage({ user, notify }) {
       <div className="anon-message-list" ref={listRef}>
         {loading && <div className="anon-empty">SOHBET YÜKLENİYOR...</div>}
         {!loading && !messages.length && <div className="anon-empty">İLK MESAJI SEN BAŞLAT.</div>}
-        {messages.map(item=><article className="anon-message" key={item.id}><div className="anon-avatar">?</div><div className="anon-message-body"><div className="anon-message-meta"><b>ANONİM KULLANICI</b><time>{new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</time></div><p>{item.message}</p><button className="anon-report" onClick={async()=>{const reason=window.prompt("Bu mesajı neden şikâyet ediyorsun?");if(!reason||!reason.trim())return;try{const r=await fetch(API_BASE+"/api/v1/anonymous-chat/messages/"+item.id+"/report",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.trim()})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Şikâyet gönderilemedi.");notify("Şikâyetin yönetime iletildi.");}catch(e){setError(e.message);}}}>ŞİKÂYET ET</button></div></article>)}
+        {messages.map(item=><article className="anon-message" key={item.id}><div className="anon-avatar"><HackerAvatar/></div><div className="anon-message-body"><div className="anon-message-meta"><b>ANONİM</b><time>{new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</time></div><p>{item.message}</p><button className="anon-report" onClick={async()=>{const reason=window.prompt("Bu mesajı neden şikâyet ediyorsun?");if(!reason||!reason.trim())return;try{const r=await fetch(API_BASE+"/api/v1/anonymous-chat/messages/"+item.id+"/report",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.trim()})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Şikâyet gönderilemedi.");notify("Şikâyetin yönetime iletildi.");}catch(e){setError(e.message);}}}>ŞİKÂYET ET</button></div></article>)}
       </div>}
       {!adminMode && user && <div className="anon-composer"><div className="anon-rules"><span>REKLAM / LİNK / KOD YASAK</span><span>{wordCount}/200 KELİME</span></div><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Düşünceni yaz... (en fazla 200 kelime)" rows={3} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}/><div className="anon-compose-bottom"><small>Gönderdiğin mesaj herkese açık olarak yayınlanır.</small><button onClick={send} disabled={sending||wait>0||!draft.trim()||wordCount>200}>{sending?"GÖNDERİLİYOR":wait?wait+" SN BEKLE": "MESAJI YAYINLA"} <Send size={15}/></button></div></div>}
       {!adminMode && !user && <div className="anon-public-note">ŞU ANDA SADECE CANLI AKIŞI İZLİYORSUN · MESAJ YAZMAK İÇİN DELUX HESABINLA GİRİŞ YAP.</div>}
