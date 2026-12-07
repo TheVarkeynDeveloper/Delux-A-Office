@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import os
 import socket
 import ssl
 import time
@@ -23,18 +24,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.auth import router as auth_router, init_auth, current_user
 
 APP_VERSION = "1.0.0"
-FRONTEND_ORIGIN = "https://deluxhacktools.onrender.com"
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
 ALLOWED_PORTS = {80, 443}
 MAX_REDIRECTS = 3
 RATE_LIMIT = 8
 RATE_WINDOW_SECONDS = 60
 CLIENT_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
+LAST_RATE_PRUNE = 0.0
 
 app = FastAPI(
     title="Delux Hack Tools API",
     version=APP_VERSION,
-    description="Delux platform API with persistent account authentication, CAPTCHA and read-only security inspection.",
+    description="Delux platform API with persistent account authentication and read-only web security inspection.",
     docs_url=None,
     redoc_url=None,
 )
@@ -152,9 +154,17 @@ def validate_public_url(raw_url: str) -> str:
 
 
 async def enforce_rate_limit(request: Request) -> None:
+    global LAST_RATE_PRUNE
     client = request.client.host if request.client else "unknown"
     now = time.monotonic()
     async with RATE_LOCK:
+        if now - LAST_RATE_PRUNE > 600:
+            for key, requests in list(CLIENT_REQUESTS.items()):
+                while requests and now - requests[0] > RATE_WINDOW_SECONDS:
+                    requests.popleft()
+                if not requests:
+                    CLIENT_REQUESTS.pop(key, None)
+            LAST_RATE_PRUNE = now
         bucket = CLIENT_REQUESTS[client]
         while bucket and now - bucket[0] > RATE_WINDOW_SECONDS:
             bucket.popleft()
