@@ -2726,3 +2726,23 @@ body{
     linear-gradient(rgba(180,125,255,.11) 1px,transparent 1px),
     linear-gradient(90deg,rgba(100,155,255,.10) 1px,transparent 1px)!important;
 }
+
+
+/* ENTRY AMBIENT AUDIO CONTROL */
+.entry-audio-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:32px;padding:0 11px;border:1px solid rgba(174,115,255,.34);
+  border-radius:8px;background:linear-gradient(135deg,#211632,#111426);
+  color:#cdb0ff;font:700 8px 'DM Mono';letter-spacing:.7px;
+  cursor:pointer;transition:all .2s ease;
+}
+.entry-audio-toggle:hover,.entry-audio-toggle.is-playing{
+  border-color:#b78aff;color:#f0e5ff;
+  background:linear-gradient(135deg,#382052,#172448);
+  box-shadow:0 0 16px rgba(166,100,255,.22);
+}
+.entry-audio-toggle.is-playing svg{filter:drop-shadow(0 0 5px #bd8aff)}
+@media(max-width:620px){
+  .entry-audio-toggle{padding:0 9px;min-width:34px}
+  .entry-audio-toggle span{display:none}
+}
