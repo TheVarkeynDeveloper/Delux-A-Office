@@ -880,3 +880,44 @@ body{
   .entry-heading h1:before{left:-10px}
   .entry-heading h1:after{right:-10px}
 }
+
+
+/* Sequential neon trace: starts at G, finishes at Ç, then loops */
+.entry-heading h1 em{
+  clip-path:none;
+  color:transparent;
+  background:linear-gradient(100deg,#ff477d 0%,#e65cff 48%,#a78bff 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+}
+.entry-trace-word{
+  position:relative;
+  display:inline-block;
+  isolation:isolate;
+  padding:5px 9px 9px;
+}
+.entry-trace-word:after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0 -5px 2px;
+  border-radius:5px;
+  padding:1.5px;
+  background:conic-gradient(from 315deg,transparent 0deg 285deg,#9e35ff 310deg,#fff 326deg,#ff4d9d 340deg,transparent 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  filter:drop-shadow(0 0 5px #d34aff) drop-shadow(0 0 12px #a52cff);
+  opacity:0;
+  animation:entry-neon-trace 8s linear infinite;
+  pointer-events:none;
+}
+.entry-trace-word-last:after{animation-delay:4s}
+@keyframes entry-neon-trace{
+  0%{opacity:1;transform:rotate(0deg)}
+  49.9%{opacity:1;transform:rotate(360deg)}
+  50%,100%{opacity:0;transform:rotate(360deg)}
+}
+@media(prefers-reduced-motion:reduce){
+  .entry-trace-word:after{animation:none;opacity:.65}
+}
