@@ -2471,3 +2471,75 @@ body{
   .home-nav-grid{animation:none!important}
   .home-nav-card:before,.home-welcome h1 i{animation:none!important}
 }
+
+
+/* DELUX ENTRY — cinematic rainbow boot sequence */
+.entry-boot-overlay{
+  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
+  padding:22px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#17152b 0%,#090811 48%,#050409 100%);
+  animation:entry-boot-overlay-in .45s ease both;
+}
+.entry-boot-overlay:before,.entry-boot-overlay:after{
+  content:"";position:absolute;inset:-40%;pointer-events:none;border-radius:50%;
+}
+.entry-boot-overlay:before{
+  background:conic-gradient(from 0deg,transparent 0 25%,#ff315b18 31%,transparent 38% 50%,#00eaff18 57%,transparent 64% 75%,#b34cff18 82%,transparent 90%);
+  animation:entry-boot-ambient 12s linear infinite;
+}
+.entry-boot-overlay:after{
+  inset:0;border-radius:0;opacity:.2;
+  background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);
+  background-size:42px 42px;mask-image:radial-gradient(ellipse at center,#000,transparent 78%);
+}
+.entry-boot-card{
+  position:relative;isolation:isolate;width:min(470px,100%);padding:43px 38px 34px;
+  overflow:hidden;text-align:center;border:1px solid transparent;border-radius:19px;
+  background:linear-gradient(145deg,#100e1a,#090811 72%) padding-box,
+    linear-gradient(115deg,#ff315b,#ff9b36,#ffe95b,#38ff8b,#00eaff,#5477ff,#b34cff,#ff54c8,#ff315b) border-box;
+  background-size:100% 100%,300% 300%;
+  animation:entry-boot-border 3s linear infinite;
+  box-shadow:0 0 22px #ff3b9b32,0 0 55px #625bff20,0 24px 80px #000b,inset 0 1px #ffffff12;
+}
+.entry-boot-logo{
+  position:relative;z-index:1;width:76px;height:76px;margin:0 auto 22px;display:grid;place-items:center;
+  color:#fff;border:1px solid #8cecff;border-radius:22px;
+  background:linear-gradient(145deg,#1d3150,#241438);
+  box-shadow:0 0 18px #00eaff66,0 0 38px #a34cff44,inset 0 0 18px #ffffff12;
+  animation:entry-boot-logo-pulse 1.5s ease-in-out infinite alternate;
+}
+.entry-boot-orbit{position:absolute;left:50%;top:80px;border:1px solid #ffffff20;border-radius:50%;pointer-events:none}
+.entry-boot-orbit-a{width:128px;height:128px;margin-left:-64px;animation:entry-orbit-spin 8s linear infinite}
+.entry-boot-orbit-b{width:158px;height:100px;margin-left:-79px;transform:rotate(-35deg);border-style:dashed;animation:entry-orbit-spin 11s linear infinite reverse}
+.entry-boot-kicker{display:flex;justify-content:center;align-items:center;gap:9px;color:#b5a9d2;font:8px 'DM Mono';letter-spacing:1.7px}
+.entry-boot-kicker i{width:5px;height:5px;border-radius:50%;background:#5dffb0;box-shadow:0 0 9px #5dffb0}
+.entry-boot-card h2{margin:17px 0 8px;color:#f8f7ff;font-size:23px;letter-spacing:1.8px}
+.entry-boot-card h2 em{
+  font-style:normal;background:linear-gradient(90deg,#ff6b8c,#ffc36c,#f6f477,#65ffc4,#6deaff,#a68bff,#ff83d8);
+  background-size:250% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:entry-boot-text-flow 2.2s linear infinite;
+}
+.entry-boot-card>p{margin:0 0 31px;color:#928ba9;font:8px 'DM Mono';letter-spacing:1.15px}
+.entry-boot-progress-head,.entry-boot-status{display:flex;justify-content:space-between;align-items:center;gap:12px;font:8px 'DM Mono';letter-spacing:1.2px}
+.entry-boot-progress-head{color:#aaa2c0;margin-bottom:10px}
+.entry-boot-progress-head b{font-size:19px;color:#fff;text-shadow:0 0 15px #79eaffaa;letter-spacing:0}
+.entry-boot-track{height:9px;padding:1px;overflow:hidden;border:1px solid #565078;border-radius:99px;background:#090812;box-shadow:inset 0 2px 5px #000b,0 0 12px #a34cff20}
+.entry-boot-track span{
+  display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#ff315b,#ff9b36,#ffe95b,#38ff8b,#00eaff,#5477ff,#b34cff,#ff54c8);
+  background-size:250% 100%;box-shadow:0 0 12px #00eaff,0 0 22px #b34cff;
+  transition:width .025s linear;animation:entry-boot-bar-flow 1.3s linear infinite;
+}
+.entry-boot-status{margin-top:13px;color:#89839e;font-size:7px}
+.entry-boot-status span{display:flex;align-items:center;gap:7px}
+.entry-boot-status i{width:5px;height:5px;border-radius:50%;background:#61ffb4;box-shadow:0 0 8px #61ffb4}
+.entry-boot-status b{color:#c7baff}
+.entry-boot-spectrum{position:absolute;left:10%;right:10%;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#ff315b,#ffe95b,#38ff8b,#00eaff,#b34cff,#ff54c8,transparent);filter:drop-shadow(0 0 7px #a34cff);background-size:200% 100%;animation:entry-boot-bar-flow 2s linear infinite}
+@keyframes entry-boot-overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes entry-boot-border{to{background-position:0 0,300% 50%}}
+@keyframes entry-boot-text-flow{to{background-position:250% center}}
+@keyframes entry-boot-bar-flow{to{background-position:250% 0}}
+@keyframes entry-boot-ambient{to{transform:rotate(360deg)}}
+@keyframes entry-boot-logo-pulse{to{transform:translateY(-3px) scale(1.04);box-shadow:0 0 24px #00eaff88,0 0 48px #a34cff66,inset 0 0 18px #ffffff20}}
+@media(max-width:520px){.entry-boot-card{padding:36px 22px 29px}.entry-boot-card h2{font-size:19px}.entry-boot-card>p{font-size:7px;letter-spacing:.7px}.entry-boot-kicker{font-size:7px;letter-spacing:1px}}
+@media(prefers-reduced-motion:reduce){.entry-boot-overlay:before,.entry-boot-card,.entry-boot-logo,.entry-boot-card h2 em,.entry-boot-track span,.entry-boot-spectrum,.entry-boot-orbit{animation:none!important}}
