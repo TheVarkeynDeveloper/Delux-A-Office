@@ -225,7 +225,7 @@ function App() {
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
 
-  if (window.location.pathname === "/anonim-sohbet" || new URLSearchParams(window.location.search).get("public-chat") === "1") return <main className="public-anon-shell"><AnonymousChatPage user={null} notify={setToast}/></main>;
+  if (window.location.pathname === "/anonim-sohbet" || new URLSearchParams(window.location.search).get("public-chat") === "1") return <main className="public-anon-shell"><AnonymousChatEntry user={null} notify={setToast}/></main>;
 
   if (!bootMinimumPassed || !bootReveal) {
     return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
@@ -294,7 +294,7 @@ function App() {
       </header>
 
       <section className="page-content">
-        {page === "anonymous-chat" && <AnonymousChatPage user={user} notify={setToast}/>}
+        {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
@@ -313,6 +313,40 @@ function App() {
 
 
 
+function AnonymousChatEntry({ user, notify }) {
+  const [progress, setProgress] = useState(1);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let finishTimer;
+    const timer = window.setInterval(() => {
+      setProgress(current => {
+        const next = Math.min(100, current + (current < 35 ? 3 : current < 75 ? 2 : 1));
+        if (next >= 100) {
+          window.clearInterval(timer);
+          finishTimer = window.setTimeout(() => setReady(true), 260);
+        }
+        return next;
+      });
+    }, 32);
+    return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
+  }, []);
+  if (ready) return <AnonymousChatPage user={user} notify={notify}/>;
+  return <section className="anon-connect-screen">
+    <div className="anon-connect-grid"/>
+    <div className="anon-connect-card">
+      <div className="anon-connect-symbol"><MessageSquareText size={34}/><span/></div>
+      <div className="anon-connect-overline">DELUX COMMUNITY <i/> GLOBAL NODE</div>
+      <h2>ANONİM SOHBETE<br/><em>BAĞLANILIYOR</em></h2>
+      <p>Güvenli bağlantı kuruluyor, canlı sohbet akışı hazırlanıyor.</p>
+      <div className="anon-connect-progress-head"><span>BAĞLANTI DURUMU</span><b>{progress}%</b></div>
+      <div className="anon-connect-track"><span style={{width: progress + "%"}}/></div>
+      <div className="anon-connect-status"><i/> {progress < 30 ? "SUNUCU BULUNUYOR" : progress < 65 ? "ŞİFRELİ BAĞLANTI KURULUYOR" : progress < 100 ? "SOHBET AKIŞI SENKRONİZE EDİLİYOR" : "BAĞLANTI TAMAMLANDI"}</div>
+      <div className="anon-connect-points"><span/> <span/> <span/></div>
+    </div>
+    <div className="anon-connect-footer">DELUX HACK TOOLS <b>·</b> ANONYMOUS NETWORK</div>
+  </section>;
+}
+
 function AnonymousChatPage({ user, notify }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
@@ -325,6 +359,7 @@ function AnonymousChatPage({ user, notify }) {
   const [reports, setReports] = useState([]);
   const [audit, setAudit] = useState([]);
   const listRef = useRef(null);
+  const sendLockRef = useRef(false);
   const canModerate = ["admin", "developer"].includes(user?.role);
   const wordCount = draft.trim() ? draft.trim().split(/\s+/).length : 0;
 
@@ -340,7 +375,7 @@ function AnonymousChatPage({ user, notify }) {
         if (!alive) return;
         const incoming = data.messages || [];
         if (initial) setMessages(incoming);
-        else if (incoming.length) setMessages(old => [...old, ...incoming].slice(-250));
+        else if (incoming.length) setMessages(old => { const byId = new Map(old.map(item => [String(item.id), item])); incoming.forEach(item => byId.set(String(item.id), item)); return [...byId.values()].sort((a,b) => Number(a.id)-Number(b.id)).slice(-250); });
         if (incoming.length) latest = Math.max(latest, ...incoming.map(m => Number(m.id)));
         setError("");
       } catch (e) { if (alive) setError(e.message || "Bağlantı kurulamadı."); }
@@ -373,7 +408,8 @@ function AnonymousChatPage({ user, notify }) {
   useEffect(() => { if (!adminMode && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [messages, adminMode]);
 
   const send = async () => {
-    if (!draft.trim() || sending || wait) return;
+    if (!draft.trim() || sendLockRef.current || sending || wait) return;
+    sendLockRef.current = true;
     setSending(true); setError("");
     try {
       const response = await fetch(API_BASE + "/api/v1/anonymous-chat/messages", {
@@ -382,10 +418,10 @@ function AnonymousChatPage({ user, notify }) {
       });
       const data = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(data.detail || "Mesaj gönderilemedi.");
-      setMessages(old => [...old, data.message].slice(-250));
+      setMessages(old => { const byId = new Map(old.map(item => [String(item.id), item])); byId.set(String(data.message.id), data.message); return [...byId.values()].sort((a,b) => Number(a.id)-Number(b.id)).slice(-250); });
       setDraft(""); setWait(10);
     } catch(e) { setError(e.message || "Mesaj gönderilemedi."); }
-    finally { setSending(false); }
+    finally { sendLockRef.current = false; setSending(false); }
   };
   const remove = async id => {
     if (!window.confirm("Bu mesajı herkesten kaldırmak istiyor musun?")) return;
