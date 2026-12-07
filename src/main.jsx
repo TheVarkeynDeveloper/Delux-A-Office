@@ -19,6 +19,7 @@ const TOOLS = [
   { id: "sentinel", name: "HIRA SENTINEL", category: "Güvenlik", type: "ONLINE", icon: ShieldCheck, description: "Yetkili olduğun web sitelerinde GET tabanlı, pasif güvenlik başlığı ve TLS kontrolü." },
   { id: "headers", name: "HTTP Header Inspector", category: "Güvenlik", type: "ONLINE", icon: Globe2, description: "HTTP yanıt durumunu, güvenlik başlıklarını ve yönlendirme bilgisini incele." },
   { id: "network", name: "Local Network Notes", category: "Ağ", type: "LOCAL", icon: Network, description: "Kendi ağındaki cihazları manuel olarak envantere kaydet. Ağ taraması yapmaz." },
+  { id: "ddos", name: "DDOS TOOL", category: "Ağ", type: "LOCAL", icon: Activity, description: "Hizmet engelleme saldırılarının etkisini yerel örnek verilerle tanı. Gerçek ağ trafiği oluşturmaz." },
   { id: "fps", name: "FPS Overlay Demo", category: "Oyun", type: "LOCAL", icon: Gauge, description: "Tarayıcı içindeki FPS göstergesini canlı önizle ve görünümünü ayarla." },
   { id: "crosshair", name: "Crosshair Studio", category: "Oyun", type: "LOCAL", icon: Crosshair, description: "Nişangâh tasarla, renk ve ölçüleri ayarla, PNG olarak dışa aktar." },
   { id: "mods", name: "Mod Organizer", category: "Oyun", type: "LOCAL", icon: FolderOpen, description: "Tek oyunculu oyun modlarını yerel bir listede düzenle ve not tut." }
@@ -588,6 +589,7 @@ function ToolsPage({ tools, search, setSearch, category, setCategory, selected, 
     {selected === "sentinel" && <WebInspector mode="sentinel" notify={notify}/>}
     {selected === "headers" && <WebInspector mode="headers" notify={notify}/>}
     {selected === "network" && <NetworkNotes notify={notify}/>}
+    {selected === "ddos" && <TrafficAwarenessDemo/>}
     {selected === "fps" && <FpsDemo/>}
     {selected === "crosshair" && <CrosshairStudio notify={notify}/>}
     {selected === "mods" && <ModOrganizer notify={notify}/>}
@@ -658,6 +660,36 @@ function InspectionResults({ result, detailed }) {
     {result.cookie_flags && <div className="cookie-row"><b>Cookie bayrakları</b><span>{result.cookie_flags.length ? result.cookie_flags.join(" · ") : "Yanıtta Set-Cookie başlığı yok"}</span></div>}
     {detailed && <details className="raw-headers"><summary>Seçili HTTP başlıklarını göster</summary><pre>{JSON.stringify(result.headers, null, 2)}</pre></details>}
     <p className="result-disclaimer">Bu kontrol temel yapılandırma işaretlerini gösterir; kapsamlı güvenlik denetimi veya güvenlik garantisi değildir.</p>
+  </div>;
+}
+
+function TrafficAwarenessDemo() {
+  const [step, setStep] = useState(0);
+  const scenarios = [
+    { label: "NORMAL KULLANIM", queue: "DENGELİ", protection: "İZLEME AÇIK", width: "28%", description: "Örnek sistem akışı dengeli. Bu ekranda yalnızca temsili değerler gösterilir." },
+    { label: "YOĞUNLUK ALGILANDI", queue: "ARTIYOR", protection: "KONTROL BEKLİYOR", width: "88%", description: "Temsili yoğunluk artışı gösteriliyor. Gerçek bir hedefe istek gönderilmez." },
+    { label: "KORUMA SENARYOSU", queue: "DENGELENİYOR", protection: "SINIRLAMA DEMOSU", width: "36%", description: "Eğitim amaçlı koruma aşaması. Gerçek ağ trafiği veya saldırı işlemi yoktur." }
+  ];
+  const scenario = scenarios[step];
+  return <div className="work-card traffic-demo">
+    <div className="work-intro">
+      <div className="work-icon"><ShieldCheck size={20}/></div>
+      <div><b>Yerel trafik farkındalık demosu</b><p>DDoS etkisini ve temel koruma kavramlarını örnek ekran üzerinden incele. Simülasyon yalnızca bu sayfada çalışır.</p></div>
+    </div>
+    <div className="traffic-demo-stats">
+      <div><small>SENARYO</small><strong>{step + 1}/3</strong></div>
+      <div><small>GERÇEK AĞ İSTEĞİ</small><strong>0</strong></div>
+      <div><small>KORUMA DURUMU</small><strong>{scenario.protection}</strong></div>
+    </div>
+    <div className="traffic-demo-panel">
+      <div className="traffic-demo-panel-head"><span>{scenario.label}</span><b>{scenario.queue}</b></div>
+      <div className="traffic-demo-meter"><span style={{width: scenario.width}}/></div>
+      <p>{scenario.description}</p>
+    </div>
+    <button className="btn-primary traffic-demo-button" onClick={() => setStep(value => (value + 1) % scenarios.length)}>
+      SENARYOYU İLERLET <ArrowRight size={15}/>
+    </button>
+    <p className="traffic-demo-note"><Shield size={14}/> Tamamen yerel görsel demo. Ağ taraması, paket gönderimi veya hedefe trafik üretimi yapılmaz.</p>
   </div>;
 }
 
@@ -1242,7 +1274,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "TERMUX / TOOLKIT",
     title: "Termux Toolları",
     description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
-    nameOnly: "DDOS TOOL"
+    tools: ["ddos"]
   },
   support: {
     eyebrow: "HELP DESK",
@@ -1280,12 +1312,15 @@ function WorkspaceSectionPage({ page, openTool }) {
         </article>;
       })}
     </div>}
+    {section.tools?.length > 0 && <div className="tool-grid workspace-tools-grid">
+      {section.tools.map(toolId => {
+        const tool = TOOLS.find(item => item.id === toolId);
+        return tool ? <ToolCard key={tool.id} tool={tool} onClick={() => openTool(tool.id)}/> : null;
+      })}
+    </div>}
     {section.status && <div className="workspace-section-empty">
       <span>{section.status}</span>
       <p>{section.message}</p>
-    </div>}
-    {section.nameOnly && <div className="workspace-name-only-card" aria-label={section.nameOnly}>
-      <span>{section.nameOnly}</span>
     </div>}
   </div>;
 }
