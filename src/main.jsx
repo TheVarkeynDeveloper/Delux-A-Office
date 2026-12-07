@@ -189,7 +189,9 @@ function App() {
     ["epic-games", "EPIC GAMES", Gamepad2],
     ["epic-cheats", "EPIC GAME HİLELERİ", Crosshair],
     ["rockstar-games", "ROCKSTAR GAMES", Gamepad2],
+    ["rockstar-cheats", "ROCKSTAR HİLELERİ", Crosshair],
     ["other-games", "OTHER GAMES", Gamepad2],
+    ["other-games-cheats", "OTHER GAMES HİLELERİ", Crosshair],
     ["support", canManageSupport ? "DESTEK TALEPLERİ" : "DESTEK TALEBİ", canManageSupport ? Ticket : MessageSquareText],
     ["store", "MAĞAZA", ShoppingBag],
     ...(canViewLocal ? [["local", "Yerel Kayıtlar", HardDrive]] : []),
@@ -224,7 +226,7 @@ function App() {
       </div>
       <div className="sidebar-status"><span className="live-dot"/> PLATFORM <b>ACTIVE</b></div>
       <div className="nav-caption">ÇALIŞMA ALANI</div>
-      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+      {nav.map(([id, label, Icon]) => <button key={id} className={"nav-link " + (["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link " : "") + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
         <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
       </button>)}
       <div className="sidebar-bottom">
@@ -258,7 +260,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "other-games", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage}/>}
+        {["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -2106,6 +2108,17 @@ const WORKSPACE_SECTIONS = {
     status: "ROCKSTAR ARAÇLARI HAZIRLANIYOR",
     message: "Bu kategoriye GTA ve diğer Rockstar oyunları için güvenli, herkese açık bilgi araçları eklenecek. Henüz aktif bir araç yok."
   },
+  "rockstar-cheats": {
+    eyebrow: "ROCKSTAR / STORY MODE MOD LAB",
+    title: "ROCKSTAR HİLELERİ",
+    description: "Rockstar oyunlarında tek oyunculu ve çevrimdışı modlama yardımcıları.",
+    cards: [
+      { title: "Mod Organizer", description: "Desteklenen Story Mode modlarını yerel listende düzenle ve notlarını sakla.", icon: FolderOpen, tool: "mods" },
+      { title: "FPS Overlay Demo", description: "Tarayıcı tabanlı performans göstergesini önizle.", icon: Gauge, tool: "fps" }
+    ],
+    status: "YALNIZCA STORY MODE / OFFLINE",
+    message: "Bu alan tek oyunculu kullanım içindir. GTA Online ve diğer çevrimiçi oturumlarda haksız avantaj, mod menüsü veya koruma atlatma aracı içermez."
+  },
   "other-games": {
     eyebrow: "GAME CENTER / UTILITIES",
     title: "OTHER GAMES",
@@ -2115,6 +2128,18 @@ const WORKSPACE_SECTIONS = {
       { title: "Crosshair Studio", description: "Nişangâh tasarımını oluştur ve PNG olarak dışa aktar.", icon: Crosshair, tool: "crosshair" },
       { title: "Mod Organizer", description: "Tek oyunculu mod listeni yerel olarak düzenle.", icon: FolderOpen, tool: "mods" }
     ]
+  },
+  "other-games-cheats": {
+    eyebrow: "GAME CENTER / OFFLINE MOD LAB",
+    title: "OTHER GAMES HİLELERİ",
+    description: "Diğer oyunların tek oyunculu ve çevrimdışı modlama yardımcıları.",
+    cards: [
+      { title: "Mod Organizer", description: "Tek oyunculu oyun modlarını yerel olarak listele ve düzenle.", icon: FolderOpen, tool: "mods" },
+      { title: "Crosshair Studio", description: "Oyun dışı nişangâh tasarımını oluştur ve dışa aktar.", icon: Crosshair, tool: "crosshair" },
+      { title: "FPS Overlay Demo", description: "Tarayıcı içi FPS göstergesini önizle.", icon: Gauge, tool: "fps" }
+    ],
+    status: "KULLANIM KAPSAMI",
+    message: "Araçlar tek oyunculu / çevrimdışı kullanım içindir. Çevrimiçi maçlarda haksız avantaj veya anti-cheat atlatma işlevi bulunmaz."
   },
   "mc-server-cheats": {
     eyebrow: "MINECRAFT / SERVER ADMIN LAB",
