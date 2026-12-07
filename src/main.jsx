@@ -225,6 +225,8 @@ function App() {
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
 
+  if (window.location.pathname === "/anonim-sohbet") return <main className="public-anon-shell"><AnonymousChatPage user={null} notify={setToast}/></main>;
+
   if (!bootMinimumPassed || !bootReveal) {
     return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
   }
@@ -418,7 +420,8 @@ function AnonymousChatPage({ user, notify }) {
         {!loading && !messages.length && <div className="anon-empty">İLK MESAJI SEN BAŞLAT.</div>}
         {messages.map(item=><article className="anon-message" key={item.id}><div className="anon-avatar">?</div><div className="anon-message-body"><div className="anon-message-meta"><b>ANONİM KULLANICI</b><time>{new Date(item.created_at).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})}</time></div><p>{item.message}</p><button className="anon-report" onClick={async()=>{const reason=window.prompt("Bu mesajı neden şikâyet ediyorsun?");if(!reason||!reason.trim())return;try{const r=await fetch(API_BASE+"/api/v1/anonymous-chat/messages/"+item.id+"/report",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason:reason.trim()})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Şikâyet gönderilemedi.");notify("Şikâyetin yönetime iletildi.");}catch(e){setError(e.message);}}}>ŞİKÂYET ET</button></div></article>)}
       </div>}
-      {!adminMode && <div className="anon-composer"><div className="anon-rules"><span>REKLAM / LİNK / KOD YASAK</span><span>{wordCount}/200 KELİME</span></div><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Düşünceni yaz... (en fazla 200 kelime)" rows={3} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}/><div className="anon-compose-bottom"><small>Gönderdiğin mesaj herkese açık olarak yayınlanır.</small><button onClick={send} disabled={sending||wait>0||!draft.trim()||wordCount>200}>{sending?"GÖNDERİLİYOR":wait?wait+" SN BEKLE": "MESAJI YAYINLA"} <Send size={15}/></button></div></div>}
+      {!adminMode && user && <div className="anon-composer"><div className="anon-rules"><span>REKLAM / LİNK / KOD YASAK</span><span>{wordCount}/200 KELİME</span></div><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={4000} placeholder="Düşünceni yaz... (en fazla 200 kelime)" rows={3} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}}/><div className="anon-compose-bottom"><small>Gönderdiğin mesaj herkese açık olarak yayınlanır.</small><button onClick={send} disabled={sending||wait>0||!draft.trim()||wordCount>200}>{sending?"GÖNDERİLİYOR":wait?wait+" SN BEKLE": "MESAJI YAYINLA"} <Send size={15}/></button></div></div>}
+      {!adminMode && !user && <div className="anon-public-note">ŞU ANDA SADECE CANLI AKIŞI İZLİYORSUN · MESAJ YAZMAK İÇİN DELUX HESABINLA GİRİŞ YAP.</div>}
       {error && <div className="anon-error">{error}</div>}
     </div>
     <div className="anon-footnote"><ShieldCheck size={16}/> Mesajlar kalıcıdır. Kullanıcı adları diğer katılımcılara gösterilmez; yönetim kayıtları yetki kontrolüyle korunur.</div>
