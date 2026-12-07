@@ -190,6 +190,12 @@ class NetworkDiagnosticsTests(unittest.TestCase):
         request = self._request({"x-forwarded-for": "192.168.1.4", "cf-connecting-ip": "1.1.1.1"})
         self.assertEqual(_public_client_ip(request), "1.1.1.1")
 
+    def test_prefers_connection_ip_over_forwarded_header(self):
+        from backend.main import _public_client_ip
+        request = self._request({"x-forwarded-for": "8.8.8.8"})
+        request.scope["client"] = ("1.1.1.1", 12345)
+        self.assertEqual(_public_client_ip(request), "1.1.1.1")
+
     def test_normalizes_ipwho_and_geojs_results(self):
         from backend.main import _normalize_geo
         data = _normalize_geo("8.8.8.8", {
