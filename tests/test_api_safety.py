@@ -117,6 +117,21 @@ class AuthRateLimitTests(unittest.TestCase):
         self.assertIn("($3 = 'register' OR success = false)", db.query)
         self.assertEqual(db.args[2], "register")
 
+
+    def test_database_readiness_reports_success_and_failure(self):
+        class HealthyDatabase:
+            async def fetchval(self, query):
+                return 1
+
+        class BrokenDatabase:
+            async def fetchval(self, query):
+                raise RuntimeError("database unavailable")
+
+        with patch.object(auth, "_db", return_value=HealthyDatabase()):
+            self.assertTrue(asyncio.run(auth.database_ready()))
+        with patch.object(auth, "_db", return_value=BrokenDatabase()):
+            self.assertFalse(asyncio.run(auth.database_ready()))
+
     def test_login_rate_limit_counts_only_failed_attempts(self):
         db = self.FakeDatabase()
         with patch.object(auth, "_db", return_value=db):
