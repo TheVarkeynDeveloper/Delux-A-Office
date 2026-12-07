@@ -4417,7 +4417,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .page-heading .eyebrow{
   color:#ff7a8c!important;
   text-shadow:0 0 9px rgba(255,68,94,.48)!important;
@@ -4426,7 +4428,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .page-heading h1{
   color:#ffe0e4!important;
   text-shadow:0 0 9px rgba(255,65,91,.34),0 0 22px rgba(255,50,80,.18)!important;
@@ -4435,7 +4439,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card{
   position:relative;
   overflow:hidden;
@@ -4449,7 +4455,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card:before{
   content:"";
   position:absolute;
@@ -4464,7 +4472,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card:hover{
   border-color:#ff7184!important;
   background:
@@ -4476,7 +4486,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-icon{
   color:#ffb4bf!important;
   border-color:rgba(255,105,126,.55)!important;
@@ -4487,7 +4499,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card h2{
   color:#ffe5e8!important;
 }
@@ -4495,7 +4509,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card p{
   color:#c9aeb4!important;
 }
@@ -4503,7 +4519,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-card button{
   color:#ff8798!important;
   text-shadow:0 0 7px rgba(255,69,96,.28)!important;
@@ -4512,7 +4530,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-empty{
   border:1px solid rgba(255,76,101,.32)!important;
   background:
@@ -4524,7 +4544,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-section-empty span{
   color:#ff9aa8!important;
   border-color:rgba(255,104,125,.62)!important;
@@ -4534,7 +4556,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-tools-grid .tool-card{
   border-color:rgba(255,76,101,.34)!important;
   box-shadow:0 0 12px rgba(255,55,83,.07)!important;
@@ -4543,7 +4567,9 @@ body{
   .workspace-section-tools-platform,
   .workspace-section-mc-server,
   .workspace-section-steam-games,
-  .workspace-section-epic-games
+  .workspace-section-epic-games,
+  .workspace-section-rockstar-games,
+  .workspace-section-other-games
 ) .workspace-tools-grid .tool-card:hover{
   border-color:#ff7184!important;
   box-shadow:0 0 18px rgba(255,55,83,.17)!important;
@@ -4578,3 +4604,49 @@ body{
 .sidebar .nav-link.nav-sub-link.nav-green-muted.nav-active{color:#b0e6bf!important;border-color:rgba(95,190,125,.38)!important;background:rgba(45,115,70,.12)!important;box-shadow:none!important;text-shadow:none!important}
 .sidebar .nav-link.nav-sub-link.nav-green-muted:hover>svg:first-child,
 .sidebar .nav-link.nav-sub-link.nav-green-muted.nav-active>svg:first-child{color:#a2ddb3!important;filter:none!important}
+
+
+/* ACTIVE SIDEBAR FRAME — color-matched breathing neon */
+.sidebar .nav-link{
+  --dht-nav-frame:rgba(85,223,202,.88);
+  --dht-nav-glow:rgba(85,223,202,.42);
+}
+.sidebar .nav-link.nav-game-hub{
+  --dht-nav-frame:rgba(255,113,132,.96);
+  --dht-nav-glow:rgba(255,55,83,.62);
+}
+.sidebar .nav-link.nav-vip-hub,
+.sidebar .nav-link.nav-vip-link,
+.sidebar .nav-link.nav-store-gold{
+  --dht-nav-frame:rgba(255,225,105,.96);
+  --dht-nav-glow:rgba(255,198,39,.62);
+}
+.sidebar .nav-link.nav-support-green{
+  --dht-nav-frame:rgba(85,255,145,.96);
+  --dht-nav-glow:rgba(45,255,110,.62);
+}
+.sidebar .nav-link.nav-sub-link.nav-green-muted{
+  --dht-nav-frame:rgba(142,213,161,.88);
+  --dht-nav-glow:rgba(90,190,125,.42);
+}
+.sidebar .nav-link.nav-active{
+  position:relative;
+}
+.sidebar .nav-link.nav-active::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border:1px solid var(--dht-nav-frame);
+  border-radius:inherit;
+  box-shadow:0 0 8px var(--dht-nav-glow),inset 0 0 7px var(--dht-nav-glow);
+  opacity:.58;
+  pointer-events:none;
+  animation:dht-nav-frame-flash 1.35s ease-in-out infinite;
+}
+@keyframes dht-nav-frame-flash{
+  0%,100%{opacity:.30;box-shadow:0 0 4px var(--dht-nav-glow),inset 0 0 3px var(--dht-nav-glow)}
+  50%{opacity:1;box-shadow:0 0 13px var(--dht-nav-glow),0 0 24px var(--dht-nav-glow),inset 0 0 10px var(--dht-nav-glow)}
+}
+@media(prefers-reduced-motion:reduce){
+  .sidebar .nav-link.nav-active::after{animation:none!important;opacity:.7}
+}
