@@ -351,35 +351,48 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
 }
 
 function HomePage({ apiState, openTool, setPage }) {
-  return <>
-    <section className="hero-panel">
-      <div className="hero-copy">
-        <div className="eyebrow"><span className="live-dot"/> DELUX TOOL ENVIRONMENT</div>
-        <h1>Kontrol sende.<br/><i>Güvenlik önceliğimiz.</i></h1>
-        <p>Web güvenliği için pasif kontroller, ağ envanteri ve oyun arayüzü yardımcıları tek yerde.</p>
-        <button className="btn-primary" onClick={() => setPage("tools")}>Araçları keşfet <ArrowUpRight size={16}/></button>
+  const apiLabel = apiState === "online" ? "ÇEVRİMİÇİ" : apiState === "checking" ? "KONTROL EDİLİYOR" : "UYKUDA";
+  return <div className="home-dashboard">
+    <section className="home-welcome">
+      <div>
+        <div className="eyebrow"><span className="live-dot"/> DELUX / KİŞİSEL ÇALIŞMA ALANI</div>
+        <h1>Kontrol <i>Merkezi</i></h1>
+        <p>İhtiyacın olan araçlara tek noktadan, sade ve hızlı eriş.</p>
       </div>
-      <div className="hero-visual">
-        <div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="hero-core"><ShieldCheck size={42}/><b>DHT</b></div>
-        <div className="hero-chip chip-one"><LockKeyhole size={14}/> READ ONLY</div>
-        <div className="hero-chip chip-two"><Activity size={14}/> LOCAL TOOLS</div>
+      <div className={"home-status-card " + (apiState === "online" ? "is-online" : apiState === "offline" ? "is-offline" : "")}>
+        <span className="home-status-top"><i/> ANALİZ API</span>
+        <strong>{apiLabel}</strong>
+        <small>{apiState === "online" ? "Sunucu yanıt veriyor" : apiState === "checking" ? "Bağlantı kontrol ediliyor" : "Sunucu şu an yanıt vermiyor"}</small>
       </div>
     </section>
 
-    <div className="section-heading"><div><div className="eyebrow">SYSTEM OVERVIEW</div><h2>Platform durumu</h2></div><span className="subtle">Gerçek sistem kontrolü</span></div>
-    <div className="metrics">
-      <Metric icon={Cpu} label="Kullanılabilir araç" value="06" note="6 araç modülü"/>
-      <Metric icon={ShieldCheck} label="Analiz API" value={apiState === "online" ? "ONLINE" : apiState === "checking" ? "CHECK" : "SLEEP"} note={apiState === "online" ? "Bağlantı kuruldu" : "Ücretsiz sunucu uykuya geçebilir"}/>
-      <Metric icon={HardDrive} label="Yerel kayıt" value="LOCAL" note="Veriler bu tarayıcıda"/>
-      <Metric icon={Zap} label="İstek yöntemi" value="GET" note="Web incelemesinde salt okunur"/>
-    </div>
+    <section className="hero-panel home-hero">
+      <div className="hero-copy">
+        <div className="eyebrow">DELUX HACK TOOLS</div>
+        <h2>Her şey yerli yerinde.<br/><i>Gereksiz kalabalık yok.</i></h2>
+        <p>Pasif web güvenlik kontrolleri, yerel kayıtlar ve oyun yardımcıları. İhtiyacın olan modülü seç ve devam et.</p>
+        <div className="home-hero-actions">
+          <button className="btn-primary" onClick={() => setPage("tools")}>Araçları görüntüle <ArrowUpRight size={16}/></button>
+          <button className="home-secondary-link" onClick={() => setPage("local")}>Yerel kayıtlar <ArrowRight size={15}/></button>
+        </div>
+      </div>
+      <div className="hero-visual" aria-hidden="true">
+        <div className="orbit orbit-one"/><div className="orbit orbit-two"/>
+        <div className="hero-core"><ShieldCheck size={38}/><b>DHT</b></div>
+        <div className="hero-chip chip-one"><LockKeyhole size={13}/> READ ONLY</div>
+        <div className="hero-chip chip-two"><Activity size={13}/> LOCAL TOOLS</div>
+      </div>
+    </section>
 
-    <div className="section-heading"><div><div className="eyebrow">QUICK ACCESS</div><h2>Hızlı erişim</h2></div><button className="link-btn" onClick={() => setPage("tools")}>Tüm araçlar <ArrowRight size={15}/></button></div>
-    <div className="tool-grid">
+    <div className="home-section-heading">
+      <div><div className="eyebrow">HIZLI ERİŞİM</div><h2>Öne çıkan araçlar</h2></div>
+      <button className="link-btn" onClick={() => setPage("tools")}>Tüm araçlar <ArrowRight size={15}/></button>
+    </div>
+    <div className="tool-grid home-tool-grid">
       {TOOLS.slice(0, 3).map(t => <ToolCard key={t.id} tool={t} onClick={() => openTool(t.id)}/>)}
     </div>
-    <div className="notice-strip"><Shield size={17}/><span>Web kontrolleri yalnızca sahibi olduğun veya açıkça test iznin bulunan adreslerde kullanılmalıdır. Araçlar parola denemez, açık aramaz ve sisteme değişiklik göndermez.</span></div>
-  </>;
+    <div className="home-footnote"><Shield size={15}/><span>Yalnızca izinli güvenlik kontrolleri. Yerel araç verileri bu tarayıcıda saklanır.</span></div>
+  </div>;
 }
 
 function Metric({ icon: Icon, label, value, note }) {
