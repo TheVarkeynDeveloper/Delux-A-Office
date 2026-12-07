@@ -4916,3 +4916,7 @@ body{
 .anon-admin-content h3{margin:12px 0 0!important;color:#ffad65!important;font-size:12px!important;letter-spacing:.12em!important}
 .anon-admin-summary{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
 .anon-admin-summary span{padding:7px 10px!important;border:1px solid #ff963533!important;border-radius:9px!important;color:#ffc18d!important;background:#ff8a3210!important;font-size:11px!important}
+
+.public-anon-shell{min-height:100vh;padding:24px 14px 48px;background:radial-gradient(ellipse at 50% -10%,rgba(255,119,28,.12),transparent 48%),#090b10;display:flex;justify-content:center;align-items:flex-start}
+.public-anon-shell .anon-page{width:min(100%,1050px);margin:0 auto}
+.anon-public-note{padding:15px 18px;border-top:1px solid #ff963526;background:#ff8a320b;color:#ffbd83;text-align:center;font-size:11px;letter-spacing:.08em;line-height:1.7}
