@@ -1242,8 +1242,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "TERMUX / TOOLKIT",
     title: "Termux Toolları",
     description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
-    status: "HENÜZ YAYINLANMADI",
-    message: "Bu kategoride şu anda yayınlanmış bir araç bulunmuyor."
+    nameOnly: "DDOS TOOL"
   },
   support: {
     eyebrow: "HELP DESK",
@@ -1284,6 +1283,9 @@ function WorkspaceSectionPage({ page, openTool }) {
     {section.status && <div className="workspace-section-empty">
       <span>{section.status}</span>
       <p>{section.message}</p>
+    </div>}
+    {section.nameOnly && <div className="workspace-name-only-card" aria-label={section.nameOnly}>
+      <span>{section.nameOnly}</span>
     </div>}
   </div>;
 }
