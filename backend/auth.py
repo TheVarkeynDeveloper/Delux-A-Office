@@ -215,6 +215,7 @@ async def register(body: RegisterBody, request: Request, response: Response):
             username, password_hasher.hash(body.password),
         )
     except asyncpg.UniqueViolationError:
+        await _record_attempt(request, username, False, "register")
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten kullanılıyor.") from None
     await _record_attempt(request, username, True, "register")
     _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(row["id"]), "role": "member"}, 720), 720)
