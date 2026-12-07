@@ -455,7 +455,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       ctx.save();ctx.shadowColor=color;ctx.shadowBlur=22;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.restore();
     };
     const drawPlayer = () => {
-      const color = spec.player_color || "#ff8a26";
+      const color = spec.player_color || "#00e5f5";
       ctx.save();ctx.shadowColor=color;ctx.shadowBlur=26;ctx.fillStyle=color;
       ctx.beginPath();ctx.roundRect(player.x,player.y,player.w,player.h,9);ctx.fill();
       ctx.shadowBlur=0;ctx.fillStyle="#101725";ctx.fillRect(player.x+8,player.y+12,7,5);ctx.fillRect(player.x+23,player.y+12,7,5);
@@ -490,8 +490,8 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
       drawPlayer();
     };
     const drawBreakout = () => {
-      for(const brick of bricks){if(!brick.alive)continue;glowRect(brick.x,brick.y,brick.w,brick.h,brick.hue?"#ff8a26":"#5ce1ff");}
-      glowRect(paddle.x,paddle.y,paddle.w,paddle.h,"#ff8a26");
+      for(const brick of bricks){if(!brick.alive)continue;glowRect(brick.x,brick.y,brick.w,brick.h,brick.hue?"#00e5f5":"#5ce1ff");}
+      glowRect(paddle.x,paddle.y,paddle.w,paddle.h,"#00e5f5");
       ctx.save();ctx.shadowColor=spec.accent_color;ctx.shadowBlur=22;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ball.x,ball.y,10,0,Math.PI*2);ctx.fill();ctx.restore();
     };
     const drawSlicer = () => {
