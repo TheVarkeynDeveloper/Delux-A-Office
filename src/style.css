@@ -1633,3 +1633,6 @@ body{
 /* Delux API speed test uses bounded, non-persistent transfers. */
 .ip-speedtest-action p{max-width:760px}
 .ip-speedtest-progress b{color:#ffd1db}
+
+.ip-osm-attribution{grid-column:1/-1;color:#b99da8;font-size:8px;line-height:1.6}
+.ip-osm-attribution a{color:#ff9cab;text-decoration:underline}
