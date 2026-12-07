@@ -296,7 +296,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {(["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/ >}
+        {(["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
