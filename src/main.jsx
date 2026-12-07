@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
-  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Wrench, X, Zap
+  RefreshCw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
 
@@ -308,6 +308,53 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [busy, setBusy] = useState(false);
   const [introProgress, setIntroProgress] = useState(1);
   const [introDone, setIntroDone] = useState(false);
+  const [ambientOn, setAmbientOn] = useState(false);
+  const ambientRef = useRef(null);
+
+  const toggleAmbient = () => {
+    if (ambientRef.current) {
+      ambientRef.current.context.close().catch(() => {});
+      ambientRef.current = null;
+      setAmbientOn(false);
+      return;
+    }
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const context = new AudioCtx();
+      const master = context.createGain();
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 520;
+      master.gain.value = 0.035;
+      filter.connect(master);
+      master.connect(context.destination);
+      const voices = [
+        { frequency: 110, gain: 0.20, detune: -4 },
+        { frequency: 164.81, gain: 0.13, detune: 3 },
+        { frequency: 220, gain: 0.07, detune: 0 },
+        { frequency: 55, gain: 0.12, detune: 0 }
+      ];
+      const oscillators = voices.map(voice => {
+        const oscillator = context.createOscillator();
+        const level = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = voice.frequency;
+        oscillator.detune.value = voice.detune;
+        level.gain.value = voice.gain;
+        oscillator.connect(level);
+        level.connect(filter);
+        oscillator.start();
+        return oscillator;
+      });
+      ambientRef.current = { context, oscillators };
+      setAmbientOn(true);
+    } catch { setAmbientOn(false); }
+  };
+
+  useEffect(() => () => {
+    if (ambientRef.current) ambientRef.current.context.close().catch(() => {});
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000);
@@ -390,7 +437,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       <span className="entry-system-online entry-online-left"><i className="entry-live-dot"/> SYSTEM ONLINE</span>
       <div className="entry-top-right">
         <span className="entry-clock">{clock.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</span>
-        <span className="entry-ping">PING <b>{sitePing === null ? "—" : sitePing + " ms"}</b></span>
+        <span className="entry-ping">PING <b>{sitePing === null ? "—" : sitePing + " ms"}</b></span>\n        <button type="button" className={"entry-audio-toggle" + (ambientOn ? " is-playing" : "")} onClick={toggleAmbient} aria-label={ambientOn ? "Arka plan sesini kapat" : "Arka plan sesini aç"}>{ambientOn ? <Volume2 size={15}/> : <VolumeX size={15}/>}<span>{ambientOn ? "AMBIENT AÇIK" : "AMBIENT SESİ AÇ"}</span></button>
       </div>
     </header>
 
