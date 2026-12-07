@@ -73,7 +73,7 @@
 .game-panel-step{color:#596270;font:11px "DM Mono",monospace}
 .game-field-label{display:flex;justify-content:space-between;margin:17px 0 8px;color:#c1c5ce;font:9px "DM Mono",monospace;letter-spacing:1px}
 .game-field-label span{color:#626c7b}
-.game-prompt-input{width:100%;min-height:143px;resize:vertical;padding:12px;border:1px solid #ffffff1b;border-radius:9px;outline:none;background:linear-gradient(145deg,#090d15,#11131b);color:#eef1f8;font:11px/1.7 inherit;letter-spacing:.1px;transition:border-color .2s,box-shadow .2s}
+.game-prompt-input{width:100%;min-height:143px;resize:vertical;padding:12px;border:1px solid #ffffff1b;border-radius:9px;outline:none;background:linear-gradient(145deg,#090d15,#11131b);color:#eef1f8;font-family:inherit;font-size:11px;line-height:1.7;letter-spacing:.1px;transition:border-color .2s,box-shadow .2s}
 .game-prompt-input:focus{border-color:#ff8a2680;box-shadow:0 0 0 3px #ff8a2612,0 0 25px #ff8a2610}
 .game-prompt-input::placeholder{color:#636d7e}
 .game-prompt-hint{display:flex;align-items:center;gap:6px;margin-top:8px;color:#828b99;font-size:9px;line-height:1.4}
