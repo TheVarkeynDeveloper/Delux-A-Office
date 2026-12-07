@@ -1,0 +1,81 @@
+import unittest
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+from backend.auth import LoginBody
+from backend.main import InspectRequest, evaluate_headers, validate_public_url
+
+
+class PublicUrlValidationTests(unittest.TestCase):
+    def test_normalizes_safe_public_url(self):
+        self.assertEqual(
+            validate_public_url(" HTTPS://example.com/path?q=1#section "),
+            "https://example.com/path?q=1",
+        )
+
+    def test_accepts_standard_http_and_https_ports(self):
+        self.assertEqual(validate_public_url("http://example.com"), "http://example.com/")
+        self.assertEqual(validate_public_url("https://example.com:443"), "https://example.com/")
+
+    def test_rejects_local_private_and_metadata_targets(self):
+        blocked = (
+            "http://localhost",
+            "http://127.0.0.1",
+            "http://10.0.0.8",
+            "http://172.16.0.5",
+            "http://192.168.1.1",
+            "http://169.254.169.254/latest/meta-data",
+            "https://router.local",
+            "https://printer.lan",
+        )
+        for url in blocked:
+            with self.subTest(url=url), self.assertRaises(HTTPException):
+                validate_public_url(url)
+
+    def test_rejects_unsafe_schemes_ports_and_credentials(self):
+        blocked = (
+            "file:///etc/passwd",
+            "ftp://example.com",
+            "https://example.com:8443",
+            "http://example.com:443",
+            "https://user:password@example.com",
+        )
+        for url in blocked:
+            with self.subTest(url=url), self.assertRaises(HTTPException):
+                validate_public_url(url)
+
+
+class ApiContractTests(unittest.TestCase):
+    def test_inspection_requires_explicit_authorization(self):
+        with self.assertRaises(ValidationError):
+            InspectRequest.model_validate({"url": "https://example.com"})
+        with self.assertRaises(ValidationError):
+            InspectRequest.model_validate({
+                "url": "https://example.com",
+                "authorized": True,
+                "extra": "not-allowed",
+            })
+
+    def test_login_role_is_limited_to_supported_roles(self):
+        with self.assertRaises(ValidationError):
+            LoginBody(username="tester", password="a-long-password", access_type="owner")
+        body = LoginBody(username="tester", password="a-long-password", access_type="developer")
+        self.assertEqual(body.access_type, "developer")
+
+    def test_header_score_and_cookie_flags(self):
+        self.assertEqual(evaluate_headers({})[1], 0)
+        headers = {
+            "Strict-Transport-Security": "max-age=31536000",
+            "Content-Security-Policy": "default-src 'self'",
+            "X-Content-Type-Options": "nosniff",
+            "Set-Cookie": "session=x; Secure; HttpOnly; SameSite=Lax",
+        }
+        checks, score, flags = evaluate_headers(headers)
+        self.assertEqual(score, 50)
+        self.assertEqual(len(checks), 6)
+        self.assertEqual(flags, ["Secure", "HttpOnly", "SameSite"])
+
+
+if __name__ == "__main__":
+    unittest.main()
