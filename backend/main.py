@@ -21,7 +21,7 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
-from backend.auth import router as auth_router, init_auth, current_user
+from backend.auth import router as auth_router, init_auth, close_auth, current_user
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -46,6 +46,11 @@ app.include_router(auth_router)
 @app.on_event("startup")
 async def startup_auth_database():
     await init_auth()
+
+
+@app.on_event("shutdown")
+async def shutdown_auth_database():
+    await close_auth()
 
 
 app.add_middleware(
