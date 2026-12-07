@@ -253,7 +253,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     {screen === "welcome" || screen === "transition" ? <section className={"entry-content " + (screen === "transition" ? "entry-is-transitioning" : "")}>
       <div className="entry-heading">
         <div className="entry-kicker"><span/> AUTHENTICATION GATE <span/></div>
-        <h1>GİRİŞ KAPINI<br/><em>SEÇ.</em></h1>
+        <h1><span className="entry-trace-word">GİRİŞ KAPINI</span><br/><em><span className="entry-trace-word entry-trace-word-last">SEÇ.</span></em></h1>
         <p>Delux dünyasına açılan erişim alanını belirle.</p>
         <div className="entry-heading-line"><span/></div>
       </div>
