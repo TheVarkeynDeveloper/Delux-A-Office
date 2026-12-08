@@ -7017,3 +7017,26 @@ html[data-theme="light"] .page-content-store .store-detail-card{
   .page-content-store .store-overview-card:after,
   .page-content-store .store-detail-card:after{animation:none!important}
 }
+
+
+/* Owner Control Center */
+.admin-control-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}
+.admin-control-tabs button{border:1px solid rgba(190,160,255,.2);background:rgba(20,17,30,.82);color:#cfc7df;border-radius:9px;padding:10px 13px;font:600 11px inherit;cursor:pointer}
+.admin-control-tabs button.active{color:#fff;border-color:#ff526d;background:rgba(255,65,100,.14);box-shadow:0 0 18px rgba(255,65,100,.12)}
+.admin-module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.admin-module-card{display:flex;flex-direction:column;gap:9px;padding:18px;border:1px solid rgba(190,160,255,.17);border-radius:13px;background:linear-gradient(145deg,rgba(25,21,38,.95),rgba(12,11,19,.95));color:#eee;min-width:0}
+.admin-module-card>small{font-size:10px;letter-spacing:1.1px;color:#a69bb9}
+.admin-module-card>b{font-size:17px;color:#fff}
+.admin-module-card>span,.admin-module-card>p{font-size:12px;line-height:1.55;color:#aaa1b8;margin:0}
+.admin-module-card button,.admin-announcement-form button{border:1px solid rgba(255,82,109,.45);border-radius:8px;padding:10px 13px;background:rgba(255,65,100,.13);color:#fff;font-weight:700;cursor:pointer}
+.admin-log-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(70px,.7fr) auto auto;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid rgba(190,160,255,.1);color:#ddd;font-size:12px}
+.admin-log-row small{color:#938ba0}.admin-log-row i{font-style:normal;font-size:10px;font-weight:800}.admin-log-row .log-ok{color:#54e69a}.admin-log-row .log-fail{color:#ff6b78}
+.admin-account-toggle{border-color:rgba(255,100,115,.3)!important}
+.admin-announcement-form{display:grid;gap:10px;padding:15px;border-bottom:1px solid rgba(190,160,255,.12)}
+.admin-announcement-form input,.admin-announcement-form textarea{width:100%;box-sizing:border-box;border:1px solid rgba(190,160,255,.2);border-radius:8px;padding:11px;background:#100e18;color:#fff;font:inherit}
+.admin-announcement-form textarea{min-height:100px;resize:vertical}
+.admin-announcement-form small{color:#a69bb9;font-size:11px}
+.admin-announcement-row{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:14px;border-top:1px solid rgba(190,160,255,.1);color:#eee}
+.admin-announcement-row p{color:#aaa1b8;font-size:12px;white-space:pre-wrap}
+.admin-announcement-row button{border:1px solid rgba(255,90,110,.35);border-radius:7px;background:rgba(255,70,90,.12);color:#ff9aa7;padding:7px 10px}
+@media(max-width:650px){.admin-log-row{grid-template-columns:1fr auto;gap:6px}.admin-role-actions{flex-wrap:wrap}.admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-announcement-row{flex-direction:column}}
