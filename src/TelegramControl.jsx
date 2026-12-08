@@ -65,10 +65,10 @@ export default function TelegramControl({ apiBase, notify }) {
 
   const connectBot = async (event) => {
     event.preventDefault();
-    if (!token.trim() || !botId.trim()) return;
+    if (!token.trim()) return;
     setBusy("connect"); setError("");
     try {
-      await request("/api/v1/telegram/bots", { method: "POST", body: JSON.stringify({ token: token.trim(), bot_id: botId.trim() }) });
+      await request("/api/v1/telegram/bots", { method: "POST", body: JSON.stringify({ token: token.trim(), ...(botId.trim() ? { bot_id: Number(botId.trim()) } : {}) }) });
       setToken(""); setBotId(""); await loadBots(); notify?.("Telegram botu güvenli şekilde bağlandı."); setTab("overview");
     } catch (e) { setError(e.message); }
     finally { setBusy(""); }
@@ -137,7 +137,7 @@ export default function TelegramControl({ apiBase, notify }) {
           <div className="tg-panel-kicker">NEW TELEGRAM INTEGRATION</div><h2>BOT OLUŞTUR <em>/ BAĞLA</em></h2>
           <p>Önce Telegram'da BotFather üzerinden botunu oluştur. Ardından API tokenini buraya girerek Delux'a güvenli şekilde bağla.</p>
           <div className="tg-steps"><div><b>01</b><span>Telegram'da <strong>@BotFather</strong>'ı aç.</span></div><div><b>02</b><span><strong>/newbot</strong> komutuyla botunu oluştur.</span></div><div><b>03</b><span>Verilen tokeni aşağıya yapıştır.</span></div></div>
-          <form className="tg-connect-form" onSubmit={connectBot}><label>TELEGRAM BOT API TOKEN</label><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="new-password" required/><small>BotFather tarafından verilen API tokeni. Yalnızca güvenli sunucuya gönderilir.</small><label>TELEGRAM BOT ID</label><input inputMode="numeric" pattern="[0-9]+" value={botId} onChange={e=>setBotId(e.target.value.replace(/[^0-9]/g,""))} placeholder="Örn. 123456789" required/><small>Token ile eşleştiği Telegram getMe yanıtından doğrulanır.</small><button disabled={busy==="connect" || !token.trim() || !botId.trim()}><Cable size={17}/>{busy==="connect"?"BAĞLANIYOR...":"BOTU GÜVENLİ BAĞLA"}</button></form>
+          <form className="tg-connect-form" onSubmit={connectBot}><label>TELEGRAM BOT API TOKEN</label><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="new-password" required/><small>BotFather tarafından verilen API tokeni. Yalnızca güvenli sunucuya gönderilir.</small><label>TELEGRAM BOT ID <span>(İSTEĞE BAĞLI)</span></label><input inputMode="numeric" pattern="[0-9]+" value={botId} onChange={e=>setBotId(e.target.value.replace(/[^0-9]/g,""))} placeholder="Boş bırakırsan otomatik bulunur"/><small>Bot ID girmen gerekmiyor. Sistem token üzerinden gerçek ID’yi otomatik doğrular.</small><button disabled={busy==="connect" || !token.trim()}><Cable size={17}/>{busy==="connect"?"BAĞLANIYOR...":"BOTU GÜVENLİ BAĞLA"}</button></form>
           <div className="tg-note"><ShieldCheck size={17}/> Token şifrelenerek saklanır. Bu panel yalnızca senin bağladığın botları yönetir.</div>
         </div> : activeBot ? <div className="tg-overview">
           <div className="tg-bot-hero"><span className="tg-bot-avatar big"><Bot/></span><div><div className="tg-panel-kicker">CONNECTED TELEGRAM BOT</div><h2>@{activeBot.username || activeBot.first_name}</h2><small>BOT ID: {activeBot.bot_id}</small></div><span className="tg-connected"><i/> BAĞLI</span></div>
