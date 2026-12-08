@@ -6662,3 +6662,23 @@ html:not([data-theme="light"]) .page-content .home-dashboard .eyebrow .live-dot{
   html:not([data-theme="light"]) .page-content .home-welcome h1 i,
   html:not([data-theme="light"]) .page-content .home-dashboard .eyebrow .live-dot{animation:none!important}
 }
+
+
+/* DELUX VPN WORKSPACE NAVIGATION */
+.nav-link.nav-vpn{
+  color:#81edff !important;
+  border:1px solid rgba(38,203,255,.42) !important;
+  background:linear-gradient(90deg,rgba(0,172,224,.24),rgba(0,90,155,.08)) !important;
+  box-shadow:inset 3px 0 0 #22d5ff,0 0 16px rgba(0,190,255,.14);
+}
+.nav-link.nav-vpn svg{color:#61eaff !important;filter:drop-shadow(0 0 5px rgba(31,211,255,.58))}
+.nav-link.nav-vpn:hover,.nav-link.nav-vpn.nav-active{
+  color:#d9fbff !important;
+  border-color:rgba(99,233,255,.82) !important;
+  background:linear-gradient(90deg,rgba(0,188,245,.32),rgba(0,105,177,.15)) !important;
+  box-shadow:inset 3px 0 0 #8cf5ff,0 0 22px rgba(0,194,255,.24);
+}
+.nav-link.nav-vpn:hover svg,.nav-link.nav-vpn.nav-active svg{color:#bdFAff !important}
+:root[data-theme="light"] .nav-link.nav-vpn{color:#075b78 !important;border-color:rgba(0,143,184,.32) !important;background:linear-gradient(90deg,rgba(0,177,222,.12),rgba(0,120,170,.035)) !important}
+:root[data-theme="light"] .nav-link.nav-vpn svg{color:#087da0 !important}
+:root[data-theme="light"] .nav-link.nav-vpn:hover,:root[data-theme="light"] .nav-link.nav-vpn.nav-active{color:#064c66 !important;border-color:rgba(0,143,184,.58) !important;background:rgba(0,173,220,.17) !important}
