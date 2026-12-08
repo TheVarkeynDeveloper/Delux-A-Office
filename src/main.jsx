@@ -3631,7 +3631,7 @@ function ProxyOperationsPage({ apiBase, notify }) {
 }
 
 function WorkspaceSectionPage({ page, openTool, setPage, user, notify, apiBase }) {
-  if (page === "proxy-operations") return <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><ProxyOperationsPage apiBase={apiBase} notify={notify}/></React.Suspense>;
+  if (page === "proxy-operations") return <ProxyOperationsPage apiBase={apiBase} notify={notify}/>;
   if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
