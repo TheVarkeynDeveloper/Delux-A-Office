@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Room, RoomEvent } from "livekit-client";
 import { createRoot } from "react-dom/client";
 import {
   Bot, Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
@@ -550,15 +549,22 @@ function AnonymousVoicePage({ user }) {
   const [error, setError] = useState("");
   const audioRef = useRef(null);
   const roomRef = useRef(null);
+  const roomsRequestRef = useRef(false);
   const refreshRooms = async () => {
+    if (roomsRequestRef.current) return;
+    roomsRequestRef.current = true;
     try {
       const response = await fetch(API_BASE + "/api/v1/anonymous-voice/rooms", {credentials:"include",cache:"no-store"});
       const data = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(data.detail || "Oda listesi alınamadı.");
       setRooms(data.rooms || []);
-    } catch(e) { setError(e.message || "Ses odalarına ulaşılamadı."); }
+    } catch(e) {
+      setError(e.message || "Ses odalarına ulaşılamadı.");
+    } finally {
+      roomsRequestRef.current = false;
+    }
   };
-  useEffect(() => { refreshRooms(); const t=window.setInterval(refreshRooms,5000); return ()=>window.clearInterval(t); }, []);
+  useEffect(() => { refreshRooms(); const t=window.setInterval(refreshRooms,8000); return ()=>window.clearInterval(t); }, []);
   const syncMembers = room => {
     if (!room) return;
     const all=[{identity:room.localParticipant.identity,name:"Anonim",local:true},...Array.from(room.remoteParticipants.values()).map(p=>({identity:p.identity,name:"Anonim",local:false}))];
@@ -572,6 +578,7 @@ function AnonymousVoicePage({ user }) {
       const response=await fetch(API_BASE+"/api/v1/anonymous-voice/rooms/join",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({capacity})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(data.detail||"Odaya katılınamadı.");
+      const { Room, RoomEvent } = await import("livekit-client");
       room=new Room({adaptiveStream:true,dynacast:false});
       room.on(RoomEvent.ParticipantConnected,()=>syncMembers(room));
       room.on(RoomEvent.ParticipantDisconnected,()=>syncMembers(room));
