@@ -172,12 +172,6 @@ async def _record_attempt(request: Request, username: str, success: bool, action
         ip, geo.get("city"), geo.get("region"), geo.get("country"),
         geo.get("isp"), geo.get("timezone"),
     )
-    if success and action == "login":
-        await _db().execute(
-            "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false AND action='login'",
-            username.lower(),
-        )
-
 
 async def _create_auth_session(request: Request, user_id: UUID, username: str) -> str:
     session_id = uuid4()
