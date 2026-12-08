@@ -356,6 +356,31 @@ export default function ProxyOperations() {
         </div>
       </section>
 
+      {snapshot?.sources?.length > 0 && (
+        <section className="proxy-v2-sources">
+          <div className="proxy-v2-section-heading">
+            <div><span className="proxy-section-tag">UPSTREAM FEEDS</span><h3>ÜCRETSİZ PROXY <em>KAYNAKLARI</em></h3></div>
+            <span className="proxy-result-chip">{snapshot.sources.length} KAYNAK</span>
+          </div>
+          <div className="proxy-v2-source-grid">
+            {snapshot.sources.map((source) => (
+              <article className="proxy-v2-source-card" key={source.key}>
+                <div className="proxy-v2-source-head">
+                  <i className={source.status === "ok" ? "is-ok" : "is-error"}/>
+                  <span>{source.status === "ok" ? "KAYNAK OKUNDU" : "KAYNAK HATASI"}</span>
+                </div>
+                <b>{source.name}</b>
+                <small>{source.license}</small>
+                <div className="proxy-v2-source-counts">
+                  <span><em>OKUNAN</em><strong>{Number(source.fetched_count || 0).toLocaleString("tr-TR")}</strong></span>
+                  <span><em>EKLENEN</em><strong>{Number(source.accepted_count || 0).toLocaleString("tr-TR")}</strong></span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="proxy-v2-list">
         <div className="proxy-v2-section-heading proxy-v2-list-heading">
           <div><span className="proxy-section-tag">PROXY CATALOGUE</span><h3>PROXY <em>KAYITLARI</em></h3></div>
