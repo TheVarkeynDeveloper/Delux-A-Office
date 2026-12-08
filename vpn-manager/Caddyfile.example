@@ -1,0 +1,5 @@
+# Replace this hostname with a free DNS name whose A record points to your VPN VM public IPv4.
+vpn-manager.example-duckdns.org {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8765
+}
