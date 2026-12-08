@@ -373,3 +373,17 @@
 @media(prefers-reduced-motion:reduce){
   .proxy-v2-hero:after,.proxy-v2-total-ring,.proxy-v2-refresh-state i,.proxy-v2-footer>span:first-child i{animation:none!important}
 }
+
+
+/* Refresh feedback: spin only the icon on the button clicked by the user */
+.proxy-v2-icon-spin{
+  display:inline-block;
+  transform-origin:50% 50%;
+  animation:proxy-rotate .82s linear infinite;
+  will-change:transform;
+}
+.proxy-v2-inline-refresh:disabled,
+.proxy-refresh-button:disabled{cursor:wait}
+@media(prefers-reduced-motion:reduce){
+  .proxy-v2-icon-spin{animation:none!important}
+}
