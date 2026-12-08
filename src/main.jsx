@@ -1153,6 +1153,42 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
 }
 
 
+function OwnerFeatureDeck({users,activity,audit,stats,onRefresh}) {
+ const [now,setNow]=useState(new Date()),[auto,setAuto]=useState(false),[notice,setNotice]=useState("");
+ useEffect(()=>{const t=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(t);},[]);
+ useEffect(()=>{if(!auto)return;const t=setInterval(onRefresh,30000);return()=>clearInterval(t);},[auto,onRefresh]);
+ const count=role=>users.filter(u=>u.role===role).length;
+ const active=users.filter(u=>u.is_active!==false).length;
+ const recent=users.filter(u=>Date.now()-new Date(u.created_at).getTime()<604800000).length;
+ const failed=activity.filter(x=>!x.success).length;
+ const successful=activity.filter(x=>x.success).length;
+ const events24=activity.filter(x=>Date.now()-new Date(x.created_at).getTime()<86400000).length;
+ const cards=[
+ ["01","CANLI SAAT",now.toLocaleTimeString("tr-TR"),now.toLocaleDateString("tr-TR")],
+ ["02","VERİTABANI",stats?.database==="online"?"ONLINE":"BİLİNMİYOR","API yanıtı"],
+ ["03","TOPLAM HESAP",users.length,"Yüklenen kullanıcı kayıtları"],
+ ["04","AKTİF HESAP",active,"Hesap durumu aktif"],
+ ["05","ASKIDAKİ HESAP",users.length-active,"Hesap durumu askıda"],
+ ["06","ÜYE ROLÜ",count("member"),"Mevcut üye sayısı"],
+ ["07","VIP ROLÜ",count("vip"),"Mevcut VIP sayısı"],
+ ["08","ADMIN ROLÜ",count("admin"),"Mevcut admin sayısı"],
+ ["09","DEVELOPER ROLÜ",count("developer"),"Mevcut developer sayısı"],
+ ["10","SON 7 GÜN KAYIT",recent,"Yüklenen kayıtların tarihinden"],
+ ["11","SON 24 SAAT OLAY",events24,"Son 100 giriş/kayıt olayından"],
+ ["12","BAŞARILI OLAY",successful,"Son 100 giriş/kayıt olayından"],
+ ["13","BAŞARISIZ OLAY",failed,"Son 100 giriş/kayıt olayından"],
+ ["14","DENETİM KAYDI",audit.length,"Son 200 yönetici işlemi"],
+ ["15","DUYURU MERKEZİ","AKTİF","Duyuru sekmesine bağlı"],
+ ["16","KULLANICI RAPORU","HAZIR","CSV dışa aktarma kısayolu"],
+ ["17","GİRİŞ RAPORU","HAZIR","CSV dışa aktarma kısayolu"],
+ ["18","DENETİM RAPORU","HAZIR","CSV dışa aktarma kısayolu"],
+ ["19","OTOMATİK YENİLEME",auto?"AÇIK":"KAPALI","30 saniyelik senkron"],
+ ["20","HIZLI SENKRON","HAZIR","Verileri şimdi yenile"]
+ ];
+ const download=(name,rows)=>{const csv=rows.map(r=>r.map(v=>String(v??"").replaceAll("; ",", ")).join(";")).join("\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);};
+ return <section className="owner-feature-deck"><div className="owner-deck-head"><div><span>DELUX / TACTICAL CONSOLE</span><h2>OWNER SYSTEMS <i>· 20 LIVE MODULES</i></h2></div><b><i/> SECURE SESSION</b></div><div className="owner-feature-grid">{cards.map(([id,label,value,note])=><article className="owner-feature-card" key={id}><small>{id} / {label}</small><strong>{value}</strong><span>{note}</span></article>)}</div><div className="owner-deck-shortcuts"><button onClick={()=>download("delux-users.csv",[["username","role","active","created_at"],...users.map(x=>[x.username,x.role,x.is_active,x.created_at])])}>KULLANICI CSV İNDİR</button><button onClick={()=>download("delux-auth-events.csv",[["username","action","success","created_at"],...activity.map(x=>[x.username,x.action,x.success,x.created_at])])}>GİRİŞ CSV İNDİR</button><button onClick={()=>download("delux-admin-audit.csv",[["actor","action","target","created_at"],...audit.map(x=>[x.actor,x.action,x.target_username,x.created_at])])}>DENETİM CSV İNDİR</button><button onClick={()=>setAuto(v=>!v)}>{auto?"OTOMATİĞİ KAPAT":"OTOMATİĞİ AÇ"}</button><button onClick={onRefresh}>ŞİMDİ YENİLE</button><span>{notice}</span></div></section>;
+}
+
 function AdminPage({user}) {
  const [tab,T]=useState("overview"),[data,D]=useState({users:[],activity:[],announcements:[],audit:[]}),[stats,S]=useState(null),[maintenance,M]=useState(false),[title,H]=useState(""),[body,B]=useState(""),[error,E]=useState(""),[busy,Q]=useState(false),[selected,U]=useState(null),[details,V]=useState(null),[query,F]=useState("");
  const api=async(p,o={})=>{const r=await fetch(API_BASE+p,{credentials:"include",cache:"no-store",...o,headers:{"Accept":"application/json",...(o.body?{"Content-Type":"application/json"}:{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||"İşlem başarısız");return j;};
@@ -1169,7 +1205,7 @@ function AdminPage({user}) {
  <section className="admin-summary"><div><small>TOPLAM HESAP</small><strong>{stats?.users_total??"—"}</strong></div><div><small>AKTİF</small><strong>{stats?.users_active??"—"}</strong></div><div><small>YENİ / 24 SAAT</small><strong>{stats?.users_new_24h??"—"}</strong></div><div><small>BAŞARISIZ GİRİŞ</small><strong>{stats?.failed_logins_24h??"—"}</strong></div><button className="admin-refresh" onClick={load}>↻ YENİLE</button></section>
  <nav className="admin-control-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>T(id)}>{label}</button>)}</nav>{error&&<div className="admin-message admin-error">{error}</div>}
  {busy?<div className="admin-empty">Yükleniyor…</div>:<>
- {tab==="overview"&&<div className="admin-module-grid"><article className="admin-module-card"><small>VERİTABANI</small><b>{stats?.database||"—"}</b></article><article className="admin-module-card"><small>OWNER HESABI</small><b>KORUMALI</b><span>Owner rolü ve hesabı korunur.</span></article><article className="admin-module-card"><small>DESTEK</small><b>DESTEK MERKEZİ</b><span>Destek talepleri mevcut destek modülünde yönetilir.</span></article><article className="admin-module-card"><small>YÖNETİCİ DENETİMİ</small><b>{data.audit.length} KAYIT</b><span>Rol, hesap ve ayar değişiklikleri izlenir.</span></article></div>}
+ {tab==="overview"&&<><OwnerFeatureDeck users={data.users} activity={data.activity} audit={data.audit} stats={stats} onRefresh={load}/><div className="admin-module-grid"><article className="admin-module-card"><small>VERİTABANI</small><b>{stats?.database||"—"}</b></article><article className="admin-module-card"><small>OWNER HESABI</small><b>KORUMALI</b><span>Owner rolü ve hesabı korunur.</span></article><article className="admin-module-card"><small>DESTEK</small><b>DESTEK MERKEZİ</b><span>Destek talepleri mevcut destek modülünde yönetilir.</span></article><article className="admin-module-card"><small>YÖNETİCİ DENETİMİ</small><b>{data.audit.length} KAYIT</b><span>Rol, hesap ve ayar değişiklikleri izlenir.</span></article></div></>}
  {tab==="users"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>KULLANICI / ROL / ERİŞİM</b><span>{filtered.length} / {data.users.length}</span></div><input value={query} onChange={e=>F(e.target.value)} placeholder="Kullanıcı adı ara…" style={{width:"100%",margin:"10px 0",padding:"12px",borderRadius:10}}/>{filtered.map(x=><div className="admin-user-row" key={x.id}><div className="admin-user-info"><span className="admin-user-icon">◉</span><div><b>{x.username}</b><small>{x.is_active===false?"ASKIDA":"AKTİF"} · {new Date(x.created_at).toLocaleDateString("tr-TR")}</small></div></div><div className="admin-role-actions"><select value={x.role} disabled={x.username==="owner"} onChange={ev=>changeRole(x,ev.target.value)}><option value="member">Üye</option><option value="vip">VIP</option><option value="admin">Admin</option><option value="developer">Developer</option></select><button onClick={()=>showDetails(x)}>DETAY</button><button disabled={x.username==="owner"} onClick={()=>toggleUser(x)}>{x.is_active===false?"ETKİNLEŞTİR":"ASKIYA AL"}</button></div></div>)}
  {selected&&<div className="admin-module-card" style={{marginTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>HESAP DETAYI · {selected.username}</b><button onClick={()=>{U(null);V(null);}}>KAPAT</button></div>{!details?<p>Güvenlik kayıtları yükleniyor…</p>:<><div className="admin-module-grid"><article className="admin-module-card"><small>E-POSTA</small><b>{details.user.email||"KAYITLI DEĞİL"}</b></article><article className="admin-module-card"><small>SON BAŞARILI GİRİŞ</small><b>{details.user.last_login?new Date(details.user.last_login).toLocaleString("tr-TR"):"KAYIT YOK"}</b></article><article className="admin-module-card"><small>HESAP DURUMU</small><b>{details.user.is_active?"AKTİF":"ASKIDA"}</b></article><article className="admin-module-card"><small>ROL</small><b>{details.user.role.toUpperCase()}</b></article></div><div className="admin-table-head"><b>SON GÜVENLİK OLAYLARI</b><span>{details.security_events.length}</span></div>{details.security_events.map((ev,i)=><div className="admin-log-row" key={i}><b>{ev.action}</b><span>{ev.ip_fingerprint?"IP izi · "+ev.ip_fingerprint:"IP izi yok"}</span><i className={ev.success?"log-ok":"log-fail"}>{ev.success?"BAŞARILI":"BAŞARISIZ"}</i><small>{new Date(ev.created_at).toLocaleString("tr-TR")}</small></div>)}<p className="admin-footnote">{details.ip_note}</p><p className="admin-footnote">Parola ve doğrulama sırları hiçbir zaman yönetici ekranına gönderilmez.</p></>}</div>}</section>}
  {tab==="activity"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>SON GİRİŞ / KAYIT DENEMELERİ</b><span>{data.activity.length}</span></div>{data.activity.map((x,i)=><div className="admin-log-row" key={i}><b>{x.username}</b><span>{x.action}</span><i className={x.success?"log-ok":"log-fail"}>{x.success?"BAŞARILI":"BAŞARISIZ"}</i><small>{new Date(x.created_at).toLocaleString("tr-TR")}</small></div>)}</section>}
