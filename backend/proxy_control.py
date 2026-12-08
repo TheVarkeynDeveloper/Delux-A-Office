@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1/proxy-pool", tags=["proxy-pool"])
 CATALOG_PATH = Path(__file__).with_name("proxy_catalog.csv")
 CHECK_TIMEOUT_SECONDS = 2.5
 MAX_CONCURRENT_CHECKS = 18
-CACHE_TTL_SECONDS = 45
+CACHE_TTL_SECONDS = 35
 FORCE_REFRESH_COOLDOWN_SECONDS = 20
 TEST_DESTINATION = "1.1.1.1"
 TEST_PORT = 443
@@ -223,7 +223,7 @@ async def _scan_catalog() -> list[dict]:
 
     grouped: dict[int, list[dict]] = {}
     for (proxy_index, protocol, _), result in zip(tasks, probe_results):
-        if isinstance(result, BaseException):
+        if isinstance(result, Exception):
             result = {
                 "protocol": protocol,
                 "status": "check_error",
