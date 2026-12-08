@@ -173,7 +173,7 @@ export default function ProxyOperations() {
       if (filter === "unverified" && tested) return false;
       if (!query) return true;
       const haystack = [
-        node.id, node.country, node.city,
+        node.id, node.country, formatCountry(node.country), node.city,
         ...(node.protocols || []).map((item) => item.protocol)
       ].join(" ").toLocaleLowerCase("tr-TR");
       return haystack.includes(query);
