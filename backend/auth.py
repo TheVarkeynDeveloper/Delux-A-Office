@@ -1,6 +1,7 @@
 """Delux account authentication: Argon2 passwords and signed sessions."""
 from __future__ import annotations
 
+import json
 import hashlib
 import hmac
 import os
