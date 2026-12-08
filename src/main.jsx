@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Room, RoomEvent } from "livekit-client";
 import { createRoot } from "react-dom/client";
 import {
@@ -80,10 +80,10 @@ function App() {
   });
   const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#08060c" : "#f4f6fb");
+    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#08060c" : "#f7f8fa");
     try { localStorage.setItem("dht.theme.v1", theme); } catch { /* storage may be unavailable */ }
   }, [theme]);
 
