@@ -3432,6 +3432,10 @@ function ProxyOperationsPage({ notify }) {
   const [activeTab, setActiveTab] = useState("valid");
   const [searchTerm, setSearchTerm] = useState("");
   const [protocolFilter, setProtocolFilter] = useState("all");
+  const [feedData, setFeedData] = useState(null);
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [feedError, setFeedError] = useState("");
+  const [feedSearch, setFeedSearch] = useState("");
   const fileRef = useRef(null);
 
   const parseLine = (raw, lineNumber) => {
@@ -3587,6 +3591,109 @@ function ProxyOperationsPage({ notify }) {
     win.document.open(); win.document.write(html); win.document.close();
   };
 
+  const fetchAuthorizedFeed = async () => {
+    setFeedBusy(true);
+    setFeedError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/proxy-feed?limit=500", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Proxy kaynağına erişilemedi.");
+      setFeedData(data);
+      if (!data.configured) setFeedError(data.detail || "Henüz yetkili kaynak tanımlanmamış.");
+      else notify?.(data.total + " benzersiz kayıt alındı.");
+    } catch (error) {
+      setFeedError(error?.message || "Proxy kaynağı bağlantısı başarısız.");
+    } finally {
+      setFeedBusy(false);
+    }
+  };
+
+  const importAuthorizedFile = async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".txt") || file.size > 8 * 1024 * 1024) {
+      setFeedError("Yalnızca en fazla 8 MB boyutunda TXT dosyası kabul edilir.");
+      event.target.value = "";
+      return;
+    }
+    try {
+      const text = await file.text();
+      const seen = new Set();
+      const parsed = [];
+      const invalidCount = [];
+      text.split(/\\r?\\n/).forEach((line, index) => {
+        const item = parseLine(line, index + 1);
+        if (!item) return;
+        if (item.reason) { invalidCount.push(item); return; }
+        const key = item.protocol + "|" + item.host + "|" + item.port;
+        if (seen.has(key)) return;
+        seen.add(key);
+        parsed.push({
+          ip: item.host,
+          port: item.port,
+          type: item.protocol.toUpperCase(),
+          address: item.host + ":" + item.port,
+          source: "YEREL TXT",
+          country: null
+        });
+      });
+      if (!parsed.length) throw new Error("Dosyada desteklenen bir proxy satırı bulunamadı.");
+      for (let i = parsed.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [parsed[i], parsed[j]] = [parsed[j], parsed[i]];
+      }
+      setFeedData({
+        configured: true,
+        total: Math.min(500, parsed.length),
+        available: parsed.length,
+        items: parsed.slice(0, 500),
+        sources: [{ name: "YEREL TXT", status: "ok", count: parsed.length, detail: invalidCount.length ? invalidCount.length + " hatalı satır atlandı." : "" }],
+        fetched_at: new Date().toISOString(),
+        detail: "Dosya bu tarayıcıda işlendi. Ağ bağlantı testi yapılmadı."
+      });
+      setFeedError("");
+      notify?.(Math.min(500, parsed.length) + " benzersiz proxy kaydı hazırlandı.");
+    } catch (error) {
+      setFeedError(error?.message || "TXT dosyası okunamadı.");
+    }
+    event.target.value = "";
+  };
+
+  const feedVisibleItems = (feedData?.items || []).filter(item =>
+    !feedSearch || (item.address + " " + item.type + " " + item.source).toLowerCase().includes(feedSearch.toLowerCase())
+  );
+
+  const downloadFeedTxt = () => {
+    const items = feedData?.items || [];
+    if (!items.length) return;
+    const blob = new Blob([items.map(item => item.address).join("\\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "delux-authorized-proxy-list.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const printFeedPdf = () => {
+    const items = feedData?.items || [];
+    if (!items.length) return;
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[char]));
+    const rowsHtml = items.map((item, index) =>
+      "<tr><td>" + (index + 1) + "</td><td>" + escapeHtml(item.address) + "</td><td>" + escapeHtml(item.type) + "</td><td>" + escapeHtml(item.country || "—") + "</td></tr>"
+    ).join("");
+    const win = window.open("", "_blank");
+    if (!win) { setFeedError("PDF raporu için açılır pencereye izin ver."); return; }
+    win.document.open();
+    win.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Delux Proxy Listesi</title><style>body{font:13px Arial;padding:28px;color:#202820}h1{color:#99572d}p{color:#68736b}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9e0d9;text-align:left;padding:7px}th{background:#edf2ed}@media print{tr{break-inside:avoid}}</style></head><body><h1>DELUX / PROXY ENVANTERİ</h1><p>Oluşturulma: ' + escapeHtml(new Date().toLocaleString("tr-TR")) + ' · Toplam: ' + items.length + ' · Bağlantı testi yapılmadı.</p><table><thead><tr><th>#</th><th>IP:PORT</th><th>Tür</th><th>Ülke</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><script>window.onload=function(){window.print()}<\\/script></body></html>');
+    win.document.close();
+  };
+
   const returnHome = () => { setScreen("home"); setResults(null); };
 
   return <div className="proxy-center">
@@ -3609,14 +3716,32 @@ function ProxyOperationsPage({ notify }) {
     </div>}
 
     {screen === "sources" && <section className="proxy-panel proxy-source-panel">
-      <div className="proxy-panel-heading"><div><span>01 / SOURCE MANAGER</span><h3>ÜCRETSİZ PROXY KAYNAKLARI</h3></div><span className="proxy-safe-tag"><ShieldCheck size={13}/> İZİNLİ KAYNAK</span></div>
-      <div className="proxy-source-notice"><div><ShieldCheck size={22}/></div><section><b>Açık proxy havuzları otomatik olarak toplanmıyor.</b><p>Herkese açık proxy sunucularını topluca kazıyıp çalışan adres havuzu oluşturmuyoruz. Bunun yerine kendi hesabına ait ücretsiz/deneme proxy sağlayıcısının dışa aktardığı listeyi buraya aktarabilirsin. Böylece kaynağı ve kullanım iznini kontrol altında tutarsın.</p></section></div>
-      <div className="proxy-source-steps">
-        <div><span>01</span><b>Sağlayıcını seç</b><small>Kullanım şartlarını ve ücretsiz plan sınırlarını kontrol et.</small></div>
-        <div><span>02</span><b>İzinli listeyi dışa aktar</b><small>Sağlayıcının verdiği TXT listesini cihazına kaydet.</small></div>
-        <div><span>03</span><b>Delux'a aktar</b><small>Dosyanı yerel liste analizine yükle; bilgiler sunucuya gönderilmez.</small></div>
+      <div className="proxy-panel-heading"><div><span>01 / AUTHORIZED FEED MANAGER</span><h3>PROXY GETİR</h3></div><span className="proxy-safe-tag"><ShieldCheck size={13}/> YETKİLİ FEED</span></div>
+      <div className="proxy-source-notice"><div><Globe2 size={22}/></div><section><b>Sunucuya tanımlı yetkili kaynaklardan liste al.</b><p>Proxy Getir, yöneticinin sunucu ayarlarına eklediği HTTPS feed adreslerinden en fazla 500 tekil kayıt alır; aynı listeyi tekrar göstermemek için karıştırır ve kısa süreli önbellek kullanır. Açık proxy sitelerini topluca kazıyan otomatik crawler içermez.</p></section></div>
+      <div className="proxy-feed-actions">
+        <button type="button" className="proxy-primary-button" disabled={feedBusy} onClick={fetchAuthorizedFeed}>{feedBusy ? <><RefreshCw className="spin" size={14}/> KAYNAKLAR ALINIYOR</> : <><Globe2 size={15}/> PROXY GETİR</>}</button>
+        <button type="button" className="proxy-secondary-button" disabled={feedBusy} onClick={fetchAuthorizedFeed}><RotateCcw size={14}/> YENİLE</button>
+        <input ref={fileRef} type="file" accept=".txt,text/plain" onChange={importAuthorizedFile} hidden/>
+        <button type="button" className="proxy-secondary-button" onClick={() => fileRef.current?.click()}><Upload size={14}/> KENDİ TXT FEED'İNİ YÜKLE</button>
       </div>
-      <button type="button" className="proxy-primary-button" onClick={() => setScreen("analyze")}><Upload size={16}/> KENDİ LİSTEMİ YÜKLE <ArrowUpRight size={15}/></button>
+      {feedError && <div className="proxy-source-error"><AlertCircle size={15}/><span>{feedError}</span></div>}
+      {feedData?.configured === false && <div className="proxy-source-config-hint"><b>Sunucu kaynağı henüz yapılandırılmadı</b><code>PROXY_FEED_SOURCES_JSON</code><small>Render API servisinde yalnızca kullanım iznin bulunan sağlayıcıların HTTPS TXT feed adresleri tanımlandığında PROXY GETİR etkin şekilde sonuç döndürür. Kullanıcıların girdiği URL'ler sunucuda açılmaz.</small></div>}
+      {feedData?.items?.length > 0 && <>
+        <div className="proxy-stats-grid proxy-feed-stats">
+          <div><span>GETİRİLEN</span><b>{feedData.total}</b><small>Bu istekte gösterilen</small></div>
+          <div className="proxy-stat-valid"><span>BENZERSİZ ENVANTER</span><b>{feedData.available || feedData.total}</b><small>Tekrarları temizlenmiş</small></div>
+          <div><span>KAYNAK</span><b>{(feedData.sources || []).filter(source => source.status === "ok").length}</b><small>Yanıt veren feed</small></div>
+          <div><span>DURUM</span><b>{feedData.cached ? "CACHE" : "LIVE"}</b><small>Kaynak yanıtı</small></div>
+        </div>
+        <div className="proxy-feed-list-head"><b>PROXY LİSTESİ</b><span>{feedVisibleItems.length} kayıt</span><input value={feedSearch} onChange={event=>setFeedSearch(event.target.value)} placeholder="IP veya tür ara..."/></div>
+        <div className="proxy-feed-list">
+          {feedVisibleItems.map((item,index)=><div key={item.address+"-"+index}><small>{String(index+1).padStart(3,"0")}</small><code>{item.address}</code><span>{item.type || "HTTP"}</span><em>{item.country || "ÜLKE BİLİNMİYOR"}</em></div>)}
+        </div>
+        <div className="proxy-export-bar"><span><CheckCircle2 size={14}/> {feedData.detail || "Liste hazır."}</span><div><button type="button" className="proxy-secondary-button" onClick={downloadFeedTxt}><Download size={14}/> TXT İNDİR</button><button type="button" className="proxy-primary-button" onClick={printFeedPdf}><Download size={14}/> PDF RAPORU</button></div></div>
+        <div className="proxy-source-steps">{(feedData.sources || []).map(source=><div key={source.name}><span>{source.status === "ok" ? "OK" : "!"}</span><b>{source.name}</b><small>{source.count} kayıt · {source.detail || source.status}</small></div>)}</div>
+      </>}
+      {!feedData?.items?.length && !feedBusy && !feedError && <div className="proxy-empty-state"><Network size={21}/><b>Proxy listesi hazır değil</b><span>PROXY GETİR ile sunucuya tanımlı yetkili feed kaynaklarını çağır veya kendi sağlayıcından aldığın TXT listesini içe aktar.</span></div>}
+      {feedBusy && <div className="proxy-progress"><div><span>YETKİLİ FEED KAYNAKLARI</span><b>BEKLENİYOR</b></div><i><span style={{width:"72%"}}/></i></div>}
     </section>}
 
     {screen === "analyze" && <section className="proxy-panel proxy-analyzer-panel">
