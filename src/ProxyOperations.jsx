@@ -38,11 +38,12 @@ function formatLatency(value) {
 
 function ProtocolChip({ item }) {
   const online = item.status === "online";
+  const tlsUnverified = item.protocol === "https" && item.identity_verified === false;
   return (
-    <span className={"proxy-protocol-chip " + (online ? "is-online" : "is-offline")} title={STATUS_LABELS[item.status] || item.status}>
+    <span className={"proxy-protocol-chip " + (online ? "is-online" : "is-offline")} title={(STATUS_LABELS[item.status] || item.status) + (tlsUnverified ? " · TLS sertifika alan adı doğrulanmadı" : "")}>
       <i />
       <b>{item.protocol.toUpperCase()}</b>
-      <small>{online ? formatLatency(item.latency_ms) : STATUS_LABELS[item.status] || "KONTROL EDİLEMEDİ"}</small>
+      <small>{online ? formatLatency(item.latency_ms) + (tlsUnverified ? " · TLS*" : "") : STATUS_LABELS[item.status] || "KONTROL EDİLEMEDİ"}</small>
     </span>
   );
 }
@@ -161,7 +162,7 @@ export default function ProxyOperations({ apiBase }) {
         <ShieldCheck size={17}/>
         <div>
           <b>GERÇEK PROTOKOL TESTİ</b>
-          <p>Ölçüm Delux sunucusundan yapılır. HTTP/HTTPS proxylerinde sabit test hedefi için CONNECT yanıtı; SOCKS4'te protokol el sıkışması kontrol edilir. Ham IP adresleri ziyaretçilere gösterilmez ve kullanıcı trafiği bu proxylerden geçirilmez.</p>
+          <p>Ölçüm Delux sunucusundan yapılır. HTTP/HTTPS proxylerinde sabit test hedefi için CONNECT yanıtı; SOCKS4'te protokol el sıkışması kontrol edilir. HTTPS kayıtlarında kaynakta alan adı olmadığı için TLS sertifika kimliği doğrulanamaz (TLS*). Ham IP adresleri ziyaretçilere gösterilmez ve kullanıcı trafiği bu proxylerden geçirilmez.</p>
         </div>
       </section>
 
