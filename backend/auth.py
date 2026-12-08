@@ -298,7 +298,7 @@ async def me(user: asyncpg.Record = Depends(current_user)):
 async def admin_users(user: asyncpg.Record = Depends(current_user)):
     _require_admin(user)
     rows = await _db().fetch(
-        """SELECT id, username, role, created_at
+        """SELECT id, username, role, created_at, is_active
            FROM delux_auth.users
            ORDER BY created_at DESC
            LIMIT 250"""
@@ -464,7 +464,10 @@ async def delete_admin_announcement(announcement_id: int, request: Request,
 async def get_admin_settings(user: asyncpg.Record = Depends(current_user)):
     _require_owner(user)
     row = await _db().fetchrow("SELECT value FROM delux_auth.admin_settings WHERE key='maintenance'")
-    return {"maintenance": bool(row["value"].get("enabled", False)) if row else False}
+    value = row["value"] if row else {}
+    if isinstance(value, str):
+        value = json.loads(value)
+    return {"maintenance": bool(value.get("enabled", False))}
 
 
 @router.put("/admin/settings/maintenance")
