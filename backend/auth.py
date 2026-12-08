@@ -4,12 +4,14 @@ from __future__ import annotations
 import json
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import asyncpg
+import aiohttp
 import jwt
 from fastapi import APIRouter, HTTPException, Request, Response, Depends
 from pydantic import BaseModel, ConfigDict, Field
@@ -105,65 +107,90 @@ def _check_origin(request: Request) -> None:
         raise HTTPException(status_code=403, detail="İstek kaynağı doğrulanamadı.")
 
 
-def _request_fingerprint(request: Request) -> str:
-    # Do not persist raw IP addresses.
-    address = request.client.host if request.client else "unknown"
-    return hmac.new(JWT_SECRET.encode(), address.encode(), hashlib.sha256).hexdigest()
+def _client_ip(request: Request) -> str | None:
+    # Render public web services sit behind Cloudflare; this header is overwritten at the edge.
+    candidates = [request.headers.get("cf-connecting-ip"), request.client.host if request.client else None]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            address = ipaddress.ip_address(candidate.strip())
+        except ValueError:
+            continue
+        if address.is_global:
+            return str(address)
+    return None
 
 
-async def _rate_limit(request: Request, username: str, action: str = "login") -> None:
-    db = _db()
-    fingerprint = _request_fingerprint(request)
-    row = await db.fetchrow(
-        """SELECT count(*) AS attempts FROM delux_auth.auth_attempts
-           WHERE action = $3
-           AND ($3 = 'register' OR success = false)
-           AND created_at > now() - interval '15 minutes'
-           AND (username = $1 OR ip_hash = $2)""",
-        username.lower(), fingerprint, action,
-    )
-    if row and row["attempts"] >= 12:
-        raise HTTPException(status_code=429, detail="Çok fazla deneme. 15 dakika sonra tekrar dene.")
-
-
-def _client_metadata(request: Request) -> dict:
-    ua = request.headers.get("user-agent", "")[:500].lower()
-    browser = next((name for token, name in (("edg/", "Edge"), ("opr/", "Opera"), ("firefox/", "Firefox"), ("chrome/", "Chrome"), ("safari/", "Safari")) if token in ua), "Bilinmiyor")
-    os_name = next((name for token, name in (("windows", "Windows"), ("android", "Android"), ("iphone", "iOS"), ("ipad", "iPadOS"), ("mac os", "macOS"), ("macintosh", "macOS"), ("linux", "Linux")) if token in ua), "Bilinmiyor")
-    device_type = "Mobil" if any(x in ua for x in ("mobile", "android", "iphone")) else ("Tablet" if "ipad" in ua or "tablet" in ua else "Masaüstü")
-    model = request.headers.get("sec-ch-ua-model", "").strip().strip('"')[:80] or None
-    return {"browser": browser, "os": os_name, "device_type": device_type, "device_model": model}
+async def _geo_for_ip(ip: str | None) -> dict:
+    if not ip:
+        return {}
+    timeout = aiohttp.ClientTimeout(total=4, connect=2, sock_read=2)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
+            async with session.get(
+                f"https://ipwho.is/{ip}",
+                headers={"Accept": "application/json", "User-Agent": "Delux-Account-Security/1.0"},
+                allow_redirects=False,
+            ) as response:
+                if response.status != 200:
+                    return {}
+                data = await response.json(content_type=None)
+        if not isinstance(data, dict) or data.get("success") is not True:
+            return {}
+        connection = data.get("connection") if isinstance(data.get("connection"), dict) else {}
+        timezone_data = data.get("timezone") if isinstance(data.get("timezone"), dict) else {}
+        return {
+            "city": str(data.get("city") or "")[:100] or None,
+            "region": str(data.get("region") or "")[:100] or None,
+            "country": str(data.get("country") or "")[:100] or None,
+            "isp": str(connection.get("isp") or "")[:160] or None,
+            "timezone": str(timezone_data.get("id") or "")[:80] or None,
+        }
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return {}
 
 
 async def _record_attempt(request: Request, username: str, success: bool, action: str = "login") -> None:
+    ip = _client_ip(request)
+    geo = await _geo_for_ip(ip)
     meta = _client_metadata(request)
     await _db().execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
     await _db().execute(
         """INSERT INTO delux_auth.auth_attempts
-           (username, ip_hash, success, action, browser, operating_system, device_type, device_model)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8)""",
+           (username, ip_hash, success, action, browser, operating_system, device_type,
+            device_model, client_ip, city, region, country, isp, timezone)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
         username.lower(), _request_fingerprint(request), success, action,
         meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
+        ip, geo.get("city"), geo.get("region"), geo.get("country"),
+        geo.get("isp"), geo.get("timezone"),
     )
-
-
-async def _create_auth_session(request: Request, user_id: UUID, username: str) -> str:
-    session_id = uuid4()
-    meta = _client_metadata(request)
-    await _db().execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
-    await _db().execute(
-        """INSERT INTO delux_auth.auth_sessions
-           (id, user_id, username, ip_hash, browser, operating_system, device_type, device_model)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8)""",
-        session_id, user_id, username, _request_fingerprint(request),
-        meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
-    )
-    return str(session_id)
     if success and action == "login":
         await _db().execute(
             "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false AND action='login'",
             username.lower(),
         )
+
+
+async def _create_auth_session(request: Request, user_id: UUID, username: str) -> str:
+    session_id = uuid4()
+    ip = _client_ip(request)
+    geo = await _geo_for_ip(ip)
+    meta = _client_metadata(request)
+    await _db().execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
+    await _db().execute(
+        """INSERT INTO delux_auth.auth_sessions
+           (id, user_id, username, ip_hash, browser, operating_system, device_type,
+            device_model, client_ip, city, region, country, isp, timezone)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
+        session_id, user_id, username, _request_fingerprint(request),
+        meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
+        ip, geo.get("city"), geo.get("region"), geo.get("country"),
+        geo.get("isp"), geo.get("timezone"),
+    )
+    return str(session_id)
+
 
 
 def _require_admin(user: asyncpg.Record) -> None:
@@ -238,6 +265,12 @@ async def init_auth() -> None:
         await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS operating_system text")
         await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS device_type text")
         await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS device_model text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS client_ip inet")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS city text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS region text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS country text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS isp text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS timezone text")
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS delux_auth.auth_sessions (
                 id uuid PRIMARY KEY,
@@ -247,6 +280,12 @@ async def init_auth() -> None:
                 started_at timestamptz NOT NULL DEFAULT now(), ended_at timestamptz
             )
         """)
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS client_ip inet")
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS city text")
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS region text")
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS country text")
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS isp text")
+        await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS timezone text")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_sessions_user_started_idx ON delux_auth.auth_sessions(user_id, started_at DESC)")
         await conn.execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
         await conn.execute("""
@@ -581,14 +620,15 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
     if not target:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
     events = await _db().fetch(
-        """SELECT action, success, ip_hash, browser, operating_system, device_type,
-                  device_model, created_at
+        """SELECT action, success, ip_hash, client_ip, city, region, country, isp, timezone,
+                  browser, operating_system, device_type, device_model, created_at
            FROM delux_auth.auth_attempts
            WHERE username=$1 ORDER BY created_at DESC LIMIT 25""",
         target["username"],
     )
     sessions = await _db().fetch(
-        """SELECT ip_hash, browser, operating_system, device_type, device_model,
+        """SELECT ip_hash, client_ip, city, region, country, isp, timezone,
+                  browser, operating_system, device_type, device_model,
                   started_at, ended_at FROM delux_auth.auth_sessions
            WHERE user_id=$1 ORDER BY started_at DESC LIMIT 10""", parsed_id
     )
@@ -616,6 +656,9 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
         "security_events": [{
             "action": event["action"], "success": event["success"],
             "ip_fingerprint": event["ip_hash"][:16],
+            "ip_address": str(event["client_ip"]) if event["client_ip"] else None,
+            "city": event["city"], "region": event["region"], "country": event["country"],
+            "isp": event["isp"], "timezone": event["timezone"],
             "browser": event["browser"] or "Bilinmiyor",
             "operating_system": event["operating_system"] or "Bilinmiyor",
             "device_type": event["device_type"] or "Bilinmiyor",
@@ -624,6 +667,9 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
         } for event in events],
         "sessions": [{
             "ip_fingerprint": row["ip_hash"][:16],
+            "ip_address": str(row["client_ip"]) if row["client_ip"] else None,
+            "city": row["city"], "region": row["region"], "country": row["country"],
+            "isp": row["isp"], "timezone": row["timezone"],
             "browser": row["browser"] or "Bilinmiyor",
             "operating_system": row["operating_system"] or "Bilinmiyor",
             "device_type": row["device_type"] or "Bilinmiyor",
@@ -632,7 +678,7 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
             "ended_at": row["ended_at"].isoformat() if row["ended_at"] else None,
             "duration_seconds": int(((row["ended_at"] or min(datetime.now(timezone.utc), row["started_at"] + timedelta(hours=12))) - row["started_at"]).total_seconds()),
         } for row in sessions],
-        "ip_note": "Ham IP ve kesin konum toplanmaz. IP yalnızca geri döndürülemeyen HMAC güvenlik izi olarak saklanır; proxy nedeniyle ziyaretçinin gerçek IP'si yerine proxy adresi olabilir. Şehir/ülke konumu bu sürümde toplanmaz. Cihaz modeli yalnızca tarayıcı sağlarsa görünür.",
+        "ip_note": "IP, Render/Cloudflare tarafından sağlanan CF-Connecting-IP başlığından alınır; IP adresi ve IPWho.is üzerinden yaklaşık şehir/bölge/ülke/ISP bilgisi 30 güne kadar güvenlik kayıtlarında tutulur. IP konumu kesin değildir; VPN, mobil operatör ve proxy nedeniyle sapabilir. IPWho.is üçüncü taraf hizmetidir. Kesin GPS veya ev adresi alınmaz. Cihaz modeli yalnızca tarayıcı sağlarsa görünür.",
     }
 
 
