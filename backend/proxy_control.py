@@ -350,7 +350,7 @@ DIRECTORY_SNAPSHOT_URL = (
 DIRECTORY_CACHE_TTL_SECONDS = 90
 MAX_DIRECTORY_BYTES = 8 * 1024 * 1024
 DIRECTORY_SNAPSHOT_PATH = Path(__file__).with_name("proxy_snapshot.json")
-_DIRECTORY_CACHE: dict = {"stored_at": 0.0, "payload": None, "stale": True}
+_DIRECTORY_CACHE: dict = {"stored_at": 0.0, "payload": None, "stale": True, "refresh_attempted": False}
 _DIRECTORY_LOCK = asyncio.Lock()
 _DIRECTORY_LOGGER = logging.getLogger(__name__)
 
@@ -423,6 +423,7 @@ def _load_bundled_directory_snapshot() -> dict | None:
         _DIRECTORY_CACHE["payload"] = clean_payload
         _DIRECTORY_CACHE["stored_at"] = time.monotonic()
         _DIRECTORY_CACHE["stale"] = True
+        _DIRECTORY_CACHE["refresh_attempted"] = False
         return clean_payload
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         _DIRECTORY_LOGGER.warning("Bundled proxy snapshot could not be loaded: %s", exc)
@@ -508,10 +509,14 @@ async def _get_directory_snapshot() -> dict:
 
     if cached:
         age = time.monotonic() - float(_DIRECTORY_CACHE.get("stored_at") or 0)
-        is_fresh = not bool(_DIRECTORY_CACHE.get("stale", True)) and age < DIRECTORY_CACHE_TTL_SECONDS
-        if not is_fresh and (
+        refresh_due = (
+            not bool(_DIRECTORY_CACHE.get("refresh_attempted", False))
+            or age >= DIRECTORY_CACHE_TTL_SECONDS
+        )
+        if refresh_due and (
             _DIRECTORY_REFRESH_TASK is None or _DIRECTORY_REFRESH_TASK.done()
         ):
+            _DIRECTORY_CACHE["refresh_attempted"] = True
             _DIRECTORY_REFRESH_TASK = asyncio.create_task(_refresh_directory_snapshot())
         return {
             **cached,
