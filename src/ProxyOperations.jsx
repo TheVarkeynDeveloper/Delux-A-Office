@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight,
   Clock3, Gauge, Globe2, Layers3, RefreshCw, Search, ShieldCheck,
@@ -7,7 +7,7 @@ import {
 import "./proxy-operations.css";
 
 const SNAPSHOT_URL = "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json";
-const AUTO_REFRESH_MS = 60000;
+const AUTO_REFRESH_MS = 120000;
 const PAGE_SIZE = 50;
 const PROTOCOLS = [
   ["http", "HTTP", "Web"],
@@ -41,14 +41,19 @@ export default function ProxyOperations() {
   const [snapshot, setSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshingButton, setRefreshingButton] = useState("");
+  const activeLoadRef = useRef(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const load = useCallback(async (quiet = false) => {
+  const load = useCallback(async (quiet = false, trigger = "auto") => {
+    if (activeLoadRef.current) return;
+    activeLoadRef.current = true;
     if (!quiet) setLoading(true);
     setRefreshing(true);
+    setRefreshingButton(trigger === "auto" ? "" : trigger);
     setError("");
     try {
       const response = await fetch(SNAPSHOT_URL + "?v=" + Date.now(), {
@@ -72,12 +77,14 @@ export default function ProxyOperations() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setRefreshingButton("");
+      activeLoadRef.current = false;
     }
   }, []);
 
   useEffect(() => {
-    void load(false);
-    const timer = window.setInterval(() => void load(true), AUTO_REFRESH_MS);
+    void load(false, "auto");
+    const timer = window.setInterval(() => void load(true, "auto"), AUTO_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [load]);
 
@@ -158,8 +165,8 @@ export default function ProxyOperations() {
         </div>
         <div className="proxy-v2-header-actions">
           <span className="proxy-v2-refresh-state"><i/> KATALOG TAKİBİ</span>
-          <button className="proxy-refresh-button" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
-            <RefreshCw size={15} className={refreshing ? "proxy-rotate" : ""}/>
+          <button className="proxy-refresh-button" type="button" onClick={() => void load(false, "top")} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={refreshingButton === "top" ? "proxy-v2-icon-spin" : ""}/>
             {refreshing ? "YENİLENİYOR" : "ŞİMDİ YENİLE"}
           </button>
         </div>
@@ -172,7 +179,8 @@ export default function ProxyOperations() {
           <p>Proxy kayıtlarını ülke, şehir, protokol ve kaynakta yayımlanan durum bilgisine göre görüntüle. Liste otomatik olarak güncellenir; IP ve port bilgileri herkese açık ekranda gösterilmez.</p>
           <div className="proxy-v2-hero-meta">
             <span><Clock3 size={13}/> SON KATALOG: {formatTime(snapshot?.generated_at)}</span>
-            <span><Activity size={13}/> VERİ GÜNCELLEME: 10 DAKİKA</span>
+            <span><Activity size={13}/> EKRAN KONTROLÜ: 2 DAKİKA</span>
+            <span><Clock3 size={13}/> ARKA PLAN SENKRONU: 5 DAKİKA</span>
           </div>
         </div>
         <div className="proxy-v2-total">
@@ -236,8 +244,8 @@ export default function ProxyOperations() {
       <section className="proxy-v2-list">
         <div className="proxy-v2-section-heading proxy-v2-list-heading">
           <div><span className="proxy-section-tag">PROXY CATALOGUE</span><h3>PROXY <em>KAYITLARI</em></h3></div>
-          <button className="proxy-refresh-button proxy-v2-inline-refresh" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
-            <RefreshCw size={14} className={refreshing ? "proxy-rotate" : ""}/>
+          <button className="proxy-refresh-button proxy-v2-inline-refresh" type="button" onClick={() => void load(false, "list")} disabled={loading || refreshing}>
+            <RefreshCw size={14} className={refreshingButton === "list" ? "proxy-v2-icon-spin" : ""}/>
             {refreshing ? "YENİLENİYOR" : "LİSTEYİ YENİLE"}
           </button>
         </div>
@@ -321,7 +329,7 @@ export default function ProxyOperations() {
 
       <footer className="proxy-v2-footer">
         <span><i/> {snapshot ? "KATALOG OKUNDU" : "VERİ BEKLENİYOR"}</span>
-        <span>OTOMATİK KATALOG GÜNCELLEME · 10 DK</span>
+        <span>ARKA PLAN SENKRONU · 5 DK &nbsp; / &nbsp; EKRAN KONTROLÜ · 2 DK</span>
         <span>DELUX NETWORK <b>◆</b> PROXY DIRECTORY</span>
       </footer>
     </main>
