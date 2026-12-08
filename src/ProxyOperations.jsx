@@ -1,35 +1,40 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, AlertTriangle, Check, CheckCircle2, Clock3, Database,
-  Gauge, Layers3, RefreshCw, Server, ShieldCheck, Signal, Wifi,
-  WifiOff, Zap
+  Activity, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight,
+  Clock3, Gauge, Globe2, Layers3, RefreshCw, Search, ShieldCheck,
+  Signal, Wifi, WifiOff, Zap
 } from "lucide-react";
 import "./proxy-operations.css";
 
 const SNAPSHOT_URL = "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json";
 const AUTO_REFRESH_MS = 60000;
+const PAGE_SIZE = 50;
 const PROTOCOLS = [
-  ["http", "HTTP", "Web bağlantı protokolü"],
-  ["https", "HTTPS", "Şifreli tünel desteği"],
-  ["socks4", "SOCKS4", "Soket yönlendirme protokolü"],
-  ["socks5", "SOCKS5", "Genişletilmiş soket protokolü"]
+  ["http", "HTTP", "Web"],
+  ["https", "HTTPS", "Şifreli web"],
+  ["socks4", "SOCKS4", "Soket"],
+  ["socks5", "SOCKS5", "Soket"]
 ];
 
 function formatTime(value) {
-  if (!value) return "Kaynak zamanı paylaşmamış";
+  if (!value) return "Bildirim yok";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "Bilinmiyor"
     : date.toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" });
 }
+
 function formatLatency(value) {
-  return Number.isFinite(value) ? Math.round(value) + " ms" : "Kaynakta ölçüm yok";
+  return Number.isFinite(value) ? Math.round(value) + " ms" : "Ölçüm yok";
 }
-function safePercent(part, total) {
-  return total > 0 ? Math.max(0, Math.min(100, (part / total) * 100)) : 0;
+
+function hasTestReport(node) {
+  return node?.status === "source_checked"
+    || (node?.protocols || []).some((item) => item.status === "source_checked");
 }
-function statusLabel(status) {
-  return status === "source_checked" ? "KAYNAKTA TEST EDİLMİŞ" : "YALNIZCA LİSTELENMİŞ";
+
+function protocolLabel(protocol) {
+  return String(protocol || "").toUpperCase();
 }
 
 export default function ProxyOperations() {
@@ -37,8 +42,9 @@ export default function ProxyOperations() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [nodeFilter, setNodeFilter] = useState("all");
-  const [nodeSearch, setNodeSearch] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -51,18 +57,18 @@ export default function ProxyOperations() {
         headers: { Accept: "application/json" }
       });
       if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error("İlk otomatik veri paketi hazırlanıyor. Kaynak senkronu tamamlanınca burada görünecek.");
-        }
-        throw new Error("Otomatik proxy veri paketi alınamadı (" + response.status + ").");
+        throw new Error(response.status === 404
+          ? "Proxy kataloğu henüz yayımlanmamış."
+          : "Proxy kataloğu alınamadı (" + response.status + ").");
       }
       const data = await response.json();
-      if (!data || !Array.isArray(data.results) || !Array.isArray(data.sources)) {
-        throw new Error("Kaynak veri paketi biçimi geçersiz.");
+      if (!data || !Array.isArray(data.results)) {
+        throw new Error("Proxy kataloğunun veri biçimi geçersiz.");
       }
       setSnapshot(data);
+      setPage(1);
     } catch (err) {
-      setError(err?.message || "Kaynak veri paketine ulaşılamadı.");
+      setError(err?.message || "Proxy kataloğuna ulaşılamadı.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -75,241 +81,248 @@ export default function ProxyOperations() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const protocolRows = useMemo(() => PROTOCOLS.map(([key, label, description]) => ({
-    key, label, description, ...(snapshot?.protocol_summary?.[key] || {})
-  })).filter((item) => Number(item.total) > 0), [snapshot]);
-
-  const sourceNames = useMemo(
-    () => Object.fromEntries((snapshot?.sources || []).map((source) => [source.key, source.name])),
-    [snapshot]
-  );
-
   const allNodes = snapshot?.results || [];
+  const total = allNodes.length;
+  const reportedCount = useMemo(
+    () => allNodes.filter(hasTestReport).length,
+    [allNodes]
+  );
+  const unverifiedCount = Math.max(0, total - reportedCount);
+
+  const averageLatency = useMemo(() => {
+    const values = allNodes
+      .map((node) => node.latency_ms)
+      .filter((value) => Number.isFinite(value));
+    return values.length
+      ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length)
+      : null;
+  }, [allNodes]);
+
+  const protocolStats = useMemo(() => {
+    const stats = Object.fromEntries(PROTOCOLS.map(([key, label, detail]) => [
+      key, { key, label, detail, total: 0, reported: 0, latencies: [] }
+    ]));
+    allNodes.forEach((node) => {
+      (node.protocols || []).forEach((item) => {
+        const key = String(item.protocol || "").toLowerCase();
+        if (!stats[key]) return;
+        stats[key].total += 1;
+        if (item.status === "source_checked") stats[key].reported += 1;
+        if (Number.isFinite(item.latency_ms)) stats[key].latencies.push(item.latency_ms);
+      });
+    });
+    return Object.values(stats).filter((item) => item.total > 0).map((item) => ({
+      ...item,
+      averageLatency: item.latencies.length
+        ? Math.round(item.latencies.reduce((sum, value) => sum + value, 0) / item.latencies.length)
+        : null
+    }));
+  }, [allNodes]);
+
   const visibleNodes = useMemo(() => {
-    const query = nodeSearch.trim().toLocaleLowerCase("tr-TR");
+    const query = search.trim().toLocaleLowerCase("tr-TR");
     return allNodes.filter((node) => {
-      if (nodeFilter === "checked" && node.status !== "source_checked") return false;
-      if (nodeFilter === "listed" && node.status === "source_checked") return false;
-      if (nodeFilter === "multi" && Number(node.source_count || 0) < 2) return false;
+      const tested = hasTestReport(node);
+      if (filter === "reported" && !tested) return false;
+      if (filter === "unverified" && tested) return false;
       if (!query) return true;
-      const nodeSources = (node.sources || []).map((key) => sourceNames[key] || key);
       const haystack = [
-        node.id, node.country, node.city, node.anonymity,
-        ...(node.protocols || []).map((p) => p.protocol),
-        ...nodeSources
+        node.id, node.country, node.city,
+        ...(node.protocols || []).map((item) => item.protocol)
       ].join(" ").toLocaleLowerCase("tr-TR");
       return haystack.includes(query);
     });
-  }, [allNodes, nodeFilter, nodeSearch, sourceNames]);
+  }, [allNodes, filter, search]);
 
-  const total = Number(snapshot?.count || 0);
-  const sourceChecked = Number(snapshot?.online_count || 0);
-  const listedOnly = Number(snapshot?.offline_count || 0);
-  const averageLatency = snapshot?.average_latency_ms;
-  const sourceCount = (snapshot?.sources || []).filter((source) => source.status === "ok").length;
-  const checkedPercent = safePercent(sourceChecked, total);
+  const totalPages = Math.max(1, Math.ceil(visibleNodes.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = visibleNodes.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageStart = visibleNodes.length ? (safePage - 1) * PAGE_SIZE + 1 : 0;
+  const pageEnd = Math.min(safePage * PAGE_SIZE, visibleNodes.length);
 
   return (
-    <main className="proxy-command">
+    <main className="proxy-command proxy-directory-v2">
       <div className="proxy-bg-grid" aria-hidden="true" />
       <div className="proxy-glow proxy-glow-a" aria-hidden="true" />
       <div className="proxy-glow proxy-glow-b" aria-hidden="true" />
       <div className="proxy-glow proxy-glow-c" aria-hidden="true" />
 
-      <header className="proxy-topbar">
-        <div className="proxy-brand">
-          <div className="proxy-brand-mark"><Signal size={21}/></div>
+      <header className="proxy-v2-header">
+        <div className="proxy-v2-brand">
+          <div className="proxy-brand-mark"><Signal size={22}/></div>
           <div>
-            <span className="proxy-overline">DELUX NETWORK / SOURCE INTELLIGENCE</span>
-            <h1>PROXY <em>COMMAND</em></h1>
-            <p>Çoklu kaynak birleştirme · tekrar temizliği · anonim durum paneli</p>
+            <span className="proxy-overline">DELUX NETWORK / PROXY DIRECTORY</span>
+            <h1>PROXY <em>HAVUZU</em></h1>
+            <p>Proxy kayıtları · protokol özeti · durum ve gecikme takibi</p>
           </div>
         </div>
-        <div className="proxy-top-actions">
-          <div className="proxy-live-pill"><i/> KAYNAK TAKİBİ</div>
-          <button className="proxy-refresh-button" onClick={() => void load(false)} disabled={loading || refreshing}>
+        <div className="proxy-v2-header-actions">
+          <span className="proxy-v2-refresh-state"><i/> KATALOG TAKİBİ</span>
+          <button className="proxy-refresh-button" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
             <RefreshCw size={15} className={refreshing ? "proxy-rotate" : ""}/>
-            {refreshing ? "GÜNCELLENİYOR" : "ŞİMDİ YENİLE"}
+            {refreshing ? "YENİLENİYOR" : "ŞİMDİ YENİLE"}
           </button>
         </div>
       </header>
 
-      <section className="proxy-command-banner">
-        <div className="proxy-banner-copy">
-          <span className="proxy-section-tag"><Zap size={13}/> OTOMATİK KAYNAK SENKRONU</span>
-          <h2>DELUX <em>PROXY DATA CORE</em></h2>
-          <p>Dört açık veri kaynağından yayımlanan anonim durum bilgileri birleştirilir. Tekrarlar ayıklanır; yeni paket başarıyla geldiğinde önceki liste bütünüyle değiştirilir. Delux proxy sunucularına bağlanmaz ve ziyaretçi trafiğini yönlendirmez.</p>
-          <div className="proxy-banner-meta">
-            <span><Clock3 size={13}/> SON PAKET: {formatTime(snapshot?.generated_at)}</span>
-            <span><Activity size={13}/> OTOMATİK SENKRON: 10 DAKİKA</span>
+      <section className="proxy-v2-hero">
+        <div className="proxy-v2-hero-copy">
+          <span className="proxy-section-tag"><Zap size={13}/> PROXY KATALOĞU</span>
+          <h2>DELUX <em>PROXY DIRECTORY</em></h2>
+          <p>Proxy kayıtlarını ülke, şehir, protokol ve kaynakta yayımlanan durum bilgisine göre görüntüle. Liste otomatik olarak güncellenir; IP ve port bilgileri herkese açık ekranda gösterilmez.</p>
+          <div className="proxy-v2-hero-meta">
+            <span><Clock3 size={13}/> SON KATALOG: {formatTime(snapshot?.generated_at)}</span>
+            <span><Activity size={13}/> VERİ GÜNCELLEME: 10 DAKİKA</span>
           </div>
         </div>
-        <div className="proxy-total-orbit">
-          <div className="proxy-orbit-ring"><div><b>{snapshot ? total.toLocaleString("tr-TR") : "—"}</b><small>ANONİM KAYIT</small></div></div>
-          <span><i/> BİRLEŞTİRİLMİŞ HAVUZ</span>
+        <div className="proxy-v2-total">
+          <div className="proxy-v2-total-ring">
+            <div><b>{snapshot ? total.toLocaleString("tr-TR") : "—"}</b><small>PROXY KAYDI</small></div>
+          </div>
+          <span><i/> KATALOGDAKİ TOPLAM</span>
         </div>
-        <div className="proxy-banner-scanline" aria-hidden="true"/>
       </section>
 
       {error && (
-        <div className="proxy-error-strip"><AlertTriangle size={16}/><span>{error}</span><button onClick={() => void load(false)}>TEKRAR DENE</button></div>
+        <div className="proxy-error-strip">
+          <AlertTriangle size={16}/>
+          <span>{error}</span>
+          <button type="button" onClick={() => void load(false)}>TEKRAR DENE</button>
+        </div>
       )}
 
-      <section className="proxy-status-pair">
-        <article className="proxy-status-card proxy-status-online">
-          <div className="proxy-status-card-head"><span><CheckCircle2 size={17}/> KAYNAKTA TEST EDİLMİŞ</span><b>TESTLİ</b></div>
-          <div className="proxy-count-line"><strong>{snapshot ? sourceChecked.toLocaleString("tr-TR") : "—"}</strong><span>/{snapshot ? total.toLocaleString("tr-TR") : "—"} kayıt</span></div>
-          <div className="proxy-meter"><i style={{width: snapshot ? checkedPercent + "%" : "0%"}}/></div>
-          <div className="proxy-status-foot"><span><i/> EN AZ BİR KAYNAK TEST BİLGİSİ SUNMUŞ</span><b>{snapshot ? checkedPercent.toFixed(1) : "—"}%</b></div>
+      <section className="proxy-v2-stats">
+        <article className="proxy-v2-stat">
+          <div className="proxy-v2-stat-icon"><Layers3 size={18}/></div>
+          <div><span>TOPLAM PROXY</span><strong>{snapshot ? total.toLocaleString("tr-TR") : "—"}</strong><small>Katalog kayıtları</small></div>
         </article>
-        <article className="proxy-status-card proxy-status-offline">
-          <div className="proxy-status-card-head"><span><Layers3 size={17}/> YALNIZCA LİSTELENEN</span><b>TESTSİZ</b></div>
-          <div className="proxy-count-line"><strong>{snapshot ? listedOnly.toLocaleString("tr-TR") : "—"}</strong><span>/{snapshot ? total.toLocaleString("tr-TR") : "—"} kayıt</span></div>
-          <div className="proxy-meter"><i style={{width: snapshot ? (100 - checkedPercent) + "%" : "0%"}}/></div>
-          <div className="proxy-status-foot"><span><i/> KAYNAKTA TEST BİLGİSİ YOK</span><b>{snapshot ? (100 - checkedPercent).toFixed(1) : "—"}%</b></div>
+        <article className="proxy-v2-stat is-reported">
+          <div className="proxy-v2-stat-icon"><CheckCircle2 size={18}/></div>
+          <div><span>TEST BİLDİRİMİ VAR</span><strong>{snapshot ? reportedCount.toLocaleString("tr-TR") : "—"}</strong><small>Kaynakta test bilgisi bulunan</small></div>
+        </article>
+        <article className="proxy-v2-stat is-unknown">
+          <div className="proxy-v2-stat-icon"><WifiOff size={18}/></div>
+          <div><span>DURUMU DOĞRULANMAMIŞ</span><strong>{snapshot ? unverifiedCount.toLocaleString("tr-TR") : "—"}</strong><small>Güncel test bilgisi bulunmayan</small></div>
+        </article>
+        <article className="proxy-v2-stat is-latency">
+          <div className="proxy-v2-stat-icon"><Gauge size={18}/></div>
+          <div><span>ORTALAMA GECİKME</span><strong>{formatLatency(averageLatency)}</strong><small>Kaynak bildirimi; canlı garanti değil</small></div>
         </article>
       </section>
 
-      <section className="proxy-metric-grid">
-        <article className="proxy-metric"><div className="proxy-metric-icon"><Database size={17}/></div><div><span>AKTİF VERİ KAYNAĞI</span><strong>{snapshot ? sourceCount + " / " + snapshot.sources.length : "—"}</strong><small>Son pakette yanıt veren kaynaklar</small></div></article>
-        <article className="proxy-metric"><div className="proxy-metric-icon green"><Layers3 size={17}/></div><div><span>ÇOKLU KAYNAK EŞLEŞMESİ</span><strong>{snapshot ? allNodes.filter((node) => Number(node.source_count || 0) > 1).length.toLocaleString("tr-TR") : "—"}</strong><small>Birden fazla listede görünenler</small></div></article>
-        <article className="proxy-metric"><div className="proxy-metric-icon red"><Server size={17}/></div><div><span>DESTEKLENEN PROTOKOL</span><strong>{snapshot ? Object.keys(snapshot.protocol_summary || {}).length : "—"}</strong><small>HTTP · HTTPS · SOCKS4 · SOCKS5</small></div></article>
-        <article className="proxy-metric"><div className="proxy-metric-icon gold"><Gauge size={17}/></div><div><span>KAYNAK BİLDİRİMLİ GECİKME</span><strong>{formatLatency(averageLatency)}</strong><small>Delux tarafından ölçülmez</small></div></article>
+      <section className="proxy-v2-protocols">
+        <div className="proxy-v2-section-heading">
+          <div><span className="proxy-section-tag">PROTOCOL OVERVIEW</span><h3>PROTOKOL <em>DAĞILIMI</em></h3></div>
+          <span className="proxy-result-chip">{protocolStats.length} PROTOKOL</span>
+        </div>
+        <div className="proxy-v2-protocol-grid">
+          {protocolStats.map((item) => (
+            <article className="proxy-v2-protocol-card" key={item.key}>
+              <div className="proxy-v2-protocol-top">
+                <span className="proxy-v2-protocol-icon"><Wifi size={16}/></span>
+                <div><b>{item.label}</b><small>{item.detail}</small></div>
+              </div>
+              <strong>{item.total.toLocaleString("tr-TR")}<small> kayıt</small></strong>
+              <div className="proxy-v2-protocol-bar"><i style={{width: ((item.reported / item.total) * 100) + "%"}}/></div>
+              <div className="proxy-v2-protocol-bottom">
+                <span>{item.reported.toLocaleString("tr-TR")} test bildirimi</span>
+                <b>{formatLatency(item.averageLatency)}</b>
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
-      <section className="proxy-source-section">
-        <div className="proxy-section-heading">
-          <div><span className="proxy-section-tag">SOURCE HEALTH / 10 MIN SYNC</span><h3>VERİ <em>KAYNAKLARI</em></h3></div>
-          <span className="proxy-result-chip">{sourceCount} / {(snapshot?.sources || []).length} KAYNAK HAZIR</span>
+      <section className="proxy-v2-list">
+        <div className="proxy-v2-section-heading proxy-v2-list-heading">
+          <div><span className="proxy-section-tag">PROXY CATALOGUE</span><h3>PROXY <em>KAYITLARI</em></h3></div>
+          <button className="proxy-refresh-button proxy-v2-inline-refresh" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
+            <RefreshCw size={14} className={refreshing ? "proxy-rotate" : ""}/>
+            {refreshing ? "YENİLENİYOR" : "LİSTEYİ YENİLE"}
+          </button>
         </div>
-        {snapshot?.sources?.length ? (
-          <div className="proxy-source-grid">
-            {snapshot.sources.map((source) => (
-              <article className="proxy-source-card" key={source.key}>
-                <div className="proxy-source-card-head">
-                  <span className="proxy-source-mark"><Database size={15}/></span>
-                  <i className={source.status === "ok" ? "source-ok" : "source-fail"}/>
-                </div>
-                <b>{source.name}</b>
-                <span className="proxy-source-license">{source.license}</span>
-                <div className="proxy-source-counts">
-                  <span><small>OKUNAN</small><strong>{Number(source.fetched_count || 0).toLocaleString("tr-TR")}</strong></span>
-                  <span><small>EŞLEŞEN</small><strong>{Number(source.accepted_count || 0).toLocaleString("tr-TR")}</strong></span>
-                </div>
-                <small className="proxy-source-updated">VERİ ALIMI · {formatTime(source.published_at || snapshot?.generated_at)}</small>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="proxy-empty-state"><RefreshCw className={loading ? "proxy-rotate" : ""} size={22}/><b>Kaynak özeti bekleniyor</b><span>İlk otomatik veri paketi geldikten sonra kaynaklar burada listelenecek.</span></div>
-        )}
-      </section>
 
-      <section className="proxy-protocol-section">
-        <div className="proxy-section-heading">
-          <div><span className="proxy-section-tag">PROTOCOL BREAKDOWN</span><h3>PROTOKOL <em>DAĞILIMI</em></h3></div>
-          <span className="proxy-result-chip">{protocolRows.length} PROTOKOL</span>
-        </div>
-        {protocolRows.length ? (
-          <div className="proxy-protocol-grid">
-            {protocolRows.map((item) => {
-              const tested = Number(item.online || 0);
-              const listed = Number(item.offline || 0);
-              const count = Number(item.total || 0);
-              const pct = safePercent(tested, count);
-              return (
-                <article className="proxy-protocol-card" key={item.key}>
-                  <div className="proxy-protocol-head"><span className="proxy-protocol-icon"><Activity size={15}/></span><div><b>{item.label}</b><small>{item.description}</small></div><i className={tested > 0 ? "is-up" : "is-down"}/></div>
-                  <div className="proxy-protocol-count">{count.toLocaleString("tr-TR")}<small> kayıt</small></div>
-                  <div className="proxy-protocol-caption">KAYNAK TESTLİ / YALNIZCA LİSTELİ</div>
-                  <div className="proxy-protocol-meter"><i style={{width:pct + "%"}}/></div>
-                  <div className="proxy-protocol-details"><span className="good"><Check size={12}/> {tested} kaynak testli</span><span className="bad"><WifiOff size={12}/> {listed} listeli</span></div>
-                  <div className="proxy-protocol-latency"><span>KAYNAK ORTALAMASI</span><b>{formatLatency(item.average_latency_ms)}</b></div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="proxy-empty-state"><Activity size={24}/><b>Protokol verisi bekleniyor</b><span>Kaynak senkronu tamamlandığında protokol dağılımı görünecek.</span></div>
-        )}
-      </section>
-
-      <section className="proxy-node-section">
-        <div className="proxy-section-heading proxy-node-heading">
-          <div><span className="proxy-section-tag">ANONYMIZED SOURCE DIRECTORY</span><h3>BİRLEŞTİRİLMİŞ <em>KAYITLAR</em></h3></div>
-          <div className="proxy-node-heading-actions">
-            <span className="proxy-result-chip">{visibleNodes.length.toLocaleString("tr-TR")} / {allNodes.length.toLocaleString("tr-TR")} GÖSTERİLİYOR</span>
-            <button
-              type="button"
-              className="proxy-refresh-button proxy-refresh-inline"
-              onClick={() => void load(false)}
-              disabled={loading || refreshing}
-              aria-label="Proxy kayıtlarını şimdi yenile"
-              title="Proxy kayıtlarını şimdi yenile"
-            >
-              <RefreshCw size={14} className={refreshing ? "proxy-rotate" : ""}/>
-              {refreshing ? "GÜNCELLENİYOR" : "KAYITLARI YENİLE"}
-            </button>
-          </div>
-        </div>
-        <div className="proxy-node-toolbar">
-          <div className="proxy-node-filters">
+        <div className="proxy-v2-toolbar">
+          <div className="proxy-v2-filters">
             {[
-              ["all", "TÜMÜ", allNodes.length],
-              ["checked", "KAYNAK TESTLİ", sourceChecked],
-              ["listed", "YALNIZCA LİSTELİ", listedOnly],
-              ["multi", "ÇOKLU KAYNAK", allNodes.filter((node) => Number(node.source_count || 0) > 1).length]
+              ["all", "TÜMÜ", total],
+              ["reported", "TEST BİLDİRİMİ VAR", reportedCount],
+              ["unverified", "DOĞRULANMAMIŞ", unverifiedCount]
             ].map(([value, label, count]) => (
-              <button type="button" key={value} className={nodeFilter === value ? "active" : ""} onClick={() => setNodeFilter(value)}>
+              <button
+                type="button"
+                key={value}
+                className={filter === value ? "active" : ""}
+                onClick={() => { setFilter(value); setPage(1); }}
+              >
                 {label}<b>{Number(count).toLocaleString("tr-TR")}</b>
               </button>
             ))}
           </div>
-          <input aria-label="Anonim kaynak kayıtlarında ara" value={nodeSearch} onChange={(event) => setNodeSearch(event.target.value)} placeholder="ID, ülke, şehir, protokol veya kaynak ara..." />
+          <label className="proxy-v2-search">
+            <Search size={15}/>
+            <input
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              placeholder="ID, ülke, şehir veya protokol ara..."
+              aria-label="Proxy kayıtlarında ara"
+            />
+          </label>
         </div>
+
         {loading && !snapshot ? (
-          <div className="proxy-empty-state"><RefreshCw className="proxy-rotate" size={22}/><b>Anonim veri paketi yükleniyor</b><span>Kaynakların güncel özeti alınıyor.</span></div>
-        ) : visibleNodes.length ? (
-          <div className="proxy-node-table-wrap">
-            <table className="proxy-node-table">
-              <thead><tr><th>KAYIT</th><th>KONUM</th><th>KAYNAKLAR</th><th>PROTOKOLLER</th><th>KAYNAK DURUMU</th><th>GECİKME</th><th>SON BİLGİ</th></tr></thead>
-              <tbody>
-                {visibleNodes.map((node) => (
-                  <tr key={node.id} className={node.status === "source_checked" ? "node-up" : "node-down"}>
-                    <td><b className="proxy-node-id">{node.id}</b></td>
-                    <td><span className="proxy-node-location">{node.city || "—"}</span><small>{node.country || "Konum bilinmiyor"}</small></td>
-                    <td><span className="proxy-source-count-pill">{Number(node.source_count || 0)} kaynak</span>{Number(node.upstream_source_count || 0) > 0 && <small>Alt listeler: {node.upstream_source_count}</small>}</td>
-                    <td><div className="proxy-node-protocols">
-                      {(node.protocols || []).map((protocol, index) => (
-                        <span key={protocol.protocol + index} className={"proxy-node-protocol " + (protocol.status === "source_checked" ? "ok" : "fail")}>
-                          <i/>{String(protocol.protocol || "").toUpperCase()}
-                          {protocol.latency_ms != null ? " · " + Math.round(protocol.latency_ms) + " ms" : ""}
-                        </span>
-                      ))}
-                    </div></td>
-                    <td><span className={"proxy-node-state " + (node.status === "source_checked" ? "up" : "down")}><i/>{statusLabel(node.status)}</span></td>
-                    <td><b className={"proxy-node-ms " + (node.latency_ms != null ? "up" : "down")}>{formatLatency(node.latency_ms)}</b></td>
-                    <td><span className="proxy-node-time">{formatTime(node.checked_at)}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <div className="proxy-empty-state"><RefreshCw className="proxy-rotate" size={23}/><b>Proxy kataloğu yükleniyor</b><span>Proxy kayıtları hazırlanıyor.</span></div>
+        ) : pageRows.length ? (
+          <>
+            <div className="proxy-v2-table-wrap">
+              <table className="proxy-v2-table">
+                <thead><tr><th>PROXY ID</th><th>KONUM</th><th>PROTOKOL</th><th>DURUM</th><th>GECİKME</th><th>SON BİLDİRİM</th></tr></thead>
+                <tbody>
+                  {pageRows.map((node) => {
+                    const tested = hasTestReport(node);
+                    return (
+                      <tr key={node.id}>
+                        <td><b className="proxy-v2-id">{node.id}</b></td>
+                        <td><span className="proxy-v2-city">{node.city || "Konum bilinmiyor"}</span><small className="proxy-v2-country">{node.country || "Ülke bilinmiyor"}</small></td>
+                        <td>
+                          <div className="proxy-v2-protocol-tags">
+                            {(node.protocols || []).map((item, index) => (
+                              <span key={item.protocol + "-" + index}>{protocolLabel(item.protocol)}</span>
+                            ))}
+                          </div>
+                        </td>
+                        <td><span className={"proxy-v2-status " + (tested ? "reported" : "unknown")}><i/>{tested ? "TEST BİLDİRİMİ VAR" : "DOĞRULANMAMIŞ"}</span></td>
+                        <td><b className="proxy-v2-latency">{formatLatency(node.latency_ms)}</b></td>
+                        <td><span className="proxy-v2-time">{formatTime(node.checked_at)}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="proxy-v2-pagination">
+              <span>{pageStart.toLocaleString("tr-TR")}–{pageEnd.toLocaleString("tr-TR")} / {visibleNodes.length.toLocaleString("tr-TR")} kayıt</span>
+              <div>
+                <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={safePage <= 1} aria-label="Önceki sayfa"><ChevronLeft size={16}/></button>
+                <b>{safePage} / {totalPages}</b>
+                <button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={safePage >= totalPages} aria-label="Sonraki sayfa"><ChevronRight size={16}/></button>
+              </div>
+            </div>
+          </>
         ) : (
-          <div className="proxy-empty-state"><Activity size={22}/><b>Bu filtrede kayıt bulunamadı</b><span>Filtreyi değiştir veya aramayı temizle.</span></div>
+          <div className="proxy-empty-state"><Search size={23}/><b>Kayıt bulunamadı</b><span>Arama veya filtreyi değiştir.</span></div>
         )}
-        <div className="proxy-node-table-footer"><span>{allNodes.length.toLocaleString("tr-TR")} anonim kayıt · IP ve port bilgisi görüntülenmez</span><span>VERİ PAKETİ · {formatTime(snapshot?.generated_at)}</span></div>
       </section>
 
-      <section className="proxy-measurement-note">
+      <section className="proxy-v2-disclosure">
         <ShieldCheck size={18}/>
-        <div><b>ŞEFFAF VERİ BİLGİSİ</b><p>{snapshot?.note || "Yalnızca kaynakların kendi yayımladığı anonim durum bilgileri kullanılır. Delux proxy uç noktalarına bağlanmaz, IP/port bilgilerini ekranda göstermez ve ziyaretçi trafiğini yönlendirmez. Kaynakta listelenmek, sunucu sahibinden kullanım izni alındığı anlamına gelmez."}</p></div>
+        <p><b>ŞEFFAF KATALOG BİLGİSİ</b> Bu kayıtlar üçüncü tarafların yayımladığı açık listelerden derlenir; Delux'a ait veya Delux tarafından işletilen proxy sunucuları değildir. Durum ve gecikme bilgileri kaynak bildirimidir, anlık bağlantı garantisi vermez. IP/port bilgileri yayımlanmaz ve bu panel ziyaretçi trafiğini proxy üzerinden yönlendirmez.</p>
       </section>
 
-      <footer className="proxy-command-footer">
-        <span><i/> {snapshot ? "KAYNAK PAKETİ OKUNDU" : "VERİ BEKLENİYOR"}</span>
-        <span>OTOMATİK YENİLEME · 10 DK</span>
-        <span>DELUX NETWORK <b>◆</b> SOURCE MONITOR</span>
+      <footer className="proxy-v2-footer">
+        <span><i/> {snapshot ? "KATALOG OKUNDU" : "VERİ BEKLENİYOR"}</span>
+        <span>OTOMATİK KATALOG GÜNCELLEME · 10 DK</span>
+        <span>DELUX NETWORK <b>◆</b> PROXY DIRECTORY</span>
       </footer>
     </main>
   );
