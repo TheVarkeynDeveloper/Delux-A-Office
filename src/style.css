@@ -6499,3 +6499,99 @@ html:not([data-theme="light"]) body .shell > aside.sidebar > *{
   position:relative!important;
   z-index:1!important;
 }
+
+
+/* DELUX HOME CENTER NEON PASS — affects the central dashboard only */
+html:not([data-theme="light"]) .page-content .home-dashboard{
+  color:#fff;
+}
+html:not([data-theme="light"]) .page-content .home-welcome{
+  border-color:rgba(225,92,255,.48)!important;
+  background:
+    radial-gradient(ellipse at 12% 10%,rgba(255,49,120,.18),transparent 45%),
+    radial-gradient(ellipse at 88% 85%,rgba(0,224,255,.14),transparent 42%),
+    linear-gradient(130deg,rgba(25,12,37,.96),rgba(12,10,22,.96))!important;
+  box-shadow:0 0 28px rgba(196,55,255,.12),inset 0 0 26px rgba(255,255,255,.025);
+}
+html:not([data-theme="light"]) .page-content .home-welcome h1,
+html:not([data-theme="light"]) .page-content .home-section-heading h2{
+  color:#fff!important;
+  text-shadow:0 0 12px rgba(255,255,255,.22),0 0 26px rgba(192,68,255,.26);
+}
+html:not([data-theme="light"]) .page-content .home-welcome h1 i{
+  color:#ff79d5!important;
+  text-shadow:0 0 9px #ff4fc9,0 0 24px rgba(255,79,201,.8)!important;
+}
+html:not([data-theme="light"]) .page-content .home-dashboard .eyebrow,
+html:not([data-theme="light"]) .page-content .home-nav-count{
+  color:#62eaff!important;
+  text-shadow:0 0 12px rgba(42,218,255,.55);
+}
+html:not([data-theme="light"]) .page-content .home-welcome p,
+html:not([data-theme="light"]) .page-content .home-section-heading p{
+  color:#c8bedb!important;
+}
+html:not([data-theme="light"]) .page-content .home-status-card{
+  border-color:rgba(68,230,255,.5)!important;
+  background:linear-gradient(145deg,rgba(12,39,53,.88),rgba(18,14,34,.94))!important;
+  box-shadow:0 0 22px rgba(0,215,255,.12),inset 0 0 18px rgba(0,215,255,.06);
+}
+html:not([data-theme="light"]) .page-content .home-status-card strong{
+  color:#6fffe0!important;
+  text-shadow:0 0 12px rgba(59,255,218,.7);
+}
+html:not([data-theme="light"]) .page-content .home-nav-card{
+  position:relative;
+  overflow:hidden;
+  border-color:rgba(174,82,255,.42)!important;
+  background:linear-gradient(145deg,rgba(27,15,43,.96),rgba(12,11,23,.97))!important;
+  color:#f9f3ff!important;
+  box-shadow:0 8px 25px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.06);
+  transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease;
+}
+html:not([data-theme="light"]) .page-content .home-nav-card:nth-child(5n+1){--home-neon:#ff5ebc}
+html:not([data-theme="light"]) .page-content .home-nav-card:nth-child(5n+2){--home-neon:#45eaff}
+html:not([data-theme="light"]) .page-content .home-nav-card:nth-child(5n+3){--home-neon:#b77bff}
+html:not([data-theme="light"]) .page-content .home-nav-card:nth-child(5n+4){--home-neon:#ffad5c}
+html:not([data-theme="light"]) .page-content .home-nav-card:nth-child(5n){--home-neon:#78ffad}
+html:not([data-theme="light"]) .page-content .home-nav-card::before{
+  content:"";
+  position:absolute;
+  inset:0 auto 0 0;
+  width:2px;
+  background:var(--home-neon,#d66bff);
+  box-shadow:0 0 13px var(--home-neon,#d66bff);
+}
+html:not([data-theme="light"]) .page-content .home-nav-card:hover{
+  border-color:var(--home-neon,#e879ff)!important;
+  box-shadow:0 0 18px color-mix(in srgb,var(--home-neon,#e879ff) 28%,transparent),0 12px 30px rgba(0,0,0,.34);
+}
+html:not([data-theme="light"]) .page-content .home-nav-index{
+  color:var(--home-neon,#e879ff)!important;
+  text-shadow:0 0 10px var(--home-neon,#e879ff);
+}
+html:not([data-theme="light"]) .page-content .home-nav-icon{
+  color:var(--home-neon,#e879ff)!important;
+  background:color-mix(in srgb,var(--home-neon,#e879ff) 13%,#120e1c)!important;
+  border:1px solid color-mix(in srgb,var(--home-neon,#e879ff) 45%,transparent);
+  box-shadow:0 0 16px color-mix(in srgb,var(--home-neon,#e879ff) 18%,transparent);
+}
+html:not([data-theme="light"]) .page-content .home-nav-card>b{
+  color:#fff!important;
+  text-shadow:0 0 9px color-mix(in srgb,var(--home-neon,#e879ff) 38%,transparent);
+}
+html:not([data-theme="light"]) .page-content .home-nav-card>small{
+  color:#b9aec9!important;
+}
+html:not([data-theme="light"]) .page-content .home-nav-open{
+  color:var(--home-neon,#e879ff)!important;
+  filter:drop-shadow(0 0 7px var(--home-neon,#e879ff));
+}
+html:not([data-theme="light"]) .page-content .home-footnote{
+  color:#b8acc9!important;
+  border-color:rgba(190,99,255,.28)!important;
+}
+html:not([data-theme="light"]) .page-content .home-footnote svg{
+  color:#67efff!important;
+  filter:drop-shadow(0 0 7px #67efff);
+}
