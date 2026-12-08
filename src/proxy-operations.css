@@ -129,3 +129,44 @@
 @media(max-width:700px){.proxy-command{padding:14px;border-radius:13px}.proxy-topbar{align-items:flex-start;flex-direction:column}.proxy-top-actions{width:100%;justify-content:space-between}.proxy-command-banner{align-items:flex-start;padding:18px;gap:12px}.proxy-total-orbit{min-width:100px}.proxy-orbit-ring{width:95px;height:95px}.proxy-orbit-ring:before{width:83px;height:83px}.proxy-orbit-ring b{font-size:22px}.proxy-status-pair{grid-template-columns:1fr}.proxy-protocol-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:470px){.proxy-command{padding:11px}.proxy-command-banner{flex-direction:column}.proxy-total-orbit{grid-template-columns:auto 1fr;align-items:center;justify-items:start}.proxy-orbit-ring{width:76px;height:76px}.proxy-orbit-ring:before{width:66px;height:66px}.proxy-orbit-ring b{font-size:18px}.proxy-metric-grid{gap:8px}.proxy-metric{padding:10px 8px;gap:8px}.proxy-metric-icon{width:30px;height:30px}.proxy-metric strong{font-size:16px}.proxy-metric span{font-size:7px}.proxy-protocol-grid{grid-template-columns:1fr}.proxy-command-footer{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.proxy-command *,.proxy-command *:before,.proxy-command *:after{animation:none!important;transition:none!important}}
+
+/* Per-node status directory: anonymized read-only inventory */
+.proxy-node-section{margin:0 0 17px;padding:16px;border:1px solid #ff9b4b38;border-radius:14px;background:linear-gradient(145deg,#1b1713,#0f151a 74%);box-shadow:0 12px 30px #0004,inset 0 1px #ffffff0c}
+.proxy-node-heading{margin-bottom:14px}
+.proxy-node-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+.proxy-node-filters{display:flex;gap:7px;flex-wrap:wrap}
+.proxy-node-filters button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #725036;border-radius:7px;background:#17130f;color:#c8aa8c;font:8px 'DM Mono',monospace;letter-spacing:.5px}
+.proxy-node-filters button b{color:#fff0df;font-size:9px}
+.proxy-node-filters button.active{border-color:#ff9f54;background:linear-gradient(135deg,#71350f,#321b0f);color:#ffe0bd;box-shadow:0 0 16px #ff792b25}
+.proxy-node-toolbar input{flex:1 1 220px;min-width:170px;padding:10px 12px;border:1px solid #65472f;border-radius:8px;outline:none;background:#100f0e;color:#fff0df;font:9px 'DM Mono',monospace}
+.proxy-node-toolbar input:focus{border-color:#ffad63;box-shadow:0 0 0 3px #ff8b2b20}
+.proxy-node-toolbar input::placeholder{color:#887968}
+.proxy-node-table-wrap{overflow:auto;border:1px solid #ff9c4224;border-radius:10px}
+.proxy-node-table{width:100%;min-width:820px;border-collapse:collapse;text-align:left}
+.proxy-node-table th{padding:11px 12px;background:#ff8b2b12;color:#cba987;font:8px 'DM Mono',monospace;letter-spacing:.65px;white-space:nowrap}
+.proxy-node-table td{padding:11px 12px;border-top:1px solid #ffffff0d;color:#e8ded3;font-size:9px;vertical-align:middle}
+.proxy-node-table tbody tr{background:#11171a99;transition:background .16s}
+.proxy-node-table tbody tr:hover{background:#ff8b2b0d}
+.proxy-node-table tbody tr.node-up td:first-child{border-left:2px solid #5be3a0}
+.proxy-node-table tbody tr.node-down td:first-child{border-left:2px solid #ff777e}
+.proxy-node-id{color:#ffc18a;font:9px 'DM Mono',monospace;letter-spacing:.5px}
+.proxy-node-location{display:block;color:#f4e7d9;font-weight:600}
+.proxy-node-table td>small{display:block;margin-top:3px;color:#8e8276;font-size:8px}
+.proxy-node-protocols{display:flex;gap:5px;flex-wrap:wrap;max-width:390px}
+.proxy-node-protocol{display:inline-flex;align-items:center;gap:5px;padding:5px 6px;border:1px solid;border-radius:5px;font:7px 'DM Mono',monospace;white-space:nowrap}
+.proxy-node-protocol i,.proxy-node-state i{width:5px;height:5px;flex:none;border-radius:50%}
+.proxy-node-protocol.ok{border-color:#58dfa04d;background:#17452d36;color:#8ce8b5}
+.proxy-node-protocol.ok i{background:#59e5a1;box-shadow:0 0 7px #59e5a1}
+.proxy-node-protocol.fail{border-color:#ff777e48;background:#5b222433;color:#ffaaaa}
+.proxy-node-protocol.fail i{background:#ff777e}
+.proxy-node-state{display:inline-flex;align-items:center;gap:6px;font:8px 'DM Mono',monospace;white-space:nowrap}
+.proxy-node-state.up{color:#7ee8ae}
+.proxy-node-state.up i{background:#58e5a1;box-shadow:0 0 7px #58e5a1}
+.proxy-node-state.down{color:#ff9898}
+.proxy-node-state.down i{background:#ff777e;box-shadow:0 0 7px #ff777e66}
+.proxy-node-ms{font:10px 'DM Mono',monospace;white-space:nowrap}
+.proxy-node-ms.up{color:#8de9b6}
+.proxy-node-ms.down{color:#879091}
+.proxy-node-time{color:#aa9782;font:8px 'DM Mono',monospace;white-space:nowrap}
+.proxy-node-table-footer{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:#9a856e;font:8px 'DM Mono',monospace}
+@media(max-width:650px){.proxy-node-section{padding:11px}.proxy-node-toolbar{align-items:stretch}.proxy-node-filters{width:100%}.proxy-node-filters button{flex:1;justify-content:center}.proxy-node-toolbar input{flex-basis:100%}.proxy-node-table-footer{flex-direction:column}}
