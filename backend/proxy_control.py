@@ -356,7 +356,7 @@ _DIRECTORY_LOGGER = logging.getLogger(__name__)
 
 
 def _public_directory_payload(payload: dict) -> dict:
-    """Return validated public-feed entries, rejecting non-public and malformed endpoints."""
+    """Expose only anonymized inventory metadata; never pass IP/port values through."""
     raw_results = payload.get("results")
     if not isinstance(raw_results, list):
         raise ValueError("Katalog sonuç listesi geçersiz.")
@@ -380,21 +380,8 @@ def _public_directory_payload(payload: dict) -> dict:
                 "uptime_24h": item.get("uptime_24h") if isinstance(item.get("uptime_24h"), (int, float)) else None,
                 "checked_at": item.get("checked_at") if isinstance(item.get("checked_at"), str) else None,
             })
-        endpoint = None
-        raw_endpoint = raw.get("endpoint")
-        if isinstance(raw_endpoint, str) and "@" not in raw_endpoint and "/" not in raw_endpoint:
-            try:
-                host, port_text = raw_endpoint.rsplit(":", 1)
-                host = host.strip().strip("[]")
-                address = ipaddress.ip_address(host)
-                port = int(port_text)
-                if address.is_global and 1 <= port <= 65535:
-                    endpoint = f"[{address.compressed}]:{port}" if address.version == 6 else f"{address.compressed}:{port}"
-            except (ValueError, TypeError):
-                endpoint = None
         results.append({
             "id": str(raw.get("id") or "")[:32],
-            "endpoint": endpoint,
             "country": str(raw.get("country") or "Bilinmiyor")[:80],
             "city": str(raw.get("city") or "Bilinmiyor")[:80],
             "anonymity": str(raw.get("anonymity") or "Bilinmiyor")[:32],
