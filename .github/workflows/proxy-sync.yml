@@ -1,0 +1,63 @@
+name: Delux proxy snapshot sync
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: delux-proxy-snapshot
+  cancel-in-progress: false
+
+jobs:
+  collect-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Python ortamını hazırla
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: İzinli kaynakları topla ve anonim özeti oluştur
+        run: python scripts/proxy_collector.py --output "$RUNNER_TEMP/proxy_snapshot.json"
+
+      - name: Yalnızca değişen anonim özeti yayınla
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin proxy-data >/dev/null 2>&1; then
+            git fetch origin proxy-data
+            git switch --force-create proxy-data --track origin/proxy-data
+            previous_fingerprint="$(git show HEAD:data/proxy_snapshot.json 2>/dev/null | python -c 'import json,sys; print(json.load(sys.stdin).get("fingerprint", ""))' || true)"
+          else
+            git switch --orphan proxy-data
+            git rm -rf . >/dev/null 2>&1 || true
+            previous_fingerprint=""
+          fi
+
+          new_fingerprint="$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("fingerprint", ""))' "$RUNNER_TEMP/proxy_snapshot.json")"
+          if [[ -n "$previous_fingerprint" && "$previous_fingerprint" == "$new_fingerprint" ]]; then
+            echo "Veri değişmedi; gereksiz commit oluşturulmadı."
+            exit 0
+          fi
+
+          mkdir -p data
+          cp "$RUNNER_TEMP/proxy_snapshot.json" data/proxy_snapshot.json
+          git add data/proxy_snapshot.json
+          git commit -m "Refresh anonymized proxy monitor snapshot"
+          git push origin HEAD:proxy-data
