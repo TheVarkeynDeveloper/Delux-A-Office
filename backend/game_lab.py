@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import logging
 import os
 import re
 import time
@@ -20,6 +21,7 @@ from backend.auth import current_user, _db, _check_origin
 from backend.game_runtime import normalize_generated_html
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
+logger = logging.getLogger("delux.game_lab")
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
 
@@ -175,48 +177,92 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
 
                 content_parts: list[str] = []
                 last_reported = 12
-                await report(18, "GERÇEK OYUN KAYNAK KODU ÜRETİLİYOR")
-                while True:
-                    raw_line = await response.content.readline()
-                    if not raw_line:
-                        break
-                    line = raw_line.decode("utf-8", errors="ignore").strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data_line = line[5:].strip()
-                    if not data_line:
-                        continue
-                    if data_line == "[DONE]":
-                        break
-                    try:
-                        packet = json.loads(data_line)
-                    except json.JSONDecodeError:
-                        continue
+                char_count = 0
+                finish_reason = None
+                if "text/event-stream" not in response.headers.get("Content-Type", "").lower():
+                    packet = await response.json(content_type=None)
+                    if isinstance(packet, dict) and packet.get("error"):
+                        provider_error = packet["error"]
+                        detail = provider_error.get("message") if isinstance(provider_error, dict) else str(provider_error)
+                        raise HTTPException(status_code=502, detail=_clean_text(detail, "AI sağlayıcı hatası.", 180))
                     choices = packet.get("choices", []) if isinstance(packet, dict) else []
                     if not choices or not isinstance(choices[0], dict):
-                        continue
-                    delta = choices[0].get("delta", {})
-                    piece = delta.get("content", "") if isinstance(delta, dict) else ""
+                        raise ValueError("AI sağlayıcısı geçerli chat completion yanıtı döndürmedi.")
+                    message = choices[0].get("message", {})
+                    piece = message.get("content", "") if isinstance(message, dict) else ""
                     if isinstance(piece, list):
                         piece = "".join(part.get("text", "") for part in piece if isinstance(part, dict))
-                    if isinstance(piece, str) and piece:
-                        content_parts.append(piece)
-                        char_count = sum(len(part) for part in content_parts)
-                        percent = min(88, 18 + char_count // 900)
-                        last_reported = max(last_reported, percent)
-                        await report(last_reported, "GERÇEK 2D OYUN KODU AKTARILIYOR", piece)
-
+                    if not isinstance(piece, str) or not piece:
+                        raise ValueError("AI sağlayıcısı oyun kaynak kodu içermeyen yanıt döndürdü.")
+                    content_parts.append(piece)
+                    char_count += len(piece)
+                    finish_reason = choices[0].get("finish_reason")
+                    await report(76, "AI KAYNAK KODU ALINDI", piece)
+                else:
+                    await report(18, "GERÇEK OYUN KAYNAK KODU ÜRETİLİYOR")
+                    while True:
+                        raw_line = await response.content.readline()
+                        if not raw_line:
+                            break
+                        line = raw_line.decode("utf-8", errors="ignore").strip()
+                        if not line.startswith("data:"):
+                            continue
+                        data_line = line[5:].strip()
+                        if not data_line:
+                            continue
+                        if data_line == "[DONE]":
+                            break
+                        try:
+                            packet = json.loads(data_line)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(packet, dict) and packet.get("error"):
+                            provider_error = packet["error"]
+                            detail = provider_error.get("message") if isinstance(provider_error, dict) else str(provider_error)
+                            raise HTTPException(status_code=502, detail=_clean_text(detail, "AI akış hatası.", 180))
+                        choices = packet.get("choices", []) if isinstance(packet, dict) else []
+                        if not choices or not isinstance(choices[0], dict):
+                            continue
+                        finish_reason = choices[0].get("finish_reason") or finish_reason
+                        delta = choices[0].get("delta", {})
+                        piece = delta.get("content", "") if isinstance(delta, dict) else ""
+                        if isinstance(piece, list):
+                            piece = "".join(part.get("text", "") for part in piece if isinstance(part, dict))
+                        if isinstance(piece, str) and piece:
+                            content_parts.append(piece)
+                            char_count += len(piece)
+                            percent = min(88, 18 + char_count // 1100)
+                            last_reported = max(last_reported, percent)
+                            await report(last_reported, "GERÇEK 2D OYUN KODU AKTARILIYOR", piece)
+    
+                if finish_reason == "length":
+                    raise ValueError("AI yanıtı modelin çıktı sınırında kesildi. Daha küçük kapsamlı bir oyun iste.")
                 candidate = "".join(content_parts).strip()
                 if candidate.startswith(chr(96) * 3):
                     candidate = re.sub(r"^" + chr(96) * 3 + r"(?:html)?\s*|\s*" + chr(96) * 3 + r"$", "", candidate, flags=re.I)
+                document_start = re.search(r"<!doctype\s+html|<html\b", candidate, re.I)
+                if document_start:
+                    candidate = candidate[document_start.start():]
+                html_end = candidate.lower().rfind("</html>")
+                if html_end >= 0:
+                    candidate = candidate[:html_end + len("</html>")]
                 if not candidate:
                     raise ValueError("AI boş oyun kodu döndürdü.")
                 await report(92, "2D OYUN KODU DOĞRULANIYOR")
-                return _normalize_spec({"html": candidate}, prompt)
-    except HTTPException:
+                spec = _normalize_spec({"html": candidate}, prompt)
+                logger.info("Game Arena generated valid project: model=%s chars=%s engine=%s", model, len(candidate), spec["engine"])
+                return spec
+    except HTTPException as exc:
+        logger.warning("Game Arena provider error: status=%s detail=%s", exc.status_code, str(exc.detail)[:220])
         raise
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise HTTPException(status_code=502, detail="AI gerçek 2D oyun kodunu üretemedi veya doğrulama başarısız oldu. İstek yeniden denenebilir.") from exc
+        logger.exception("Game Arena generation failed: model=%s", model)
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=502, detail=str(exc)[:220]) from exc
+        raise HTTPException(status_code=502, detail="AI oyun üretimi bağlantı veya yanıt hatası verdi. Ayrıntı sunucu kayıtlarına yazıldı.") from exc
+    except Exception as exc:
+        logger.exception("Unexpected Game Arena generation error.")
+        raise HTTPException(status_code=500, detail="Oyun motorunda beklenmeyen hata oluştu.") from exc
 
 
 def _project_row(row) -> dict:
@@ -268,16 +314,24 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
                     "message": "Gerçek 2D oyun kaynak kodu AI tarafından üretildi ve doğrulandı.",
                 })
             except HTTPException as exc:
+                logger.warning("Game Arena stream failed: status=%s detail=%s", exc.status_code, str(exc.detail)[:220])
                 await queue.put({"type": "error", "message": str(exc.detail), "status": exc.status_code})
+            except asyncio.CancelledError:
+                raise
             except Exception:
-                await queue.put({"type": "error", "message": "Oyun oluşturulurken beklenmeyen bir hata oluştu.", "status": 500})
+                logger.exception("Unhandled Game Arena stream failure.")
+                await queue.put({"type": "error", "message": "Oyun motorunda beklenmeyen hata oluştu. Sunucu hata kaydını kontrol et.", "status": 500})
             finally:
                 await queue.put(None)
 
         task = asyncio.create_task(build())
         try:
             while True:
-                item = await queue.get()
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=12)
+                except asyncio.TimeoutError:
+                    yield ": delux-game-arena-keepalive\n\n"
+                    continue
                 if item is None:
                     break
                 yield "data: " + json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n\n"

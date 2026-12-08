@@ -8,7 +8,7 @@ from backend.game_runtime import normalize_generated_html
 from backend.game_lab import _normalize_spec, _generate_with_ai
 
 
-def html_game(script="window.DELUX_GAME_CONTROL = function(action) {};"):
+def html_game(script="const ctx = document.querySelector('canvas').getContext('2d'); window.DELUX_GAME_CONTROL = function(action) {};"):
     return (
         "<!doctype html><html lang='tr'><head><title>Test 2D</title></head>"
         "<body><canvas id='game'></canvas><script>" + script + "</script></body></html>"
@@ -41,7 +41,7 @@ class GameRuntimeTests(unittest.TestCase):
     def test_oversized_html_is_rejected(self):
         source = (
             "<!doctype html><html><body><canvas></canvas><script>"
-            "window.DELUX_GAME_CONTROL=function(){};" + ("x" * 330001)
+            "window.DELUX_GAME_CONTROL=function(){};" + ("x" * 650001)
             + "</script></body></html>"
         )
         with self.assertRaises(ValueError):
@@ -65,9 +65,24 @@ class GameRuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_generated_html(source)
 
+    def test_truncated_html_is_rejected(self):
+        source = "<!doctype html><html><body><canvas></canvas><script>const ctx = canvas.getContext('2d'); window.DELUX_GAME_CONTROL=function(){};</script>"
+        with self.assertRaises(ValueError):
+            normalize_generated_html(source)
+
+    def test_network_access_is_rejected(self):
+        source = html_game("fetch('https://example.com'); window.DELUX_GAME_CONTROL=function(){};")
+        with self.assertRaises(ValueError):
+            normalize_generated_html(source)
+
+    def test_canvas_without_2d_context_is_rejected(self):
+        source = html_game("window.DELUX_GAME_CONTROL=function(){};")
+        with self.assertRaises(ValueError):
+            normalize_generated_html(source)
+
     def test_generated_project_spec_is_normalized_as_2d(self):
         source = html_game(
-            "const gameEngine = 'Phaser 3.90'; window.DELUX_GAME_CONTROL=function(){};"
+            "const gameEngine = Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};"
         )
         spec = _normalize_spec({"kind": "custom", "engine": "babylonjs", "html": source}, "Bir 2D RPG yap.")
         self.assertEqual(spec["kind"], "custom")
