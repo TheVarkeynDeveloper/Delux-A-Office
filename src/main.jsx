@@ -2979,7 +2979,7 @@ const WORKSPACE_SECTIONS = {
     eyebrow: "TERMUX / TOOLKIT",
     title: "Termux Toolları",
     description: "Android üzerinde Termux ile kullanılacak yardımcı araçların kategorisi.",
-    tools: ["ddos", "ip-intelligence", "site-audit"]
+    tools: ["ip-intelligence"]
   },
   support: {
     eyebrow: "HELP DESK",
