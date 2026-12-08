@@ -54,7 +54,7 @@ export default function TelegramControl({ apiBase, notify }) {
         cache: "no-store",
         ...options,
         signal: controller.signal,
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+        headers: { ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) }
       });
     } catch (error) {
       if (controller.signal.aborted) throw new Error("İstek zaman aşımına uğradı. Bağlantıyı yenileyip tekrar dene.");
