@@ -20,7 +20,7 @@ const PROTOCOLS = [
 ];
 
 function formatTime(value) {
-  if (!value) return "Bildirim yok";
+  if (!value) return "Zaman yayımlanmamış";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "Bilinmiyor"
@@ -32,8 +32,24 @@ function formatLatency(value) {
 }
 
 function hasTestReport(node) {
-  return node?.status === "source_checked"
-    || (node?.protocols || []).some((item) => item.status === "source_checked");
+  return node?.status === "source_test_reported"
+    || node?.status === "source_checked"
+    || (node?.protocols || []).some((item) =>
+      item.status === "source_test_reported" || item.status === "source_checked"
+    );
+}
+
+function formatCountry(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.toLowerCase() === "bilinmiyor") return "Ülke bilinmiyor";
+  if (/^[a-z]{2}$/i.test(raw) && typeof Intl !== "undefined" && Intl.DisplayNames) {
+    try {
+      return new Intl.DisplayNames(["tr"], { type: "region" }).of(raw.toUpperCase()) || raw.toUpperCase();
+    } catch {
+      return raw.toUpperCase();
+    }
+  }
+  return raw;
 }
 
 function protocolLabel(protocol) {
@@ -138,7 +154,7 @@ export default function ProxyOperations() {
         const key = String(item.protocol || "").toLowerCase();
         if (!stats[key]) return;
         stats[key].total += 1;
-        if (item.status === "source_checked") stats[key].reported += 1;
+        if (item.status === "source_test_reported" || item.status === "source_checked") stats[key].reported += 1;
         if (Number.isFinite(item.latency_ms)) stats[key].latencies.push(item.latency_ms);
       });
     });
@@ -200,7 +216,7 @@ export default function ProxyOperations() {
         <div className="proxy-v2-hero-copy">
           <span className="proxy-section-tag"><Zap size={13}/> PROXY KATALOĞU</span>
           <h2>DELUX <em>PROXY DIRECTORY</em></h2>
-          <p>Proxy kayıtlarını ülke, şehir, protokol ve kaynakta yayımlanan durum bilgisine göre görüntüle. Liste otomatik olarak güncellenir; IP ve port bilgileri herkese açık ekranda gösterilmez.</p>
+          <p>Üçüncü taraf kaynaklardan alınan gerçek katalog kayıtları. Yalnızca kaynakların yayımladığı ölçümler gösterilir; Delux kendi canlı proxy testi yapmaz ve IP/port bilgilerini yayımlamaz.</p>
           <div className="proxy-v2-hero-meta">
             <span><Clock3 size={13}/> SON KATALOG: {formatTime(snapshot?.generated_at)}</span>
             <span><Activity size={13}/> EKRAN KONTROLÜ: 2 DAKİKA</span>
@@ -230,15 +246,15 @@ export default function ProxyOperations() {
         </article>
         <article className="proxy-v2-stat is-reported">
           <div className="proxy-v2-stat-icon"><CheckCircle2 size={18}/></div>
-          <div><span>TEST BİLDİRİMİ VAR</span><strong>{snapshot ? reportedCount.toLocaleString("tr-TR") : "—"}</strong><small>Kaynakta test bilgisi bulunan</small></div>
+          <div><span>KAYNAK TEST ÖLÇÜMÜ</span><strong>{snapshot ? reportedCount.toLocaleString("tr-TR") : "—"}</strong><small>Üçüncü taraf ölçüm yayımlamış</small></div>
         </article>
         <article className="proxy-v2-stat is-unknown">
           <div className="proxy-v2-stat-icon"><WifiOff size={18}/></div>
-          <div><span>DURUMU DOĞRULANMAMIŞ</span><strong>{snapshot ? unverifiedCount.toLocaleString("tr-TR") : "—"}</strong><small>Güncel test bilgisi bulunmayan</small></div>
+          <div><span>SADECE LİSTELENMİŞ</span><strong>{snapshot ? unverifiedCount.toLocaleString("tr-TR") : "—"}</strong><small>Kaynak test ölçümü sunmuyor</small></div>
         </article>
         <article className="proxy-v2-stat is-latency">
           <div className="proxy-v2-stat-icon"><Gauge size={18}/></div>
-          <div><span>ORTALAMA GECİKME</span><strong>{formatLatency(averageLatency)}</strong><small>Kaynak bildirimi; canlı garanti değil</small></div>
+          <div><span>KAYNAK GECİKME ORTALAMASI</span><strong>{formatLatency(averageLatency)}</strong><small>Yayımlanan ölçümlerin ortalaması</small></div>
         </article>
       </section>
 
@@ -278,8 +294,8 @@ export default function ProxyOperations() {
           <div className="proxy-v2-filters">
             {[
               ["all", "TÜMÜ", total],
-              ["reported", "TEST BİLDİRİMİ VAR", reportedCount],
-              ["unverified", "DOĞRULANMAMIŞ", unverifiedCount]
+              ["reported", "KAYNAK TEST ÖLÇÜMÜ", reportedCount],
+              ["unverified", "SADECE LİSTELENMİŞ", unverifiedCount]
             ].map(([value, label, count]) => (
               <button
                 type="button"
@@ -316,14 +332,14 @@ export default function ProxyOperations() {
           <>
             <div className="proxy-v2-table-wrap">
               <table className="proxy-v2-table">
-                <thead><tr><th>PROXY ID</th><th>KONUM</th><th>PROTOKOL</th><th>DURUM</th><th>GECİKME</th><th>SON BİLDİRİM</th></tr></thead>
+                <thead><tr><th>ANONİM KAYIT KODU</th><th>KONUM</th><th>PROTOKOL</th><th>KAYNAK DURUMU</th><th>GECİKME</th><th>KAYNAK KONTROL ZAMANI</th></tr></thead>
                 <tbody>
                   {pageRows.map((node) => {
                     const tested = hasTestReport(node);
                     return (
                       <tr key={node.id}>
                         <td><b className="proxy-v2-id">{node.id}</b></td>
-                        <td><span className="proxy-v2-city">{node.city || "Konum bilinmiyor"}</span><small className="proxy-v2-country">{node.country || "Ülke bilinmiyor"}</small></td>
+                        <td><span className="proxy-v2-city">{node.city || "Konum bilinmiyor"}</span><small className="proxy-v2-country">{formatCountry(node.country)}</small></td>
                         <td>
                           <div className="proxy-v2-protocol-tags">
                             {(node.protocols || []).map((item, index) => (
@@ -331,7 +347,7 @@ export default function ProxyOperations() {
                             ))}
                           </div>
                         </td>
-                        <td><span className={"proxy-v2-status " + (tested ? "reported" : "unknown")}><i/>{tested ? "TEST BİLDİRİMİ VAR" : "DOĞRULANMAMIŞ"}</span></td>
+                        <td><span className={"proxy-v2-status " + (tested ? "reported" : "unknown")}><i/>{tested ? "KAYNAK ÖLÇÜMÜ VAR" : "SADECE LİSTELENMİŞ"}</span></td>
                         <td><b className="proxy-v2-latency">{formatLatency(node.latency_ms)}</b></td>
                         <td><span className="proxy-v2-time">{formatTime(node.checked_at)}</span></td>
                       </tr>
@@ -372,7 +388,7 @@ export default function ProxyOperations() {
 
       <section className="proxy-v2-disclosure">
         <ShieldCheck size={18}/>
-        <p><b>ŞEFFAF KATALOG BİLGİSİ</b> Bu kayıtlar üçüncü tarafların yayımladığı açık listelerden derlenir; Delux'a ait veya Delux tarafından işletilen proxy sunucuları değildir. Durum ve gecikme bilgileri kaynak bildirimidir, anlık bağlantı garantisi vermez. IP/port bilgileri yayımlanmaz ve bu panel ziyaretçi trafiğini proxy üzerinden yönlendirmez.</p>
+        <p><b>ŞEFFAF KATALOG BİLGİSİ</b> Kayıtlar üçüncü tarafların yayımladığı listelerden alınır. "Kaynak ölçümü var" ifadesi, o kaynağın ölçüm yayımladığını belirtir; Delux tarafından canlı bağlantı testi yapıldığı anlamına gelmez. Ölçüm zamanı kaynakta yoksa tahmin edilmez. IP/port bilgileri gösterilmez ve bu panel ziyaretçi trafiğini proxy üzerinden yönlendirmez.</p>
       </section>
 
       <footer className="proxy-v2-footer">
