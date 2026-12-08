@@ -33,6 +33,7 @@ from backend.anonymous_voice import router as anonymous_voice_router, init_anony
 from backend.game_lab import router as game_lab_router, init_game_lab
 from backend.telegram_control import router as telegram_control_router, init_telegram
 from backend.vpn_control import router as vpn_control_router
+from backend.proxy_control import router as proxy_control_router
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -80,6 +81,7 @@ app.include_router(anonymous_voice_router)
 app.include_router(game_lab_router)
 app.include_router(telegram_control_router)
 app.include_router(vpn_control_router)
+app.include_router(proxy_control_router)
 
 
 @app.on_event("startup")
