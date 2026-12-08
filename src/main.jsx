@@ -90,55 +90,6 @@ function SectionLoading() {
   </section>;
 }
 
-function GlobalPageLoading({ page, selected }) {
-  const [progress, setProgress] = useState(1);
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    let finishTimer;
-    const timer = window.setInterval(() => {
-      setProgress(current => {
-        const step = current < 30 ? 6 : current < 62 ? 4 : current < 84 ? 2 : 1;
-        const next = Math.min(100, current + step);
-        if (next >= 100) {
-          window.clearInterval(timer);
-          finishTimer = window.setTimeout(() => setVisible(false), 180);
-        }
-        return next;
-      });
-    }, 24);
-    return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(finishTimer);
-    };
-  }, [page, selected]);
-
-  if (!visible) return null;
-  const stage = progress < 28 ? "ARAYÜZ BİLEŞENLERİ YÜKLENİYOR" :
-    progress < 60 ? "MODÜLLER SENKRONİZE EDİLİYOR" :
-    progress < 86 ? "SERVİS VE API KONTROLLERİ" :
-    progress < 100 ? "SON HAZIRLIK ADIMLARI" : "SİSTEM HAZIR";
-  const label = selected ? (TOOLS.find(tool => tool.id === selected)?.name || "TOOL MODÜLÜ") :
-    page === "telegram-bots" ? "TG BOT OLUŞTUR" :
-    page === "proxy-operations" ? "PROXY İŞLEMLERİ" :
-    page.replace(/-/g, " ").toLocaleUpperCase("tr-TR");
-
-  return <div className="global-page-loading" role="status" aria-live="polite" aria-label={label + " yükleniyor"}>
-    <div className="global-loader-grid"/>
-    <div className="global-loader-top"><span><i/> DELUX CORE / INITIALIZATION</span><b>SECURE WORKSPACE</b></div>
-    <div className="global-loader-center">
-      <div className="global-loader-emblem"><span/><span/><span/><Bot size={34}/></div>
-      <div className="global-loader-kicker">WORKSPACE SYNCHRONIZATION</div>
-      <h2>{label || "DELUX"} <em>HAZIRLANIYOR</em></h2>
-      <p>Modüller ve arayüz bileşenleri senkronize ediliyor.</p>
-      <div className="global-loader-progress-label"><span>{stage}</span><b>{progress}%</b></div>
-      <div className="global-loader-track"><span style={{ width: progress + "%" }}/></div>
-      <div className="global-loader-status"><i/>{progress === 100 ? "BAĞLANTI HAZIR" : "DELUX ENGINE / LOADING"}</div>
-    </div>
-    <div className="global-loader-bottom"><span>FAST • SYNCHRONIZED • READY</span><b>DELUX <em>HACK TOOLS</em></b></div>
-  </div>;
-}
-
 function App() {
   const [initialRoute] = useState(() => readAppRoute());
   const [page, setPageState] = useState(initialRoute.page);
@@ -466,7 +417,7 @@ function App() {
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
-      <GlobalPageLoading key={page + ":" + selected} page={page} selected={selected}/>
+
       <footer className="footer"><span>© 2026 DELUX HACK TOOLS</span><span>READ-ONLY SECURITY CHECKS <i>·</i> LOCAL-FIRST UTILITIES</span></footer>
     </main>
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
