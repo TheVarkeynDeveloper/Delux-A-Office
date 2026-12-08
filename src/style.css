@@ -6853,3 +6853,197 @@ html:not([data-theme="light"]) .page-content .home-dashboard .eyebrow .live-dot{
   .workspace-loader-top i b,.workspace-loader-status i,.workspace-loader-points span{animation:none!important}
   .workspace-loader-track span{transition:none!important}
 }
+
+/* VIP MAĞAZA — SICAK ALTIN / OBSIDYEN ARKA PLAN */
+.shell-store{
+  min-height:100vh;
+  background:#080704;
+}
+.shell-store .sidebar{
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(184,132,31,.13),transparent 42%),
+    linear-gradient(180deg,#120f08 0%,#0b0905 58%,#080704 100%)!important;
+  border-right:1px solid rgba(183,139,55,.34)!important;
+  box-shadow:8px 0 38px rgba(0,0,0,.5),1px 0 22px rgba(204,153,45,.06)!important;
+}
+.shell-store .brand-mark{
+  color:#fff1b9!important;
+  border-color:#b68b35!important;
+  background:linear-gradient(145deg,#604819,#241a09)!important;
+  box-shadow:0 0 20px rgba(232,179,58,.25),inset 0 0 14px rgba(255,221,116,.09)!important;
+}
+.shell-store .brand em{
+  color:#f2cf70!important;
+  text-shadow:0 0 14px rgba(237,185,62,.38)!important;
+}
+.shell-store .brand small,
+.shell-store .nav-caption{color:#9e895d!important}
+.shell-store .sidebar-status{
+  border-color:rgba(157,121,50,.34)!important;
+  background:rgba(255,202,79,.035)!important;
+  color:#bba77a!important;
+}
+.shell-store .live-dot{background:#f2ca68!important;box-shadow:0 0 10px #e7b94e!important}
+.shell-store .nav-link:not(.nav-store-gold){
+  color:#b9ad91!important;
+  border-color:transparent!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+}
+.shell-store .nav-link:not(.nav-store-gold)>svg:first-child{
+  color:#b69a5c!important;
+  filter:none!important;
+}
+.shell-store .nav-link:not(.nav-store-gold):hover,
+.shell-store .nav-link:not(.nav-store-gold).nav-active{
+  color:#fff0bd!important;
+  border-color:rgba(211,169,78,.24)!important;
+  background:linear-gradient(100deg,rgba(206,160,57,.13),rgba(116,81,19,.05))!important;
+  box-shadow:inset 2px 0 #d7ae57!important;
+}
+.shell-store .nav-link.nav-store-gold,
+.shell-store .nav-link.nav-store-gold:hover,
+.shell-store .nav-link.nav-store-gold.nav-active{
+  color:#fff3bd!important;
+  border-color:rgba(255,220,112,.82)!important;
+  background:linear-gradient(100deg,rgba(255,205,65,.24),rgba(153,102,18,.10))!important;
+  box-shadow:inset 3px 0 #ffe07a,0 0 20px rgba(255,193,55,.18),inset 0 0 18px rgba(255,213,94,.08)!important;
+}
+.shell-store .sidebar-bottom{
+  border-color:rgba(157,121,50,.34)!important;
+  background:rgba(255,202,79,.035)!important;
+}
+.shell-store .sidebar-bottom b,
+.shell-store .mini-shield{color:#e5c574!important}
+.shell-store .sidebar-bottom small,
+.shell-store .side-version{color:#998763!important}
+
+.main-area-store{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 78% 7%,rgba(190,137,30,.17) 0%,transparent 34%),
+    radial-gradient(ellipse at 12% 54%,rgba(143,92,19,.10) 0%,transparent 39%),
+    radial-gradient(ellipse at 55% 100%,rgba(196,144,40,.09) 0%,transparent 42%),
+    linear-gradient(145deg,#0b0905 0%,#100d07 48%,#080704 100%)!important;
+}
+.main-area-store:before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:0;
+  pointer-events:none;
+  opacity:.45;
+  background:
+    linear-gradient(120deg,transparent 0 42%,rgba(224,178,76,.025) 50%,transparent 58%),
+    radial-gradient(ellipse at 52% 24%,rgba(255,212,106,.055),transparent 52%);
+}
+.main-area-store:after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:-260px;
+  right:-220px;
+  width:min(75vw,850px);
+  aspect-ratio:1;
+  border:1px solid rgba(211,168,73,.075);
+  border-radius:50%;
+  box-shadow:0 0 0 35px rgba(211,168,73,.018),0 0 0 90px rgba(211,168,73,.012),0 0 120px rgba(211,168,73,.06);
+  pointer-events:none;
+}
+.main-area-store>.topbar,
+.main-area-store>.page-content,
+.main-area-store>.footer{
+  position:relative;
+  z-index:1;
+}
+.main-area-store .topbar{
+  background:linear-gradient(90deg,rgba(13,10,5,.95),rgba(22,17,8,.91),rgba(12,9,5,.95))!important;
+  border-bottom:1px solid rgba(180,139,54,.25)!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.16);
+}
+.main-area-store .breadcrumb{color:#ead9a6!important}
+.main-area-store .breadcrumb span{color:#ae8c45!important}
+.main-area-store .page-content{
+  background:
+    radial-gradient(ellipse at 50% 7%,rgba(213,166,57,.075),transparent 48%),
+    transparent!important;
+}
+.main-area-store .workspace-section-store{
+  position:relative;
+  isolation:isolate;
+}
+.main-area-store .workspace-section-store:before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  top:-45px;
+  left:50%;
+  width:min(880px,100%);
+  height:560px;
+  transform:translateX(-50%);
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 5%,rgba(194,145,43,.105),transparent 62%),
+    radial-gradient(ellipse at 8% 75%,rgba(152,107,26,.045),transparent 55%),
+    radial-gradient(ellipse at 94% 68%,rgba(152,107,26,.045),transparent 55%);
+}
+.main-area-store .workspace-section-store>.page-heading .eyebrow{
+  color:#d6b866!important;
+  text-shadow:0 0 12px rgba(228,185,81,.22);
+}
+.main-area-store .workspace-section-store>.page-heading h1{
+  color:#fff2ce!important;
+  text-shadow:0 2px 24px rgba(209,162,59,.10);
+}
+.main-area-store .workspace-section-store>.page-heading p{
+  color:#b9ad91!important;
+}
+.main-area-store .store-overview-card,
+.main-area-store .store-detail-card{
+  border-color:rgba(187,145,58,.52)!important;
+  background:
+    radial-gradient(ellipse at 100% 0%,rgba(226,177,63,.11),transparent 43%),
+    linear-gradient(145deg,rgba(30,24,12,.98),rgba(13,12,8,.98) 72%)!important;
+  box-shadow:0 20px 58px rgba(0,0,0,.30),0 0 38px rgba(195,145,39,.055),inset 0 1px rgba(255,238,186,.045)!important;
+}
+.main-area-store .store-entry-stage{
+  border-color:rgba(183,142,55,.52)!important;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(255,201,75,.13),transparent 58%),
+    linear-gradient(145deg,#151108,#0b0906)!important;
+}
+.main-area-store .footer{
+  border-top:1px solid rgba(180,139,54,.22)!important;
+  color:#9b895e!important;
+}
+.main-area-store .footer i{color:#e4c16b!important}
+
+/* VIP mağaza aydınlık tema: krem ve şampanya altını */
+html[data-theme="light"] .shell-store,
+html[data-theme="light"] .main-area-store{
+  background:
+    radial-gradient(ellipse at 78% 5%,rgba(227,185,91,.19),transparent 38%),
+    linear-gradient(145deg,#f8f3e7,#f0e8d6 55%,#fbf8f0)!important;
+}
+html[data-theme="light"] .shell-store .sidebar{
+  background:linear-gradient(180deg,#f7f0df,#eee4cc)!important;
+  border-right-color:#d8c69b!important;
+}
+html[data-theme="light"] .shell-store .brand em{color:#9c7220!important;text-shadow:none!important}
+html[data-theme="light"] .shell-store .brand-mark{color:#805d17!important;background:linear-gradient(145deg,#f6e8bc,#e4d19a)!important}
+html[data-theme="light"] .shell-store .nav-link:not(.nav-store-gold){color:#695a3b!important}
+html[data-theme="light"] .shell-store .nav-link:not(.nav-store-gold)>svg:first-child{color:#98772e!important}
+html[data-theme="light"] .shell-store .sidebar-status,
+html[data-theme="light"] .shell-store .sidebar-bottom{background:rgba(255,255,255,.42)!important;border-color:#dfd0a9!important}
+html[data-theme="light"] .main-area-store .topbar{background:rgba(250,246,235,.91)!important;border-bottom-color:#dfd0a9!important}
+html[data-theme="light"] .main-area-store .breadcrumb{color:#6f5928!important}
+html[data-theme="light"] .main-area-store .workspace-section-store>.page-heading h1{color:#4e3c18!important;text-shadow:none!important}
+html[data-theme="light"] .main-area-store .workspace-section-store>.page-heading p{color:#776b51!important}
+html[data-theme="light"] .main-area-store .store-overview-card,
+html[data-theme="light"] .main-area-store .store-detail-card{box-shadow:0 16px 44px rgba(110,82,27,.13)!important}
+@media(prefers-reduced-motion:reduce){
+  .main-area-store:before,.main-area-store:after{animation:none!important}
+}
