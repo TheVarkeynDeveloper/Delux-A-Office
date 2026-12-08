@@ -549,7 +549,7 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
             "ip_fingerprint": event["ip_hash"][:16],
             "created_at": event["created_at"].isoformat(),
         } for event in events],
-        "ip_note": "IP adresi ham olarak saklanmaz. Gösterilen değer, güvenlik ve kötüye kullanım önleme amacıyla tutulan HMAC parmak izidir; gerçek IP'ye çevrilemez.",
+        "ip_note": "Ham IP adresi saklanmaz. Bu HMAC izi request.client.host üzerinden hesaplanır; proxy arkasında gerçek ziyaretçi IP’si yerine proxy adresini temsil edebilir ve gerçek IP’ye çevrilemez.",
     }
 
 
