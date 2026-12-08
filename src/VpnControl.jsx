@@ -64,7 +64,7 @@ export default function VpnControl({ apiBase, notify }) {
         cache: "no-store",
         ...options,
         signal: controller.signal,
-        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+        headers: { ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) }
       });
     } catch {
       if (controller.signal.aborted) throw new Error("VPN isteği zaman aşımına uğradı. Sunucu durumunu kontrol et.");
