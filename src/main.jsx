@@ -82,12 +82,8 @@ function ThemeToggle({ theme, onToggle, floating = false }) {
   </button>;
 }
 
-function SectionLoading() {
-  return <section className="section-loading" role="status" aria-live="polite">
-    <span className="section-loading-orb"><RefreshCw size={19}/></span>
-    <b>MODÜL HAZIRLANIYOR</b>
-    <small>Bileşenler yükleniyor, çalışma alanı hazırlanıyor</small>
-  </section>;
+function SectionLoading({ page, selected }) {
+  return <WorkspaceLoading page={page} selected={selected} progress={88}/>;
 }
 
 const PAGE_LOADING_META = {
@@ -513,15 +509,15 @@ function App() {
       <section className="page-content" aria-busy={workspaceLoading}>
         {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
-        {page === "game-create" && <React.Suspense fallback={<SectionLoading/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
-        {page === "telegram-bots" && <React.Suspense fallback={<SectionLoading/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {((WORKSPACE_SECTIONS[page] && page !== "support") || page.startsWith("vip-")) && <React.Suspense fallback={<SectionLoading/>}><WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {((WORKSPACE_SECTIONS[page] && page !== "support") || page.startsWith("vip-")) && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -3620,7 +3616,7 @@ function ProxyOperationsPage({ apiBase, notify }) {
 }
 
 function WorkspaceSectionPage({ page, openTool, setPage, user, notify, apiBase }) {
-  if (page === "proxy-operations") return <React.Suspense fallback={<SectionLoading/>}><ProxyOperationsPage apiBase={apiBase} notify={notify}/></React.Suspense>;
+  if (page === "proxy-operations") return <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><ProxyOperationsPage apiBase={apiBase} notify={notify}/></React.Suspense>;
   if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
