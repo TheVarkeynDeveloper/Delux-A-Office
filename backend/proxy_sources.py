@@ -86,12 +86,16 @@ def _load_sources() -> list[dict[str, str]]:
         name = str(item.get("name", "Yetkili kaynak")).strip()[:60]
         url = str(item.get("url", "")).strip()
         parsed = urlsplit(url)
+        try:
+            parsed_port = parsed.port
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail=f"{name}: Kaynak portu geçersiz.") from exc
         if (
             parsed.scheme.lower() not in _ALLOWED_SCHEMES
             or not parsed.hostname
             or parsed.username
             or parsed.password
-            or (parsed.port not in (None, 443))
+            or (parsed_port not in (None, 443))
             or parsed.fragment
         ):
             raise HTTPException(status_code=503, detail=f"{name}: Yalnızca HTTPS/443 feed adresleri kabul edilir.")
@@ -187,7 +191,8 @@ async def get_proxy_feed(limit: int = Query(default=500, ge=1, le=500), user=Dep
         }
 
     now = time.monotonic()
-    if now >= float(_CACHE["expires"]):
+    cache_hit = now < float(_CACHE["expires"])
+    if not cache_hit:
         connector = aiohttp.TCPConnector(
             resolver=PublicOnlyResolver(),
             use_dns_cache=False,
@@ -228,7 +233,7 @@ async def get_proxy_feed(limit: int = Query(default=500, ge=1, le=500), user=Dep
         "available": len(pool),
         "items": items,
         "sources": _CACHE["sources"],
-        "cached": time.monotonic() < float(_CACHE["expires"]) - 1,
+        "cached": cache_hit,
         "fetched_at": _CACHE["fetched_at"],
         "detail": "Feed envanteri alındı. Proxy uç noktalarına bağlantı veya anonimlik testi yapılmadı.",
     }
