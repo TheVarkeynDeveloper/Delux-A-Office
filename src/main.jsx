@@ -1037,7 +1037,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     try {
       const endpoint = mode === "register" ? "/register" : "/login";
       const body = mode === "register"
-        ? { username, password, privacy_consent: privacyAccepted, privacy_notice_version: "2026-12-09-v1" }
+        ? { username, password, privacy_acknowledged: privacyAccepted, privacy_notice_version: "2026-12-09-v1" }
         : { username, password, access_type: chosen.id };
       const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
         method: "POST", credentials: "include",
@@ -1120,7 +1120,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
               {mode === "register" && <div className="privacy-consent-panel">
                 <div className="privacy-consent-title">GİZLİLİK VE VERİ GÜVENLİĞİ ÖN BİLGİLENDİRMESİ</div>
                 <p>Hesap güvenliği ve kötüye kullanımı önleme amacıyla IP adresiniz ham biçimde saklanmadan HMAC güvenlik izi olarak; tarayıcı, işletim sistemi, cihaz türü, giriş zamanı, başarısız giriş denemeleri ve oturum süresi kaydedilebilir. Cihaz modeli yalnızca tarayıcı sağlarsa alınır. Kesin adres ve şehir/ülke konumu toplanmaz. Güvenlik kayıtları en fazla 30 gün tutulur; yasal zorunluluklar saklıdır.</p>
-                <label className="privacy-consent-check"><input type="checkbox" required checked={privacyAccepted} onChange={e=>setPrivacyAccepted(e.target.checked)}/><span>Ön bilgilendirmeyi okudum ve kayıt sırasında belirtilen güvenlik verilerinin işlenmesini kabul ediyorum.</span></label>
+                <label className="privacy-consent-check"><input type="checkbox" required checked={privacyAccepted} onChange={e=>setPrivacyAccepted(e.target.checked)}/><span>Ön bilgilendirmeyi okudum ve kayıt öncesinde bu konuda bilgilendirildim.</span></label>
               </div>}
               {error && <div className="auth-error">{error}</div>}
               <button className="entry-login-submit auth-submit" disabled={busy}>
