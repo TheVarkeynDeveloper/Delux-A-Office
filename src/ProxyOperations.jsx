@@ -9,7 +9,11 @@ import "./proxy-operations.css";
 const SNAPSHOT_SOURCES = [
   {
     url: "https://deluxhacktools-api.onrender.com/api/v1/proxy-pool/directory",
-    timeoutMs: 60000
+    timeoutMs: 12000
+  },
+  {
+    url: "/proxy_snapshot.json",
+    timeoutMs: 10000
   },
   {
     url: "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json",
@@ -70,19 +74,17 @@ export default function ProxyOperations() {
   const [snapshot, setSnapshot] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshingButton, setRefreshingButton] = useState("");
   const activeLoadRef = useRef(false);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const load = useCallback(async (quiet = false, trigger = "auto") => {
+  const load = useCallback(async (quiet = false) => {
     if (activeLoadRef.current) return;
     activeLoadRef.current = true;
     if (!quiet) setLoading(true);
     setRefreshing(true);
-    setRefreshingButton(trigger === "auto" ? "" : trigger);
     setError("");
     try {
       let data = null;
@@ -126,14 +128,13 @@ export default function ProxyOperations() {
     } finally {
       setLoading(false);
       setRefreshing(false);
-      setRefreshingButton("");
       activeLoadRef.current = false;
     }
   }, []);
 
   useEffect(() => {
-    void load(false, "auto");
-    const timer = window.setInterval(() => void load(true, "auto"), AUTO_REFRESH_MS);
+    void load(false);
+    const timer = window.setInterval(() => void load(true), AUTO_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [load]);
 
@@ -213,9 +214,9 @@ export default function ProxyOperations() {
           </div>
         </div>
         <div className="proxy-v2-header-actions">
-          <span className="proxy-v2-refresh-state"><i/> DELUX NETWORK ACTIVE</span>
-          <button className="proxy-refresh-button" type="button" onClick={() => void load(false, "top")} disabled={loading || refreshing}>
-            <RefreshCw size={15} className={refreshingButton === "top" ? "proxy-v2-icon-spin" : ""}/>
+          <span className="proxy-v2-refresh-state"><i/> {snapshot?.delivery?.stale ? "YEDEK KATALOG VERİSİ" : snapshot ? "KATALOG SENKRONLANDI" : "KATALOG BAĞLANTISI"}</span>
+          <button className="proxy-refresh-button" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
+            <RefreshCw size={15} className={refreshing ? "proxy-v2-icon-spin" : ""}/>
             {refreshing ? "YENİLENİYOR" : "ŞİMDİ YENİLE"}
           </button>
         </div>
@@ -293,8 +294,8 @@ export default function ProxyOperations() {
       <section className="proxy-v2-list">
         <div className="proxy-v2-section-heading proxy-v2-list-heading">
           <div><span className="proxy-section-tag">PROXY CATALOGUE</span><h3>PROXY <em>KAYITLARI</em></h3></div>
-          <button className="proxy-refresh-button proxy-v2-inline-refresh" type="button" onClick={() => void load(false, "list")} disabled={loading || refreshing}>
-            <RefreshCw size={14} className={refreshingButton === "list" ? "proxy-v2-icon-spin" : ""}/>
+          <button className="proxy-refresh-button proxy-v2-inline-refresh" type="button" onClick={() => void load(false)} disabled={loading || refreshing}>
+            <RefreshCw size={14} className={refreshing ? "proxy-v2-icon-spin" : ""}/>
             {refreshing ? "YENİLENİYOR" : "LİSTEYİ YENİLE"}
           </button>
         </div>
@@ -335,7 +336,7 @@ export default function ProxyOperations() {
             <AlertTriangle size={23}/>
             <b>Proxy kataloğu yüklenemedi</b>
             <span>{error || "Katalog bağlantısı kurulamadı."}</span>
-            <button type="button" className="proxy-empty-retry" onClick={() => void load(false, "list")}>YENİDEN DENE</button>
+            <button type="button" className="proxy-empty-retry" onClick={() => void load(false)}>YENİDEN DENE</button>
           </div>
         ) : pageRows.length ? (
           <>
@@ -389,7 +390,7 @@ export default function ProxyOperations() {
               </button>
             )}
             {total === 0 && (
-              <button type="button" className="proxy-empty-retry" onClick={() => void load(false, "list")}>YENİDEN DENE</button>
+              <button type="button" className="proxy-empty-retry" onClick={() => void load(false)}>YENİDEN DENE</button>
             )}
           </div>
         )}
