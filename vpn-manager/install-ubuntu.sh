@@ -19,7 +19,7 @@ if [[ -z "$VPN_PUBLIC_IF" ]]; then
 fi
 
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard iptables iproute2 python3 python3-venv python3-pip curl openssl ca-certificates
+DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard iptables iproute2 python3 python3-venv python3-pip curl openssl ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https
 
 VPN_PUBLIC_IP="${VPN_PUBLIC_IP:-$(curl -4 -fsS --max-time 8 https://api.ipify.org)}"
 VPN_ENDPOINT="${VPN_ENDPOINT:-${VPN_PUBLIC_IP}:51820}"
@@ -109,6 +109,26 @@ sed -i "s/wg0.service/${VPN_INTERFACE}.service/" /etc/systemd/system/delux-vpn-m
 systemctl daemon-reload
 systemctl enable --now "wg-quick@${VPN_INTERFACE}"
 systemctl enable --now delux-vpn-manager
+
+if [[ -n "$VPN_MANAGER_DOMAIN" ]]; then
+  if [[ ! "$VPN_MANAGER_DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
+    echo "VPN_MANAGER_DOMAIN geçerli bir alan adı olmalı." >&2
+    exit 1
+  fi
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt | tee /etc/apt/sources.list.d/caddy-stable.list >/dev/null
+  chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y caddy
+  cat > /etc/caddy/Caddyfile <<EOF
+${VPN_MANAGER_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8765
+}
+EOF
+  systemctl enable --now caddy
+  systemctl reload caddy
+fi
 
 echo
 echo "DELUX VPN MANAGER KURULDU"
