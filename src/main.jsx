@@ -3436,7 +3436,22 @@ function ProxyOperationsPage({ notify }) {
 
   const parseLine = (raw, lineNumber) => {
     const value = raw.trim();
-    const invalid = reason => ({ lineNumber, original: value.slice(0, 220), reason });
+    const redact = source => {
+      if (source.includes("://")) {
+        try {
+          const parsed = new URL(source);
+          if (parsed.username || parsed.password) {
+            parsed.username = "redacted";
+            parsed.password = "redacted";
+            return parsed.href.slice(0, 220);
+          }
+        } catch { /* malformed source is still safely shortened below */ }
+      }
+      const parts = source.split(":");
+      if (parts.length === 4) return parts[0] + ":" + parts[1] + ":***:***";
+      return source.slice(0, 220);
+    };
+    const invalid = reason => ({ lineNumber, original: redact(value), reason });
     if (!value || value.startsWith("#")) return null;
     let protocol = "http";
     let host = "";
