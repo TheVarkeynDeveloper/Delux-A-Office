@@ -302,7 +302,7 @@ def collect_source(
                 continue
             accepted += _add_record(
                 records, source["key"],
-                row.get("proxy") or f'{row.get("ip", "")}:{row.get("port", "")}',
+                f'{row.get("ip", "")}:{row.get("port", "")}',
                 row.get("protocol"),
                 country=row.get("country"),
                 source_state=source.get("data_state", "listed"),
@@ -475,7 +475,7 @@ def main() -> int:
             )
         except Exception as exc:
             failures.append(source["key"])
-            print(f'[HATA] {source["name"]}: {type(exc).__name__}', flush=True)
+            print(f'[HATA] {source["name"]}: {type(exc).__name__}: {exc}', flush=True)
 
     # Do not replace the previous published snapshot with a partial feed set.
     if failures or len(reports) != len(SOURCES):
