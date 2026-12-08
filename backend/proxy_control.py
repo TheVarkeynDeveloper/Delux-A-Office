@@ -282,21 +282,36 @@ def _format_snapshot(*, refresh_limited: bool) -> dict:
     results = _SCAN_CACHE["results"]
     online_count = sum(1 for item in results if item["status"] == "online")
     offline_count = len(results) - online_count
-    latencies = [item["latency_ms"] for item in results if item["latency_ms"] is not None]
+    all_latencies = [item["latency_ms"] for item in results if item["latency_ms"] is not None]
+    protocol_summary: dict[str, dict] = {}
+    for proxy in results:
+        for check in proxy["protocol_checks"]:
+            protocol = check["protocol"]
+            bucket = protocol_summary.setdefault(protocol, {"total": 0, "online": 0, "latencies": []})
+            bucket["total"] += 1
+            if check["status"] == "online":
+                bucket["online"] += 1
+                if check["latency_ms"] is not None:
+                    bucket["latencies"].append(check["latency_ms"])
+    for bucket in protocol_summary.values():
+        latencies = bucket.pop("latencies")
+        bucket["offline"] = bucket["total"] - bucket["online"]
+        bucket["average_latency_ms"] = round(sum(latencies) / len(latencies)) if latencies else None
     return {
         "title": "BEDAVA PROXY HAVUZU",
-        "count": len(results),
+        "count": len(PROXIES),
         "online_count": online_count,
         "offline_count": offline_count,
-        "average_latency_ms": round(sum(latencies) / len(latencies)) if latencies else None,
+        "average_latency_ms": round(sum(all_latencies) / len(all_latencies)) if all_latencies else None,
+        "protocol_summary": protocol_summary,
         "checked_at": _SCAN_CACHE["checked_at"],
         "refresh_limited": refresh_limited,
         "refresh_after_seconds": FORCE_REFRESH_COOLDOWN_SECONDS,
-        "results": results,
+        "results": [],
         "note": (
-            "MS değeri Delux sunucusundan alınan gerçek proxy el sıkışma süresidir. "
-            "HTTP/HTTPS için CONNECT 200, SOCKS4 için başarılı CONNECT yanıtı aranır. "
-            "Bu gösterge yalnızca sabit test hedefini doğrular; ziyaretçi trafiği proxylerden geçirilmez."
+            "MS değerleri Delux sunucusundan alınan gerçek protokol el sıkışma sürelerinin toplu ortalamasıdır. "
+            "Ziyaretçilere tekil üçüncü taraf proxy adresleri veya kullanılabilir uç noktalar yayımlanmaz; "
+            "ziyaretçi trafiği bu proxylerden geçirilmez."
         ),
     }
 
