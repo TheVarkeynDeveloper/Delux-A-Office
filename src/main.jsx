@@ -237,6 +237,7 @@ function App() {
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
+    ["proxy-operations", "PROXY İŞLEMLERİ", Network],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
@@ -288,6 +289,7 @@ function App() {
           home: "nav-home-blue ",
           "anonymous-chat": "nav-anonymous-orange ",
           "game-create": "nav-game-create ",
+          "proxy-operations": "nav-proxy-operations ",
           "vip-features": "nav-vip-hub ",
           support: "nav-support-green ",
           store: "nav-store-gold "
@@ -297,7 +299,6 @@ function App() {
           ["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link nav-green-muted " : ""
         );
         return <React.Fragment key={id}>
-          {id === "mc-server" && <div className="nav-caption proxy-nav-caption">PROXY İŞLEMLERİ</div>}
           <button className={"nav-link " + navTone + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
             <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
           </button>
@@ -337,7 +338,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {(["tools-platform", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/>}
+        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -2663,6 +2664,13 @@ function SupportCenter({ user, notify, onUnreadChange }) {
 }
 
 const WORKSPACE_SECTIONS = {
+  "proxy-operations": {
+    eyebrow: "DELUX NETWORK / PROXY CENTER",
+    title: "PROXY İŞLEMLERİ",
+    description: "Proxy bağlantılarını ve kendi ağ yapılandırmanı güvenli biçimde yönetebileceğin alan.",
+    status: "PROXY YÖNETİM ALANI",
+    message: "Bu bölüm için proxy bağlantı profilleri, durum kontrolü ve güvenli yapılandırma araçları hazırlanıyor. Şu anda etkin bir proxy bağlantısı veya trafik yönlendirme servisi bağlı değil."
+  },
   "mc-server": {
     eyebrow: "MINECRAFT / SERVER CENTER",
     title: "MC SERVER",
