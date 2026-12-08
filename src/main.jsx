@@ -296,9 +296,12 @@ function App() {
           id.startsWith("vip-") ? "nav-sub-link nav-vip-link " :
           ["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link nav-green-muted " : ""
         );
-        return <button key={id} className={"nav-link " + navTone + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
-          <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
-        </button>;
+        return <React.Fragment key={id}>
+          {id === "mc-server" && <div className="nav-caption proxy-nav-caption">PROXY İŞLEMLERİ</div>}
+          <button className={"nav-link " + navTone + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+            <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
+          </button>
+        </React.Fragment>;
       })}
       <div className="sidebar-bottom">
         <div className="mini-shield"><Shield size={18}/></div>
