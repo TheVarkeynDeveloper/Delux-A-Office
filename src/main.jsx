@@ -465,7 +465,7 @@ function App() {
     /><ThemeToggle theme={theme} onToggle={toggleTheme} floating/></>;
   }
 
-  return <div className={"shell" + (page === "store" ? " shell-store" : "")}>
+  return <div className="shell">
     <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
       <div className="brand">
         <div className="brand-mark"><Terminal size={22} /></div>
@@ -503,7 +503,7 @@ function App() {
       <div className="side-version">DHT CORE <span>v1.0.0</span></div>
     </aside>
 
-    <main className={"main-area" + (page === "store" ? " main-area-store" : "")}>
+    <main className="main-area">
       <header className="topbar">
         <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menüyü aç"><Menu size={20}/></button>
         <div className="breadcrumb">DELUX <span>/</span> {selected ? (TOOLS.find(t => t.id === selected)?.name || "Tool") : (nav.find(n => n[0] === page)?.[1] || "Kontrol Merkezi")}</div>
@@ -521,7 +521,7 @@ function App() {
         </div>
       </header>
 
-      <section className="page-content" aria-busy={workspaceLoading}>
+      <section className={"page-content" + (page === "store" ? " page-content-store" : "")} aria-busy={workspaceLoading}>
         {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
