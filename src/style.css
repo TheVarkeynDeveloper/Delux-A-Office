@@ -7116,3 +7116,13 @@ html[data-theme="light"] .page-content-store .store-detail-card{
 @media(max-width:900px){.owner-feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.admin-page{padding:10px;border-radius:14px}.admin-page .admin-hero{padding:18px 14px}.admin-control-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-control-tabs button{padding:10px 7px!important;font-size:8px!important}.owner-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-deck-head{align-items:flex-start;flex-direction:column}.admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.admin-page:before,.admin-boot-overlay,.admin-boot-track i,.admin-live-pulse,.owner-feature-deck:before,.owner-feature-card{animation:none!important;transition:none!important}}
+
+
+/* Registration privacy notice */
+.privacy-consent-panel{margin:4px 0 10px;padding:13px;border:1px solid rgba(255,57,91,.36);border-radius:11px;background:linear-gradient(145deg,rgba(50,8,23,.46),rgba(12,9,15,.78));color:#f3dce2}
+.privacy-consent-title{margin-bottom:7px;color:#ff8299;font:800 9px 'DM Mono',monospace;letter-spacing:.8px}
+.privacy-consent-panel p{margin:0 0 10px;color:#d2b7c0;font-size:10px;line-height:1.65}
+.privacy-consent-check{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:9px!important;color:#fff!important;font-size:10px!important;line-height:1.55}
+.privacy-consent-check input{width:17px!important;height:17px!important;min-width:17px;margin:1px 0 0;accent-color:#ff315b}
+.privacy-consent-check span{display:block}
+@media(max-width:560px){.privacy-consent-panel{padding:10px}.privacy-consent-panel p{font-size:9px}}
