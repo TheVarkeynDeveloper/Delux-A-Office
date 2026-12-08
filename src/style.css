@@ -7040,3 +7040,79 @@ html[data-theme="light"] .page-content-store .store-detail-card{
 .admin-announcement-row p{color:#aaa1b8;font-size:12px;white-space:pre-wrap}
 .admin-announcement-row button{border:1px solid rgba(255,90,110,.35);border-radius:7px;background:rgba(255,70,90,.12);color:#ff9aa7;padding:7px 10px}
 @media(max-width:650px){.admin-log-row{grid-template-columns:1fr auto;gap:6px}.admin-role-actions{flex-wrap:wrap}.admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-announcement-row{flex-direction:column}}
+
+
+/* DELUX OWNER COMMAND CENTER — RED NEON OVERHAUL */
+.admin-page{
+ --owner-red:#ff244d;--owner-hot:#ff526f;--owner-dim:rgba(255,36,77,.12);
+ position:relative;isolation:isolate;min-height:calc(100vh - 120px);
+ padding:clamp(12px,2vw,24px);overflow:hidden;border:1px solid rgba(255,40,78,.16);
+ border-radius:22px;background:
+ radial-gradient(ellipse at 50% -12%,rgba(255,20,66,.19),transparent 46%),
+ radial-gradient(ellipse at 2% 35%,rgba(160,12,42,.13),transparent 35%),
+ radial-gradient(ellipse at 98% 78%,rgba(255,35,75,.10),transparent 36%),
+ linear-gradient(145deg,rgba(13,8,14,.98),rgba(8,8,13,.98) 55%,rgba(19,7,13,.98));
+ box-shadow:inset 0 1px rgba(255,255,255,.035),0 24px 80px rgba(0,0,0,.28);
+}
+.admin-page:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.38;background-image:linear-gradient(rgba(255,48,82,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,48,82,.055) 1px,transparent 1px);background-size:34px 34px;mask-image:radial-gradient(ellipse at center,#000 4%,transparent 83%);animation:owner-grid-shift 24s linear infinite}
+.admin-page:after{content:"";position:absolute;z-index:-1;top:-180px;left:50%;width:min(900px,110%);height:430px;transform:translateX(-50%);border:1px solid rgba(255,42,77,.11);border-radius:50%;box-shadow:0 0 0 35px rgba(255,42,77,.025),0 0 0 80px rgba(255,42,77,.018),0 0 90px rgba(255,24,66,.09);pointer-events:none}
+.admin-page .admin-hero{position:relative;padding:24px 22px 26px;margin:0 0 18px;border:1px solid rgba(255,50,83,.24);border-radius:18px;background:linear-gradient(110deg,rgba(40,8,19,.84),rgba(17,10,18,.72) 65%,rgba(46,7,19,.65));box-shadow:0 0 34px rgba(255,25,68,.075),inset 0 1px rgba(255,255,255,.045)}
+.admin-page .admin-hero:after{content:"";position:absolute;left:20px;right:20px;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#ff244d,rgba(255,130,150,.8),#ff244d,transparent);box-shadow:0 0 14px #ff244d}
+.admin-page .admin-hero .eyebrow{color:#ff6c86;letter-spacing:2px;font:800 9px 'DM Mono',monospace}
+.admin-page .admin-hero h1{font-size:clamp(25px,4vw,42px);letter-spacing:.045em;color:#fff;text-shadow:0 0 24px rgba(255,40,80,.23)}
+.admin-page .admin-hero h1 i{color:#ff3d62;font-style:normal;text-shadow:0 0 22px rgba(255,36,77,.42)}
+.admin-page .admin-hero p{color:#c5a6ae;font-size:11px;letter-spacing:.07em}
+.admin-live-pulse,.owner-deck-head>b i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3157;box-shadow:0 0 13px #ff3157;animation:owner-pulse 1.1s infinite}
+.admin-boot-overlay{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;min-height:90px;margin-bottom:12px;padding:15px;border:1px solid rgba(255,42,77,.24);border-radius:14px;background:radial-gradient(ellipse at center,rgba(255,27,67,.12),transparent 70%),rgba(8,7,12,.8);overflow:hidden;animation:owner-boot-fade 2.8s ease forwards}
+.admin-boot-logo{font:900 18px 'DM Mono',monospace;letter-spacing:5px;color:#fff;text-shadow:0 0 18px rgba(255,40,80,.65)}
+.admin-boot-logo span{font-size:8px;letter-spacing:2px;color:#ff526f;margin-left:10px}
+.admin-boot-track{width:min(290px,75%);height:3px;border-radius:9px;background:#32101b;overflow:hidden}
+.admin-boot-track i{display:block;width:100%;height:100%;transform-origin:left;background:linear-gradient(90deg,#8e102e,#ff244d,#ff9aa9);box-shadow:0 0 14px #ff244d;animation:owner-boot-progress 2.25s ease-out both}
+.admin-boot-overlay small{font:700 7px 'DM Mono',monospace;letter-spacing:2px;color:#a77b86}
+.admin-summary{position:relative;border:1px solid rgba(255,43,78,.2)!important;border-radius:15px;background:linear-gradient(120deg,rgba(32,10,19,.9),rgba(12,10,16,.92))!important;box-shadow:0 0 30px rgba(255,20,65,.055),inset 0 1px rgba(255,255,255,.035)}
+.admin-summary>div{border-right:1px solid rgba(255,70,100,.13)}
+.admin-summary small{color:#b58c98!important;font:800 8px 'DM Mono',monospace;letter-spacing:1px}
+.admin-summary strong{color:#fff!important;text-shadow:0 0 16px rgba(255,38,78,.35)}
+.admin-control-tabs{padding:7px;border:1px solid rgba(255,42,77,.18);border-radius:13px;background:rgba(8,7,12,.75);box-shadow:inset 0 1px rgba(255,255,255,.025)}
+.admin-control-tabs button{border:1px solid transparent!important;background:transparent!important;color:#c7aeb5!important;border-radius:8px!important;padding:11px 14px!important;font:800 9px 'DM Mono',monospace!important;letter-spacing:.45px;transition:.2s}
+.admin-control-tabs button:hover{border-color:rgba(255,57,91,.25)!important;color:#fff!important;background:rgba(255,40,78,.07)!important}
+.admin-control-tabs button.active{color:#fff!important;border-color:rgba(255,58,91,.65)!important;background:linear-gradient(120deg,rgba(255,28,69,.25),rgba(112,10,37,.22))!important;box-shadow:0 0 20px rgba(255,36,77,.17),inset 0 0 15px rgba(255,36,77,.08)}
+.admin-module-card,.admin-table-wrap{border:1px solid rgba(255,48,82,.19)!important;border-radius:14px!important;background:linear-gradient(145deg,rgba(28,12,20,.96),rgba(10,10,15,.97))!important;box-shadow:0 14px 35px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.025)}
+.admin-module-card>small,.admin-table-head{color:#d18c9a!important;letter-spacing:1px}
+.admin-module-card>b{color:#fff!important;text-shadow:0 0 14px rgba(255,42,77,.19)}
+.admin-module-card button,.admin-role-actions button,.admin-refresh,.admin-announcement-form button{border:1px solid rgba(255,57,91,.46)!important;background:linear-gradient(120deg,rgba(255,35,77,.22),rgba(104,10,35,.25))!important;color:#ffeaf0!important;box-shadow:0 0 15px rgba(255,35,77,.08);transition:.2s}
+.admin-module-card button:hover,.admin-role-actions button:hover,.admin-refresh:hover,.admin-announcement-form button:hover{border-color:#ff315b!important;box-shadow:0 0 22px rgba(255,35,77,.22);transform:translateY(-1px)}
+.admin-user-row,.admin-log-row{border-color:rgba(255,56,90,.13)!important;background:rgba(14,9,15,.36)}
+.admin-user-row:hover{background:rgba(255,35,77,.055)}
+.admin-user-info b,.admin-log-row b{color:#fff}
+.admin-user-info small,.admin-log-row small{color:#a98b95}
+.admin-role-actions select,.admin-filter-bar input,.admin-filter-bar select,.admin-announcement-form input,.admin-announcement-form textarea{border:1px solid rgba(255,58,91,.28)!important;background:#100910!important;color:#fff!important;outline:none}
+.admin-role-actions select:focus,.admin-filter-bar input:focus,.admin-filter-bar select:focus,.admin-announcement-form input:focus,.admin-announcement-form textarea:focus{border-color:#ff315b!important;box-shadow:0 0 0 3px rgba(255,35,77,.1)}
+.admin-error,.admin-message{border:1px solid rgba(255,50,80,.35)!important;background:rgba(95,8,30,.25)!important;color:#ffb1bf!important}
+.admin-footnote{color:#a7838e!important}
+.owner-feature-deck{position:relative;margin:16px 0 20px;padding:18px;border:1px solid rgba(255,45,80,.32);border-radius:17px;background:linear-gradient(145deg,rgba(34,9,19,.92),rgba(10,9,14,.97));box-shadow:0 0 35px rgba(255,25,65,.075),inset 0 1px rgba(255,255,255,.035);overflow:hidden}
+.owner-feature-deck:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 20%,rgba(255,40,80,.045) 48%,transparent 75%);transform:translateX(-100%);animation:owner-scan 8s ease-in-out infinite}
+.owner-deck-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px}
+.owner-deck-head>div>span{color:#ff6680;font:800 8px 'DM Mono',monospace;letter-spacing:2px}
+.owner-deck-head h2{margin:6px 0 0;color:#fff;font-size:17px;letter-spacing:.06em}
+.owner-deck-head h2 i{color:#ff496c;font-style:normal}
+.owner-deck-head>b{display:flex;align-items:center;gap:8px;color:#ff9bad;font:800 8px 'DM Mono',monospace;white-space:nowrap}
+.owner-deck-head>b i{width:6px;height:6px}
+.owner-feature-grid{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.owner-feature-card{min-width:0;display:flex;flex-direction:column;gap:7px;padding:13px;border:1px solid rgba(255,51,86,.18);border-radius:11px;background:linear-gradient(145deg,rgba(35,12,22,.85),rgba(12,10,15,.9));transition:.2s}
+.owner-feature-card:hover{transform:translateY(-2px);border-color:rgba(255,58,91,.55);box-shadow:0 0 19px rgba(255,36,77,.1)}
+.owner-feature-card small{color:#bb7788;font:800 7px 'DM Mono',monospace;letter-spacing:.7px}
+.owner-feature-card strong{color:#fff;font-size:clamp(14px,2vw,21px);text-shadow:0 0 13px rgba(255,42,77,.23);overflow-wrap:anywhere}
+.owner-feature-card span{color:#a88b95;font-size:10px;line-height:1.45}
+.owner-deck-shortcuts{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px}
+.owner-deck-shortcuts button{border:1px solid rgba(255,55,90,.36);border-radius:8px;padding:9px 12px;background:rgba(255,35,77,.11);color:#ffdce4;font:800 8px 'DM Mono',monospace;cursor:pointer}
+.owner-deck-shortcuts button:hover{background:rgba(255,35,77,.22);box-shadow:0 0 16px rgba(255,35,77,.14)}
+.owner-deck-shortcuts span{color:#ff92a8;font-size:10px}
+@keyframes owner-grid-shift{to{background-position:34px 34px}}
+@keyframes owner-pulse{50%{opacity:.35;box-shadow:0 0 3px #ff3157}}
+@keyframes owner-boot-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes owner-boot-fade{0%,72%{opacity:1;max-height:120px}100%{opacity:0;max-height:0;min-height:0;padding-top:0;padding-bottom:0;margin-bottom:0;border-width:0;pointer-events:none}}
+@keyframes owner-scan{0%,70%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media(max-width:900px){.owner-feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.admin-page{padding:10px;border-radius:14px}.admin-page .admin-hero{padding:18px 14px}.admin-control-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.admin-control-tabs button{padding:10px 7px!important;font-size:8px!important}.owner-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-deck-head{align-items:flex-start;flex-direction:column}.admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.admin-page:before,.admin-boot-overlay,.admin-boot-track i,.admin-live-pulse,.owner-feature-deck:before,.owner-feature-card{animation:none!important;transition:none!important}}
