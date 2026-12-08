@@ -7,6 +7,9 @@ export default function TelegramControl({ apiBase, notify }) {
   const [selected, setSelected] = useState("");
   const [chats, setChats] = useState([]);
   const [token, setToken] = useState("");
+  const [botId, setBotId] = useState("");
+  const [introProgress, setIntroProgress] = useState(1);
+  const [introDone, setIntroDone] = useState(false);
   const [chatId, setChatId] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
@@ -42,16 +45,31 @@ export default function TelegramControl({ apiBase, notify }) {
     } catch (e) { setError(e.message); }
   }, [request, selected]);
 
+  useEffect(() => {
+    let finishTimer;
+    const timer = window.setInterval(() => {
+      setIntroProgress(current => {
+        const next = Math.min(100, current + (current < 35 ? 2 : current < 80 ? 1 : 2));
+        if (next >= 100) {
+          window.clearInterval(timer);
+          finishTimer = window.setTimeout(() => setIntroDone(true), 380);
+        }
+        return next;
+      });
+    }, 28);
+    return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
+  }, []);
+
   useEffect(() => { loadBots(); }, [loadBots]);
   useEffect(() => { if (selected) loadChats(selected); else setChats([]); }, [selected, loadChats]);
 
   const connectBot = async (event) => {
     event.preventDefault();
-    if (!token.trim()) return;
+    if (!token.trim() || !botId.trim()) return;
     setBusy("connect"); setError("");
     try {
-      await request("/api/v1/telegram/bots", { method: "POST", body: JSON.stringify({ token: token.trim() }) });
-      setToken(""); await loadBots(); notify?.("Telegram botu güvenli şekilde bağlandı."); setTab("overview");
+      await request("/api/v1/telegram/bots", { method: "POST", body: JSON.stringify({ token: token.trim(), bot_id: botId.trim() }) });
+      setToken(""); setBotId(""); await loadBots(); notify?.("Telegram botu güvenli şekilde bağlandı."); setTab("overview");
     } catch (e) { setError(e.message); }
     finally { setBusy(""); }
   };
@@ -90,6 +108,16 @@ export default function TelegramControl({ apiBase, notify }) {
   };
 
   const chatCount = useMemo(() => chats.length, [chats]);
+  if (!introDone) return <section className="tg-intro">
+    <div className="tg-intro-grid"/>
+    <div className="tg-intro-orbit"><div className="tg-intro-core"><Bot size={42}/></div></div>
+    <div className="tg-intro-kicker">DELUX SYSTEM INITIALIZATION</div>
+    <h1>TELEGRAM <em>CONTROL CENTER</em></h1>
+    <p>Güvenli bot kontrol paneli hazırlanıyor...</p>
+    <div className="tg-intro-progress"><span style={{width:introProgress+"%"}}/></div>
+    <div className="tg-intro-status"><b>{String(introProgress).padStart(2,"0")}%</b><span>{introProgress < 35 ? "ARAYÜZ BİLEŞENLERİ YÜKLENİYOR" : introProgress < 70 ? "TELEGRAM MODÜLLERİ HAZIRLANIYOR" : introProgress < 100 ? "GÜVENLİ BAĞLANTI KONTROL EDİLİYOR" : "SİSTEM HAZIR"}</span></div>
+    <div className="tg-intro-footer"><i/> DELUX TELEGRAM NODE <i/> SECURE SESSION</div>
+  </section>;
   return <div className="tg-control">
     <div className="tg-heading"><div><span className="tg-kicker"><i/> DELUX INTEGRATION / TELEGRAM</span><h1>TELEGRAM <em>CONTROL CENTER</em></h1><p>Botlarını tek merkezden bağla, izle ve yönet.</p></div><div className="tg-live"><span/> API READY</div></div>
     <div className="tg-metrics">
@@ -109,7 +137,7 @@ export default function TelegramControl({ apiBase, notify }) {
           <div className="tg-panel-kicker">NEW TELEGRAM INTEGRATION</div><h2>BOT OLUŞTUR <em>/ BAĞLA</em></h2>
           <p>Önce Telegram'da BotFather üzerinden botunu oluştur. Ardından API tokenini buraya girerek Delux'a güvenli şekilde bağla.</p>
           <div className="tg-steps"><div><b>01</b><span>Telegram'da <strong>@BotFather</strong>'ı aç.</span></div><div><b>02</b><span><strong>/newbot</strong> komutuyla botunu oluştur.</span></div><div><b>03</b><span>Verilen tokeni aşağıya yapıştır.</span></div></div>
-          <form className="tg-connect-form" onSubmit={connectBot}><label>TELEGRAM BOT API TOKEN</label><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="off" required/><small>Token yalnızca güvenli sunucuya gönderilir; tarayıcıda saklanmaz.</small><button disabled={busy==="connect" || !token.trim()}><Cable size={17}/>{busy==="connect"?"BAĞLANIYOR...":"BOTU GÜVENLİ BAĞLA"}</button></form>
+          <form className="tg-connect-form" onSubmit={connectBot}><label>TELEGRAM BOT API TOKEN</label><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder="123456789:AA..." autoComplete="new-password" required/><small>BotFather tarafından verilen API tokeni. Yalnızca güvenli sunucuya gönderilir.</small><label>TELEGRAM BOT ID</label><input inputMode="numeric" pattern="[0-9]+" value={botId} onChange={e=>setBotId(e.target.value.replace(/[^0-9]/g,""))} placeholder="Örn. 123456789" required/><small>Token ile eşleştiği Telegram getMe yanıtından doğrulanır.</small><button disabled={busy==="connect" || !token.trim() || !botId.trim()}><Cable size={17}/>{busy==="connect"?"BAĞLANIYOR...":"BOTU GÜVENLİ BAĞLA"}</button></form>
           <div className="tg-note"><ShieldCheck size={17}/> Token şifrelenerek saklanır. Bu panel yalnızca senin bağladığın botları yönetir.</div>
         </div> : activeBot ? <div className="tg-overview">
           <div className="tg-bot-hero"><span className="tg-bot-avatar big"><Bot/></span><div><div className="tg-panel-kicker">CONNECTED TELEGRAM BOT</div><h2>@{activeBot.username || activeBot.first_name}</h2><small>BOT ID: {activeBot.bot_id}</small></div><span className="tg-connected"><i/> BAĞLI</span></div>
