@@ -10,6 +10,7 @@ import {
 import "./style.css";
 import GameCreate from "./GameCreate.jsx";
 import TelegramControl from "./TelegramControl.jsx";
+import VpnControl from "./VpnControl.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -240,6 +241,7 @@ function App() {
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["telegram-bots", "BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
+    ["vpn", "VPN", LockKeyhole],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
@@ -292,6 +294,7 @@ function App() {
           "anonymous-chat": "nav-anonymous-orange ",
           "game-create": "nav-game-create ",
           "proxy-operations": "nav-proxy-operations ",
+          vpn: "nav-vpn ",
           "telegram-bots": "nav-telegram-bots ",
           "vip-features": "nav-vip-hub ",
           support: "nav-support-green ",
@@ -336,6 +339,7 @@ function App() {
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <GameCreate apiBase={API_BASE} notify={setToast}/>}
         {page === "telegram-bots" && <TelegramControl apiBase={API_BASE} notify={setToast}/>}
+        {page === "vpn" && <VpnControl apiBase={API_BASE} notify={setToast}/ >}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
