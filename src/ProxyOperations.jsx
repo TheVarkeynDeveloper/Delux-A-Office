@@ -6,7 +6,10 @@ import {
 } from "lucide-react";
 import "./proxy-operations.css";
 
-const SNAPSHOT_URL = "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json";
+const SNAPSHOT_URLS = [
+  "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json",
+  "https://cdn.jsdelivr.net/gh/TheVarkeynDeveloper/Delux-A-Office@proxy-data/data/proxy_snapshot.json"
+];
 const AUTO_REFRESH_MS = 120000;
 const PAGE_SIZE = 50;
 const PROTOCOLS = [
@@ -56,19 +59,40 @@ export default function ProxyOperations() {
     setRefreshingButton(trigger === "auto" ? "" : trigger);
     setError("");
     try {
-      const response = await fetch(SNAPSHOT_URL + "?v=" + Date.now(), {
-        method: "GET",
-        cache: "no-store",
-        headers: { Accept: "application/json" }
-      });
-      if (!response.ok) {
-        throw new Error(response.status === 404
-          ? "Proxy kataloğu henüz yayımlanmamış."
-          : "Proxy kataloğu alınamadı (" + response.status + ").");
+      let data = null;
+      let lastError = null;
+      for (const sourceUrl of SNAPSHOT_URLS) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch(sourceUrl + "?v=" + Date.now(), {
+            method: "GET",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+            signal: controller.signal
+          });
+          if (!response.ok) {
+            throw new Error("Katalog kaynağı HTTP " + response.status);
+          }
+          const candidate = await response.json();
+          if (!candidate || !Array.isArray(candidate.results)) {
+            throw new Error("Katalog veri biçimi geçersiz.");
+          }
+          if (candidate.results.length === 0 && Number(candidate.count) > 0) {
+            throw new Error("Katalog kaynağı eksik veri döndürdü.");
+          }
+          data = candidate;
+          break;
+        } catch (sourceError) {
+          lastError = sourceError;
+        } finally {
+          window.clearTimeout(timeout);
+        }
       }
-      const data = await response.json();
-      if (!data || !Array.isArray(data.results)) {
-        throw new Error("Proxy kataloğunun veri biçimi geçersiz.");
+      if (!data) {
+        throw new Error(lastError?.name === "AbortError"
+          ? "Katalog bağlantısı zaman aşımına uğradı. Yeniden deneyebilirsin."
+          : "Katalog verisine ulaşılamadı. Bağlantıyı kontrol edip yeniden dene.");
       }
       setSnapshot(data);
       setPage(1);
@@ -261,6 +285,7 @@ export default function ProxyOperations() {
                 type="button"
                 key={value}
                 className={filter === value ? "active" : ""}
+                disabled={Number(count) === 0}
                 onClick={() => { setFilter(value); setPage(1); }}
               >
                 {label}<b>{Number(count).toLocaleString("tr-TR")}</b>
@@ -280,6 +305,13 @@ export default function ProxyOperations() {
 
         {loading && !snapshot ? (
           <div className="proxy-empty-state"><RefreshCw className="proxy-rotate" size={23}/><b>Proxy kataloğu yükleniyor</b><span>Proxy kayıtları hazırlanıyor.</span></div>
+        ) : !snapshot ? (
+          <div className="proxy-empty-state">
+            <AlertTriangle size={23}/>
+            <b>Proxy kataloğu yüklenemedi</b>
+            <span>{error || "Katalog bağlantısı kurulamadı."}</span>
+            <button type="button" className="proxy-empty-retry" onClick={() => void load(false, "list")}>YENİDEN DENE</button>
+          </div>
         ) : pageRows.length ? (
           <>
             <div className="proxy-v2-table-wrap">
@@ -318,7 +350,23 @@ export default function ProxyOperations() {
             </div>
           </>
         ) : (
-          <div className="proxy-empty-state"><Search size={23}/><b>Kayıt bulunamadı</b><span>Arama veya filtreyi değiştir.</span></div>
+          <div className="proxy-empty-state">
+            <Search size={23}/>
+            <b>{total > 0 ? "Eşleşen kayıt bulunamadı" : "Katalogda henüz kayıt yok"}</b>
+            <span>{total > 0 ? "Arama veya durum filtresi seçili kayıtlarla eşleşmiyor." : "Katalog verisi boş geldi. Yeniden deneyebilirsin."}</span>
+            {total > 0 && (search || filter !== "all") && (
+              <button
+                type="button"
+                className="proxy-empty-retry"
+                onClick={() => { setSearch(""); setFilter("all"); setPage(1); }}
+              >
+                FİLTRELERİ TEMİZLE · TÜM KAYITLARI GÖSTER
+              </button>
+            )}
+            {total === 0 && (
+              <button type="button" className="proxy-empty-retry" onClick={() => void load(false, "list")}>YENİDEN DENE</button>
+            )}
+          </div>
         )}
       </section>
 
