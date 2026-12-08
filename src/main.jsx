@@ -287,11 +287,16 @@ function App() {
 
   useEffect(() => {
     let alive = true;
+    let activeController = null;
+    let retryTimer = null;
     const restoreSession = async () => {
       let lastError = null;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
+      const maxAttempts = 7;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (!alive) return;
         const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 18000);
+        activeController = controller;
+        const timeout = window.setTimeout(() => controller.abort(), 15000);
         try {
           const response = await fetch(API_BASE + "/api/v1/auth/me", {
             credentials: "include",
@@ -317,15 +322,25 @@ function App() {
           lastError = error;
         } finally {
           window.clearTimeout(timeout);
+          if (activeController === controller) activeController = null;
         }
-        if (attempt === 0) await new Promise(resolve => window.setTimeout(resolve, 1200));
+        if (attempt < maxAttempts - 1 && alive) {
+          await new Promise(resolve => {
+            retryTimer = window.setTimeout(resolve, 3000);
+          });
+          retryTimer = null;
+        }
       }
       if (alive) setAuthState("unavailable");
-      if (lastError) console.warn("Session restore unavailable:", lastError.message);
+      if (lastError) console.warn("Session restore unavailable after retries:", lastError.message);
     };
     setAuthState("restoring");
     restoreSession();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      window.clearTimeout(retryTimer);
+      activeController?.abort();
+    };
   }, [authRetryToken]);
 
   useEffect(() => {
@@ -348,7 +363,7 @@ function App() {
         if (alive) setApiState("online");
       } catch {
         failedChecks += 1;
-        if (alive) setApiState(failedChecks >= 3 ? "offline" : "checking");
+        if (alive) setApiState(failedChecks >= 6 ? "offline" : "checking");
       } finally {
         window.clearTimeout(timeout);
         activeController = null;
