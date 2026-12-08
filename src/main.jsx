@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import {
   Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
-  Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
+  Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, Moon, Sun, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
@@ -42,6 +42,20 @@ function readStore(key, fallback) {
 function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* local storage may be unavailable */ }
 }
+function ThemeToggle({ theme, onToggle, floating = false }) {
+  const isDark = theme === "dark";
+  return <button
+    type="button"
+    className={"theme-toggle" + (floating ? " theme-toggle-floating" : "")}
+    onClick={onToggle}
+    aria-label={isDark ? "Aydınlık moda geç" : "Karanlık moda geç"}
+    title={isDark ? "Aydınlık moda geç" : "Karanlık moda geç"}
+  >
+    <span className="theme-toggle-icon">{isDark ? <Sun size={16}/> : <Moon size={16}/>}</span>
+    <span className="theme-toggle-label">{isDark ? "AYDINLIK MOD" : "KARANLIK MOD"}</span>
+  </button>;
+}
+
 function App() {
   const [page, setPage] = useState("home");
   const [selected, setSelected] = useState("");
@@ -59,6 +73,16 @@ function App() {
   const [bootMinimumPassed, setBootMinimumPassed] = useState(false);
   const [bootReveal, setBootReveal] = useState(false);
   const [supportUnread, setSupportUnread] = useState(0);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("dht.theme.v1") === "light" ? "light" : "dark"; }
+    catch { return "dark"; }
+  });
+  const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("dht.theme.v1", theme); } catch { /* storage may be unavailable */ }
+  }, [theme]);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -228,23 +252,23 @@ function App() {
     ...(user?.role === "developer" ? [["developer", "Geliştirici Alanı", Code2]] : [])
   ];
 
-  if (window.location.pathname === "/anonim-sohbet" || new URLSearchParams(window.location.search).get("public-chat") === "1") return <main className="public-anon-shell"><AnonymousChatEntry user={null} notify={setToast}/></main>;
+  if (window.location.pathname === "/anonim-sohbet" || new URLSearchParams(window.location.search).get("public-chat") === "1") return <main className="public-anon-shell"><ThemeToggle theme={theme} onToggle={toggleTheme} floating/><AnonymousChatEntry user={null} notify={setToast}/></main>;
 
   if (!bootMinimumPassed || !bootReveal) {
-    return <BootScreen progress={bootProgress} authState={authState} apiState={apiState}/>;
+    return <><BootScreen progress={bootProgress} authState={authState} apiState={apiState}/><ThemeToggle theme={theme} onToggle={toggleTheme} floating/></>;
   }
   if (authState === "unavailable") {
-    return <main className="session-restore"><div className="session-restore-card"><span className="session-restore-alert"><Shield size={22}/></span><b>OTURUM KONTROLÜ YAPILAMADI</b><small>Sunucuya ulaşılamadı. Oturumun silinmedi.</small><button className="session-retry" onClick={() => setAuthRetryToken(value => value + 1)}>YENİDEN DENE <RefreshCw size={15}/></button></div></main>;
+    return <main className="session-restore"><ThemeToggle theme={theme} onToggle={toggleTheme} floating/><div className="session-restore-card"><span className="session-restore-alert"><Shield size={22}/></span><b>OTURUM KONTROLÜ YAPILAMADI</b><small>Sunucuya ulaşılamadı. Oturumun silinmedi.</small><button className="session-retry" onClick={() => setAuthRetryToken(value => value + 1)}>YENİDEN DENE <RefreshCw size={15}/></button></div></main>;
   }
 
   if (portal !== "open") {
-    return <EntryGate
+    return <><EntryGate
       screen={portal}
       access={accessType}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
       onAuthenticated={(signedInUser) => { setUser(signedInUser); setPage("home"); setSelected(""); setPortal("open"); setAuthState("authenticated"); }}
-    />;
+    /><ThemeToggle theme={theme} onToggle={toggleTheme} floating/></>;
   }
 
   return <div className="shell">
@@ -285,6 +309,7 @@ function App() {
         <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menüyü aç"><Menu size={20}/></button>
         <div className="breadcrumb">DELUX <span>/</span> {selected ? (TOOLS.find(t => t.id === selected)?.name || "Tool") : (nav.find(n => n[0] === page)?.[1] || "Kontrol Merkezi")}</div>
         <div className="top-right">
+          <ThemeToggle theme={theme} onToggle={toggleTheme}/>
           <span className={"api-indicator " + (apiState === "online" ? "api-online" : apiState === "checking" ? "api-checking" : "api-offline")}>
             <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API UYANDIRILIYOR" : "ANALİZ API ERİŞİLEMİYOR"}
           </span>
