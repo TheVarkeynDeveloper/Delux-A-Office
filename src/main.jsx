@@ -931,6 +931,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [introProgress, setIntroProgress] = useState(1);
@@ -1006,6 +1007,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     setError("");
     setUsername("");
     setPassword("");
+    setPrivacyAccepted(false);
   }, [access?.id]);
 
   useEffect(() => {
@@ -1035,7 +1037,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
     try {
       const endpoint = mode === "register" ? "/register" : "/login";
       const body = mode === "register"
-        ? { username, password }
+        ? { username, password, privacy_consent: privacyAccepted, privacy_notice_version: "2026-12-09-v1" }
         : { username, password, access_type: chosen.id };
       const response = await fetch(API_BASE + "/api/v1/auth" + endpoint, {
         method: "POST", credentials: "include",
@@ -1115,6 +1117,11 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
             <form onSubmit={submitCredentials} className="auth-form">
               <label>KULLANICI ADI<div><UserRound size={16}/><input required minLength={3} maxLength={24} autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="Kullanıcı adın"/></div></label>
               <label>PAROLA<div><LockKeyhole size={16}/><input required minLength={mode==="register"?12:1} maxLength={128} type="password" autoComplete={mode==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==="register"?"En az 12 karakter":"Parolan"}/></div></label>
+              {mode === "register" && <div className="privacy-consent-panel">
+                <div className="privacy-consent-title">GİZLİLİK VE VERİ GÜVENLİĞİ ÖN BİLGİLENDİRMESİ</div>
+                <p>Hesap güvenliği ve kötüye kullanımı önleme amacıyla IP adresiniz ham biçimde saklanmadan HMAC güvenlik izi olarak; tarayıcı, işletim sistemi, cihaz türü, giriş zamanı, başarısız giriş denemeleri ve oturum süresi kaydedilebilir. Cihaz modeli yalnızca tarayıcı sağlarsa alınır. Kesin adres ve şehir/ülke konumu toplanmaz. Güvenlik kayıtları en fazla 30 gün tutulur; yasal zorunluluklar saklıdır.</p>
+                <label className="privacy-consent-check"><input type="checkbox" required checked={privacyAccepted} onChange={e=>setPrivacyAccepted(e.target.checked)}/><span>Ön bilgilendirmeyi okudum ve kayıt sırasında belirtilen güvenlik verilerinin işlenmesini kabul ediyorum.</span></label>
+              </div>}
               {error && <div className="auth-error">{error}</div>}
               <button className="entry-login-submit auth-submit" disabled={busy}>
                 {busy ? "İŞLENİYOR..." : mode==="register" ? "HESAP OLUŞTUR" : "GÜVENLİ GİRİŞ YAP"} <ArrowUpRight size={16}/>
