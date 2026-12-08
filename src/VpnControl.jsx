@@ -50,6 +50,7 @@ export default function VpnControl({ apiBase, notify }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [lastChecked, setLastChecked] = useState(null);
+  const [connectGuideOpen, setConnectGuideOpen] = useState(false);
 
   const request = useCallback(async (path, options = {}) => {
     let response;
@@ -81,7 +82,8 @@ export default function VpnControl({ apiBase, notify }) {
       setServer(s);
       setRegions(r.regions || []);
       setDevices(d.devices || []);
-      setPing(p);
+      const measuredPing = p?.latency_ms == null ? null : Number(p.latency_ms);
+      setPing({ ...p, latency_ms: Number.isFinite(measuredPing) ? measuredPing : null });
       setSelectedDevice(current => current && (d.devices || []).some(item => item.id === current) ? current : (d.devices?.[0]?.id || ""));
       setLastChecked(new Date());
     } catch (e) {
@@ -107,6 +109,23 @@ export default function VpnControl({ apiBase, notify }) {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (!configured) return undefined;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      try {
+        const data = await request("/api/v1/vpn/devices");
+        if (active) {
+          setDevices(data.devices || []);
+          setLastChecked(new Date());
+        }
+      } catch {
+        // Keep the last verified state visible; the manual refresh shows errors.
+      }
+    }, 15000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [configured, request]);
 
   const addDevice = async event => {
     event.preventDefault();
@@ -212,7 +231,7 @@ export default function VpnControl({ apiBase, notify }) {
       <div className="vpn-stats">
         <article><Server /><small>SUNUCU DURUMU</small><b className={serverOnline ? "ok" : "pending"}>{serverOnline ? "AKTİF" : configured ? "HATA" : "BEKLEMEDE"}</b></article>
         <article><Users /><small>BAĞLI CİHAZ</small><b>{configured ? activeDevices : "—"}</b></article>
-        <article><Activity /><small>SUNUCU YANIT SÜRESİ</small><b>{ping?.latency_ms != null ? Number(ping.latency_ms).toFixed(0) + " ms" : "—"}</b></article>
+        <article><Activity /><small>VPN YÖNETİM PİNGİ</small><b>{ping?.latency_ms != null ? Number(ping.latency_ms).toFixed(0) + " ms" : "—"}</b></article>
         <article><MapPin /><small>VPN KONUMU</small><b>{server?.region || "—"}</b></article>
       </div>
 
@@ -274,11 +293,11 @@ export default function VpnControl({ apiBase, notify }) {
               <div className="vpn-detail-heading"><div><span>SELECTED DEVICE</span><b>{selected.name}</b></div><span className={"vpn-status-chip " + (selected.online || selected.connected ? "online" : "")}>{selected.online || selected.connected ? "BAĞLI" : "BAĞLI DEĞİL"}</span></div>
               <div className="vpn-detail-grid">
                 <div><small>SON EL SIKIŞMA</small><b>{displayTime(selected.last_handshake_at || selected.lastHandshake)}</b></div>
-                <div><small>İNDİRİLEN</small><b>{bytes(selected.transfer_rx || selected.download_bytes)}</b></div>
-                <div><small>YÜKLENEN</small><b>{bytes(selected.transfer_tx || selected.upload_bytes)}</b></div>
+                <div><small>İNDİRİLEN</small><b>{bytes(selected.download_bytes ?? selected.transfer_rx)}</b></div>
+                <div><small>YÜKLENEN</small><b>{bytes(selected.upload_bytes ?? selected.transfer_tx)}</b></div>
               </div>
               <div className="vpn-device-actions">
-                <button className="vpn-primary" onClick={() => downloadConfig(selected)} disabled={!!busy}><ArrowDownToLine size={15} />{busy === "config-" + selected.id ? "İNDİRİLİYOR..." : "YAPILANDIRMAYI İNDİR"}</button>
+                <button className="vpn-primary" onClick={() => downloadConfig(selected)} disabled={!!busy || !selected.enabled}><Wifi size={15} />{busy === "config-" + selected.id ? "HAZIRLANIYOR..." : "VPN'E BAĞLAN / PROFİLİ İNDİR"}</button>
                 <button className="vpn-revoke" onClick={() => revoke(selected)} disabled={!!busy}><Trash2 size={15} /> ERİŞİMİ İPTAL ET</button>
               </div>
             </div>
@@ -298,6 +317,25 @@ export default function VpnControl({ apiBase, notify }) {
       </section>
 
       <footer className="vpn-footer"><span><i /> SON KONTROL: {lastChecked ? lastChecked.toLocaleTimeString("tr-TR") : "—"}</span><span>WIREGUARD · DELUX NETWORK</span></footer>
+      {connectGuideOpen && (
+        <div className="vpn-connect-overlay" role="dialog" aria-modal="true" aria-labelledby="vpn-connect-title">
+          <section className="vpn-connect-dialog">
+            <button className="vpn-dialog-close" onClick={() => setConnectGuideOpen(false)} aria-label="Pencereyi kapat">×</button>
+            <span className="vpn-dialog-emblem"><ShieldCheck size={27}/></span>
+            <span className="vpn-dialog-kicker">DELUX SECURE TUNNEL</span>
+            <h2 id="vpn-connect-title">Profilin hazır</h2>
+            <p>İndirilen cihaz dosyasını WireGuard uygulamasında içe aktar. Ardından o uygulamadaki anahtarı açarak tüneli etkinleştir.</p>
+            <div className="vpn-connect-steps">
+              <div><b>01</b><span><strong>WireGuard'ı aç</strong><small>Bu cihazda resmî WireGuard uygulamasını kullan.</small></span></div>
+              <div><b>02</b><span><strong>Dosyayı içe aktar</strong><small>İndirilen <code>.conf</code> profilini seç.</small></span></div>
+              <div><b>03</b><span><strong>Tüneli etkinleştir</strong><small>Bağlantı kurulduğunda cihaz panelde çevrimiçi görünür.</small></span></div>
+            </div>
+            <a className="vpn-install-link" href="https://www.wireguard.com/install/" target="_blank" rel="noreferrer">WireGuard uygulamasını edin <ChevronRight size={15}/></a>
+            <div className="vpn-dialog-warning"><LockKeyhole size={15}/> Profil dosyası özel anahtar içerir. Kimseyle paylaşma.</div>
+            <button className="vpn-dialog-done" onClick={() => setConnectGuideOpen(false)}>TAMAM</button>
+          </section>
+        </div>
+      )}
       {error && <div className="vpn-error"><CircleAlert size={16} /><span>{error}</span><button onClick={() => setError("")}>KAPAT</button></div>}
     </div>
   );
