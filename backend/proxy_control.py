@@ -448,26 +448,20 @@ def _directory_delivery_metadata(*, cached: bool) -> dict:
     }
 
 
-async def _get_directory_snapshot() -> dict:
-    now = time.monotonic()
-    cached = _DIRECTORY_CACHE.get("payload")
-    if cached and now - float(_DIRECTORY_CACHE.get("stored_at") or 0) < DIRECTORY_CACHE_TTL_SECONDS:
-        return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
+_DIRECTORY_REFRESH_TASK: asyncio.Task | None = None
 
-    async with _DIRECTORY_LOCK:
-        now = time.monotonic()
-        cached = _DIRECTORY_CACHE.get("payload")
-        age = now - float(_DIRECTORY_CACHE.get("stored_at") or 0)
-        if cached and age < DIRECTORY_CACHE_TTL_SECONDS:
-            return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
 
-        # Seed the cache from a local, versioned snapshot before attempting
-        # upstream refresh. This guarantees an available catalogue on cold start.
-        if not cached:
-            cached = _load_bundled_directory_snapshot()
+async def _refresh_directory_snapshot() -> None:
+    """Refresh the cache in the background; never block the catalogue response."""
+    try:
+        async with _DIRECTORY_LOCK:
+            # Another task may have refreshed while this one waited for the lock.
+            if not _DIRECTORY_CACHE.get("stale", True):
+                age = time.monotonic() - float(_DIRECTORY_CACHE.get("stored_at") or 0)
+                if age < DIRECTORY_CACHE_TTL_SECONDS:
+                    return
 
-        timeout = aiohttp.ClientTimeout(total=15, connect=5, sock_read=8)
-        try:
+            timeout = aiohttp.ClientTimeout(total=15, connect=5, sock_read=8)
             async with aiohttp.ClientSession(
                 timeout=timeout,
                 trust_env=False,
@@ -475,36 +469,61 @@ async def _get_directory_snapshot() -> dict:
             ) as session:
                 async with session.get(DIRECTORY_SNAPSHOT_URL) as response:
                     if response.status != 200:
-                        raise RuntimeError(f"Kaynak HTTP {response.status}")
+                        raise RuntimeError(f"Upstream HTTP {response.status}")
                     if response.content_length and response.content_length > MAX_DIRECTORY_BYTES:
-                        raise RuntimeError("Katalog boyut sınırını aşıyor.")
+                        raise RuntimeError("Upstream snapshot exceeds the size limit")
                     body = await response.content.read(MAX_DIRECTORY_BYTES + 1)
                     if len(body) > MAX_DIRECTORY_BYTES:
-                        raise RuntimeError("Katalog boyut sınırını aşıyor.")
+                        raise RuntimeError("Upstream snapshot exceeds the size limit")
 
             raw_payload = json.loads(body.decode("utf-8"))
             clean_payload = _public_directory_payload(raw_payload)
             if not clean_payload["results"]:
-                raise ValueError("Kaynak boş katalog döndürdü.")
+                raise ValueError("Upstream snapshot contains no records")
+
             _DIRECTORY_CACHE["payload"] = clean_payload
             _DIRECTORY_CACHE["stored_at"] = time.monotonic()
             _DIRECTORY_CACHE["stale"] = False
-            return {**clean_payload, "delivery": _directory_delivery_metadata(cached=False)}
-        except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
-            _DIRECTORY_LOGGER.warning(
-                "Upstream proxy snapshot refresh failed; serving bundled/cache fallback: %s",
-                exc,
-                exc_info=True,
+            _DIRECTORY_LOGGER.info(
+                "Proxy directory refreshed from upstream: %s records",
+                clean_payload["count"],
             )
-            cached = _DIRECTORY_CACHE.get("payload")
-            if not cached:
-                cached = _load_bundled_directory_snapshot()
-            if cached:
-                return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
-            raise HTTPException(
-                status_code=503,
-                detail="Delux Network kataloğu şu anda yenilenemiyor. Biraz sonra tekrar deneyin.",
-            ) from exc
+    except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+        _DIRECTORY_LOGGER.warning(
+            "Upstream proxy snapshot refresh failed; keeping bundled/cache data: %s",
+            exc,
+            exc_info=True,
+        )
+        if _DIRECTORY_CACHE.get("payload"):
+            _DIRECTORY_CACHE["stored_at"] = time.monotonic()
+            _DIRECTORY_CACHE["stale"] = True
+
+
+async def _get_directory_snapshot() -> dict:
+    global _DIRECTORY_REFRESH_TASK
+
+    cached = _DIRECTORY_CACHE.get("payload")
+    if not cached:
+        cached = _load_bundled_directory_snapshot()
+
+    if cached:
+        age = time.monotonic() - float(_DIRECTORY_CACHE.get("stored_at") or 0)
+        is_fresh = not bool(_DIRECTORY_CACHE.get("stale", True)) and age < DIRECTORY_CACHE_TTL_SECONDS
+        if not is_fresh and (
+            _DIRECTORY_REFRESH_TASK is None or _DIRECTORY_REFRESH_TASK.done()
+        ):
+            _DIRECTORY_REFRESH_TASK = asyncio.create_task(_refresh_directory_snapshot())
+        return {
+            **cached,
+            "delivery": _directory_delivery_metadata(cached=True),
+        }
+
+    if _DIRECTORY_REFRESH_TASK is None or _DIRECTORY_REFRESH_TASK.done():
+        _DIRECTORY_REFRESH_TASK = asyncio.create_task(_refresh_directory_snapshot())
+    raise HTTPException(
+        status_code=503,
+        detail="Delux Network kataloğu ilk veri eşitlemesini bekliyor. Biraz sonra tekrar deneyin.",
+    )
 
 @router.get("/directory")
 async def public_proxy_directory():
