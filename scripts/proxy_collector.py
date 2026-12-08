@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 MAX_SOURCE_BYTES = 12 * 1024 * 1024
-MAX_PUBLIC_ROWS = 1200
+MAX_PUBLIC_ROWS = 2500
 USER_AGENT = "Delux-Proxy-Monitor/1.0 (+https://deluxhacktools.onrender.com)"
 
 SOURCES: tuple[dict[str, str], ...] = (
@@ -438,7 +438,7 @@ def build_public_snapshot(
     return {
         "schema_version": 1,
         "generated_at": utc_now(),
-        "refresh_interval_minutes": 10,
+        "refresh_interval_minutes": 5,
         "fingerprint": fingerprint,
         "count": len(rows),
         "online_count": sum(1 for row in rows if row["status"] == "source_checked"),
