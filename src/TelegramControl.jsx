@@ -45,16 +45,22 @@ export default function TelegramControl({ apiBase, notify }) {
   const messageCount = messages.length;
 
   const request = useCallback(async (path, options = {}) => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 18000);
     let response;
     try {
       response = await fetch(apiBase + path, {
         credentials: "include",
         cache: "no-store",
         ...options,
+        signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
       });
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error("İstek zaman aşımına uğradı. Bağlantıyı yenileyip tekrar dene.");
       throw new Error("Sunucuya ulaşılamadı. İnternet bağlantını veya API durumunu kontrol et.");
+    } finally {
+      window.clearTimeout(timeout);
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(explainError(data.detail));
