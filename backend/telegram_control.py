@@ -76,7 +76,7 @@ async def init_telegram() -> None:
 class AddBotBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(min_length=20, max_length=256)
-    bot_id: int = Field(gt=0)
+    bot_id: int | None = Field(default=None, gt=0)
 
 
 class MessageBody(BaseModel):
@@ -127,8 +127,8 @@ async def add_bot(body: AddBotBody, request: Request, user=Depends(current_user)
     me = await _telegram(token, "getMe")
     if not me.get("is_bot") or not me.get("id"):
         raise HTTPException(status_code=400, detail="Bu token bir Telegram botuna ait değil.")
-    if int(me["id"]) != body.bot_id:
-        raise HTTPException(status_code=400, detail="Girilen Bot ID, API tokeniyle eşleşmiyor. BotFather bilgilerinin doğruluğunu kontrol et.")
+    if body.bot_id is not None and int(me["id"]) != body.bot_id:
+        raise HTTPException(status_code=400, detail="Girilen Bot ID token ile eşleşmiyor. Alanı boş bırakıp otomatik doğrulamayı kullanabilirsin.")
     try:
         row = await _db().fetchrow("""
             INSERT INTO delux_auth.telegram_bots(user_id, bot_id, username, first_name, token_cipher)
