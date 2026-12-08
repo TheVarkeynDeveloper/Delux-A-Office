@@ -119,11 +119,36 @@ jobs:
                           time.sleep(10)
               raise RuntimeError(f"{label} doğrulanamadı: {last_error}")
 
-          api_data = fetch_json("Delux API", os.environ["DELUX_API_URL"], check_cors=True)
+          expected_path = os.path.join(os.environ["RUNNER_TEMP"], "proxy_snapshot.json")
+          with open(expected_path, encoding="utf-8") as source_file:
+              expected_fingerprint = json.load(source_file).get("fingerprint")
+          if not expected_fingerprint:
+              raise RuntimeError("Beklenen katalog parmak izi bulunamadı")
+
+          api_data = None
+          for attempt in range(1, 9):
+              api_data = fetch_json("Delux API", os.environ["DELUX_API_URL"], check_cors=True)
+              fresh = (
+                  api_data.get("fingerprint") == expected_fingerprint
+                  and api_data.get("delivery", {}).get("stale") is False
+              )
+              if fresh:
+                  break
+              print(
+                  f"[SENKRON BEKLENİYOR {attempt}/8] "
+                  f"beklenen={expected_fingerprint[:12]} "
+                  f"gelen={str(api_data.get('fingerprint', ''))[:12]} "
+                  f"yedek={api_data.get('delivery', {}).get('stale')}"
+              )
+              if attempt < 8:
+                  time.sleep(10)
+          else:
+              raise RuntimeError("API güncel kaynak parmak izine geçemedi; yedek veri sunuluyor")
+
           static_data = fetch_json("Delux aynı-alan-adı yedeği", os.environ["DELUX_STATIC_URL"])
           print(
               f"[SONUÇ] API={api_data.get('count')} | "
               f"Statik yedek={static_data.get('count')} | "
-              f"API yedek modu={api_data.get('delivery', {}).get('stale', 'bilinmiyor')}"
+              f"GÜNCEL KAYNAK PARMAK İZİ EŞLEŞTİ"
           )
           PY
