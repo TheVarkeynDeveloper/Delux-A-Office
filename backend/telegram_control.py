@@ -98,11 +98,13 @@ async def _telegram(token: str, method: str, payload: dict | None = None) -> dic
         async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
             async with session.post(url, json=payload or {}) as response:
                 data = await response.json(content_type=None)
-    except (aiohttp.ClientError, TimeoutError):
-        raise HTTPException(status_code=502, detail="Telegram API'ye bağlanılamadı.") from None
+    except (aiohttp.ClientError, TimeoutError, ValueError):
+        raise HTTPException(status_code=502, detail="Telegram API'ye bağlanılamadı veya geçersiz yanıt verdi.") from None
     if not isinstance(data, dict) or not data.get("ok"):
         description = str((data or {}).get("description", "Telegram isteği başarısız."))[:240]
-        raise HTTPException(status_code=400, detail=description)
+        error_code = int((data or {}).get("error_code") or response.status)
+        mapped_status = error_code if error_code in {400, 401, 403, 404, 409, 429} else 502
+        raise HTTPException(status_code=mapped_status, detail=description)
     return data.get("result")
 
 
@@ -246,3 +248,43 @@ async def delete_message(bot_id: str, chat_id: int, message_id: int, request: Re
         DELETE FROM delux_auth.telegram_messages WHERE bot_ref=$1 AND chat_id=$2 AND message_id=$3
     """, bot["id"], chat_id, message_id)
     return {"ok": True}
+
+
+@router.get("/bots/{bot_id}/status")
+async def bot_status(bot_id: str, user=Depends(current_user)):
+    """Verify that the stored token is still valid and return safe bot diagnostics."""
+    bot = await _owned_bot(bot_id, user)
+    token = _open(bot["token_cipher"])
+    me = await _telegram(token, "getMe")
+    if not me.get("is_bot") or int(me.get("id", 0)) != int(bot["bot_id"]):
+        raise HTTPException(status_code=409, detail="Kayıtlı bot kimliği Telegram yanıtıyla eşleşmiyor.")
+    webhook = await _telegram(token, "getWebhookInfo")
+    return {
+        "ok": True,
+        "bot_id": str(me["id"]),
+        "username": str(me.get("username") or ""),
+        "first_name": str(me.get("first_name") or "Bot"),
+        "webhook_active": bool(webhook.get("url")),
+        "pending_updates": int(webhook.get("pending_update_count") or 0),
+        "last_error": str(webhook.get("last_error_message") or "")[:240],
+    }
+
+
+@router.get("/bots/{bot_id}/messages")
+async def list_messages(bot_id: str, chat_id: int | None = None, limit: int = 50, user=Depends(current_user)):
+    """Return the latest messages already observed or sent by this user's bot."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=400, detail="Mesaj geçmişi limiti 1 ile 100 arasında olmalı.")
+    bot = await _owned_bot(bot_id, user)
+    rows = await _db().fetch("""
+        SELECT chat_id,message_id,text_preview,created_at
+        FROM delux_auth.telegram_messages
+        WHERE bot_ref=$1 AND ($2::bigint IS NULL OR chat_id=$2)
+        ORDER BY created_at DESC LIMIT $3
+    """, bot["id"], chat_id, limit)
+    return {"messages": [{
+        "chat_id": str(row["chat_id"]),
+        "message_id": str(row["message_id"]),
+        "text": row["text_preview"],
+        "created_at": row["created_at"].isoformat(),
+    } for row in rows]}
