@@ -11,6 +11,7 @@ import "./style.css";
 import GameCreate from "./GameCreate.jsx";
 import TelegramControl from "./TelegramControl.jsx";
 import VpnControl from "./VpnControl.jsx";
+import ProxyOperations from "./ProxyOperations.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -346,7 +347,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/>}
+        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} apiBase={API_BASE} notify={setToast}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -3431,22 +3432,12 @@ function VipFeaturesPage({ setPage, user }) {
   </div>;
 }
 
-function ProxyOperationsPage() {
-  return <div className="workspace-section-page workspace-section-proxy-operations">
-    <div className="page-heading">
-      <div className="eyebrow">DELUX NETWORK / ADMINISTRATION</div>
-      <h1>PROXY İŞLEMLERİ</h1>
-      <p>Bu alan şu anda proxy listesi toplama, dağıtma veya proxy bağlantı taraması sunmuyor.</p>
-    </div>
-    <section className="workspace-section-empty">
-      <span>PROXY ARAÇLARI DEVRE DIŞI</span>
-      <p>Açık proxy havuzu oluşturma ve toplu proxy tarama özellikleri burada etkin değil.</p>
-    </section>
-  </div>;
+function ProxyOperationsPage({ apiBase, notify }) {
+  return <ProxyOperations apiBase={apiBase} notify={notify}/>;
 }
 
-function WorkspaceSectionPage({ page, openTool, setPage, user, notify }) {
-  if (page === "proxy-operations") return <ProxyOperationsPage notify={notify}/>;
+function WorkspaceSectionPage({ page, openTool, setPage, user, notify, apiBase }) {
+  if (page === "proxy-operations") return <ProxyOperationsPage apiBase={apiBase} notify={notify}/>;
   if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
