@@ -110,3 +110,21 @@
 @media(max-width:950px){.proxy-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.proxy-heading{display:block}.proxy-refresh{margin-top:14px}.proxy-live-meta{gap:9px}.proxy-hero{padding:17px;align-items:flex-start;flex-direction:column}.proxy-hero-status{justify-items:start}.proxy-summary article{padding:11px}.proxy-summary b{font-size:17px}.proxy-tools{align-items:stretch}.proxy-search{flex-basis:100%}.proxy-filter{flex:1;min-width:0}.proxy-country-filter{flex-basis:100%}.proxy-result-count{padding:2px}.proxy-list-head{padding:14px}.proxy-pagination{align-items:flex-start;flex-direction:column}.proxy-footer{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.proxy-page *{animation:none!important;transition:none!important}}
+
+
+.proxy-protocol-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px}
+.proxy-protocol-summary-card{min-width:0;padding:16px;border:1px solid #ffffff12;border-radius:11px;background:linear-gradient(145deg,#172431,#0b151e);box-shadow:inset 0 1px #ffffff0d,0 8px 22px #0002}
+.proxy-protocol-summary-top{display:flex;align-items:center;justify-content:space-between;color:#91a9b8;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.proxy-protocol-summary-top i{width:7px;height:7px;border-radius:50%;background:#778995}
+.proxy-protocol-summary-top i.is-online{background:#54e6a2;box-shadow:0 0 9px #54e6a2}
+.proxy-protocol-summary-top i.is-offline{background:#ff777e;box-shadow:0 0 8px #ff777e55}
+.proxy-protocol-summary-card>b{display:block;margin:13px 0 4px;color:#e9f4f8;font:25px 'DM Mono',monospace}
+.proxy-protocol-summary-card>b small{color:#778b99;font-size:12px;font-weight:400}
+.proxy-protocol-summary-latency{display:block;color:#7ce5b1;font:12px 'DM Mono',monospace}
+.proxy-protocol-summary-latency small{color:#7b91a0;font:8px 'DM Mono',monospace}
+.proxy-protocol-summary-track{height:5px;overflow:hidden;margin:14px 0 8px;border-radius:9px;background:#2a3944}
+.proxy-protocol-summary-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#28b978,#82edb7);box-shadow:0 0 10px #54e6a255}
+.proxy-protocol-summary-foot{color:#8799a7;font:8px 'DM Mono',monospace}
+.proxy-summary-footer{font-size:8px}
+@media(max-width:760px){.proxy-protocol-summary-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.proxy-protocol-summary-grid{grid-template-columns:1fr;padding:12px}.proxy-protocol-summary-card{padding:13px}}
