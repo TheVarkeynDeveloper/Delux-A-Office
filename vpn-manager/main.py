@@ -320,8 +320,11 @@ def list_peers(owner_id: str = Query(min_length=8, max_length=64), authorization
 def create_peer(body: CreatePeer, authorization: str | None = Header(default=None)):
     _authorize(authorization)
     _require_interface()
-    if not ENDPOINT or not re.fullmatch(r"[A-Za-z0-9.-]+:[0-9]{1,5}", ENDPOINT):
-        raise HTTPException(status_code=503, detail="VPN sunucu adresi ve UDP portu yapılandırılmamış.")
+    endpoint_match = re.fullmatch(r"([A-Za-z0-9.-]+):([0-9]{1,5})", ENDPOINT)
+    if not endpoint_match or not 1 <= int(endpoint_match.group(2)) <= 65535:
+        raise HTTPException(status_code=503, detail="VPN sunucu adresi ve geçerli UDP portu yapılandırılmamış.")
+    if body.region_id and body.region_id != REGION_ID:
+        raise HTTPException(status_code=400, detail="Seçilen VPN konumu bu sunucuda bulunmuyor.")
     owner = _owner_uuid(body.owner_id)
     with LOCK:
         conn = _db()
@@ -427,7 +430,23 @@ def delete_peer(peer_id: str, owner_id: str = Query(min_length=8, max_length=64)
         try:
             conn.execute("DELETE FROM peers WHERE id=? AND owner_id=?", (row["id"], _owner_uuid(owner_id)))
             conn.commit()
-            _persist_config()
+            try:
+                _persist_config()
+            except HTTPException:
+                conn.execute(
+                    """INSERT OR REPLACE INTO peers(id,owner_id,name,platform,ipv4,ipv6,public_key,preshared_key,created_at,enabled)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (row["id"], row["owner_id"], row["name"], row["platform"], row["ipv4"], row["ipv6"],
+                     row["public_key"], row["preshared_key"], row["created_at"], row["enabled"]),
+                )
+                conn.commit()
+                psk_path = PROFILE_DIR / (row["id"] + ".psk")
+                _run([
+                    "wg", "set", INTERFACE, "peer", row["public_key"],
+                    "preshared-key", str(psk_path),
+                    "allowed-ips", f"{row['ipv4']}/32,{row['ipv6']}/128",
+                ])
+                raise
         finally:
             conn.close()
         for suffix in (".key", ".conf", ".psk"):
