@@ -69,11 +69,12 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 - The frontend uses a restrictive Content Security Policy and a strict referrer policy. Static-site response headers such as `X-Frame-Options` and `Strict-Transport-Security` must also be configured in the Render Static Site dashboard.
 
 
-## DELUX GAME LAB
-- Prompt tabanlı, şema ile sınırlandırılmış tarayıcı oyunu üretimi.
-- Oyunlar uygulamanın sabit Canvas motorunda çalışır; kullanıcı girdisi JavaScript olarak değerlendirilmez.
-- Projeler giriş yapan kullanıcının hesabına Postgres'te kaydedilir.
-- Gerçek AI üretimi için API servisinde `GAME_AI_API_KEY` (isteğe bağlı `GAME_AI_BASE_URL` ve `GAME_AI_MODEL`) tanımlanır. Anahtar yoksa oynanabilir yerel şablon motoru kullanılır ve arayüz bunu açıkça belirtir.
+## DELUX GAME ARENA
+- Yalnızca 2D oyun üretir; AI çıktısı Phaser 3.90 Canvas renderer veya yerel 2D Canvas ile sınırlandırılır.
+- Oyun üretimi sırasında modelden gelen gerçek HTML/JavaScript kaynak kodu SSE üzerinden terminal görünümüne aktarılır; sahte kod akışı veya yerel şablon fallback'i yoktur.
+- AI oyun üretimi için API servisinde `GAME_AI_API_KEY` zorunludur; isteğe bağlı `GAME_AI_BASE_URL` ve `GAME_AI_MODEL` ile OpenAI uyumlu sağlayıcı seçilebilir.
+- Oyun projeleri kullanıcı hesabına Postgres'te kaydedilir. ZIP dışa aktarma gerçek `index.html`, `src/game.js`, `src/style.css`, `game-config.json` ve `README.md` dosyalarını üretir.
+- Üretilen oyunlar ağ erişimi kapalı, izole iframe sandbox içinde çalışır. Phaser CDN betiği için oyun önizlemesinde yalnızca jsDelivr izinlidir.
 
 
 ## Proxy Monitor UI

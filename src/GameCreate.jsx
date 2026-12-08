@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Code2,
-  Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus,
+  Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus, Terminal,
   RefreshCw, Save, ShieldCheck, Trash2, Trophy, Sparkles, X, Zap
 } from "lucide-react";
 import "./game-create.css";
 
 const TEMPLATES = [
-  { id: "runner", name: "NEON RUNNER", kind: "runner", desc: "Hızlı refleks, engeller ve skor yarışı", prompt: "Neon ışıklı fütüristik bir şehirde geçen, karakterin zıplayarak engellerden kaçtığı ve enerji küreleri topladığı akıcı bir sonsuz koşu oyunu oluştur." },
-  { id: "platformer", name: "CYBER PLATFORM", kind: "platformer", desc: "Platformlar, zıplama ve keşif", prompt: "Robot karakterli, neon ormanda platformların üzerinde ilerlediğim, kristal topladığım ve çıkış portalına ulaştığım bir platform oyunu oluştur." },
-  { id: "topdown", name: "NEON ADVENTURE", kind: "topdown", desc: "Keşif, görev ve düşmanlardan kaçış", prompt: "Yukarıdan görünümlü neon bir şehir macerası oluştur. Haritada dolaşıp enerji kristalleri toplayayım ve beni takip eden robotlardan kaçayım." },
-  { id: "breakout", name: "BLOCK BREAKER", kind: "breakout", desc: "Klasik blok kırma, modern neon görünüm", prompt: "Uzay temalı neon bir blok kırma oyunu oluştur. Topu hareketli platformla sektirip bütün enerji bloklarını temizleyeyim." },
-  { id: "slicer", name: "SLICE MASTER", kind: "slicer", desc: "Ekmek ve meyveleri kaydırarak dilimle, kombo yap", prompt: "Neon temalı ekmek dilimleme oyunu yap. Farklı ekmekler ekranda havaya fırlasın. Fare veya parmakla üzerlerinden kaydırınca dilimlensin. Dilimleme animasyonu, parçacıklar, kombo, puan, seviye ve giderek artan hız olsun." },
-  { id: "dragon", name: "DRAGON FLIGHT", kind: "custom", desc: "3D ejderha uçuşu ve kristal avı", prompt: "Gerçek 3D bir ejderha uçurma oyunu oluştur. Ejderhanın kanat çırpma animasyonu, dağlar ve kalelerle dolu fantastik bir dünya, kristal toplama, kayalardan kaçma, hızlanma, alev yeteneği, skor ve can sistemi olsun. Klavye ve dokunmatik kontroller çalışsın." }
+  { id: "platformer", name: "2D PLATFORMER", kind: "platformer", desc: "Bölümler, zıplama ve keşif", prompt: "Akıcı kontrollere, özgün karakter animasyonlarına, farklı düşmanlara, hareketli platformlara, gizli alanlara, toplanabilir eşyalara, bölüm sonu kapısına ve üç farklı seviyeye sahip bir 2D platform macerası oluştur." },
+  { id: "topdown", name: "2D OPEN WORLD", kind: "topdown", desc: "Yukarıdan görünüm, şehir ve görevler", prompt: "Yukarıdan görünümlü 2D açık dünya şehir oyunu oluştur. Yürünebilir sokaklar, binalar, NPC karakterler, görevler, araçlar, para, envanter, mini harita ve keşfedilebilir bölgeler olsun." },
+  { id: "rpg", name: "2D RPG QUEST", kind: "custom", desc: "Karakter gelişimi ve görev zinciri", prompt: "Karakter oluşturma, diyaloglar, görev zinciri, envanter, ekipman, seviye ve yetenek sistemi, düşmanlar, boss savaşı ve kaydedilebilir ilerleme içeren kapsamlı bir 2D RPG oyunu oluştur." },
+  { id: "racing", name: "2D STREET RACE", kind: "custom", desc: "Araç fiziği ve pist yarışı", prompt: "Yukarıdan görünümlü 2D sokak yarışı oluştur. Direksiyon hissi, hızlanma, fren, nitro, rakip araç yapay zekâsı, tur sistemi, farklı pistler, yarış sıralaması ve araç seçimi olsun." },
+  { id: "shooter", name: "2D ARENA", kind: "custom", desc: "Dalgalar, silahlar ve hayatta kalma", prompt: "2D yukarıdan görünümlü arena hayatta kalma oyunu oluştur. Oyuncu hareketi, farklı düşman dalgaları, mermi çarpışmaları, silah yükseltmeleri, can, skor, bölüm ve boss sistemi olsun." },
+  { id: "puzzle", name: "2D PUZZLE LAB", kind: "custom", desc: "Mantık, fizik ve bölüm tasarımı", prompt: "Özgün mekaniklere sahip 2D fizik bulmaca oyunu oluştur. Birden fazla bölüm, etkileşimli nesneler, hareketli engeller, bölüm hedefleri, ipucu sistemi ve yıldızlı puanlama olsun." }
 ];
 
 const KIND_NAMES = {
@@ -25,7 +25,7 @@ const KIND_NAMES = {
 };
 
 function createSandboxDocument(source) {
-  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.babylonjs.com https://cdn.jsdelivr.net https://unpkg.com; style-src \'unsafe-inline\' https://cdn.jsdelivr.net; img-src data: blob: https://cdn.jsdelivr.net; font-src data: https://cdn.jsdelivr.net; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
+  const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
   const bridge = '<script>(function(){window.addEventListener("message",function(event){var data=event.data||{};if(data.channel==="delux-game-lab"&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
   const html = String(source || "").trim();
   if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + policy + bridge);
@@ -36,7 +36,7 @@ function requestHeaders() {
   return { "Content-Type": "application/json", "Accept": "application/json" };
 }
 
-async function consumeGameStream(response, onProgress) {
+async function consumeGameStream(response, onProgress, onCode) {
   if (!response.body) throw new Error("Sunucu canlı oyun akışını başlatamadı.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -49,6 +49,7 @@ async function consumeGameStream(response, onProgress) {
     try { event = JSON.parse(dataLine.slice(5).trim()); }
     catch { throw new Error("Oyun üretim sunucusundan geçersiz yanıt geldi."); }
     if (event.type === "progress") onProgress?.(event);
+    else if (event.type === "code" && typeof event.chunk === "string") onCode?.(event.chunk);
     else if (event.type === "result") result = event;
     else if (event.type === "error") throw new Error(event.message || "Oyun oluşturulamadı.");
   };
@@ -102,6 +103,7 @@ export default function GameCreate({ apiBase, notify }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("İSTEK ANALİZ EDİLİYOR");
+  const [terminalCode, setTerminalCode] = useState("");
   const [aiStatus, setAiStatus] = useState("idle");
   const [aiMessage, setAiMessage] = useState("");
   const [playing, setPlaying] = useState(true);
@@ -110,6 +112,7 @@ export default function GameCreate({ apiBase, notify }) {
   const [gameResult, setGameResult] = useState("");
   const [showProjects, setShowProjects] = useState(false);
   const canvasWrap = useRef(null);
+  const terminalOutputRef = useRef(null);
   const inputRef = useRef({});
 
   useEffect(() => {
@@ -138,6 +141,11 @@ export default function GameCreate({ apiBase, notify }) {
 
   useEffect(() => { refreshProjects(); }, [apiBase]);
 
+  useEffect(() => {
+    const output = terminalOutputRef.current;
+    if (output) output.scrollTop = output.scrollHeight;
+  }, [terminalCode]);
+
   const generateGame = async (event) => {
     event?.preventDefault();
     const cleanPrompt = prompt.trim();
@@ -148,6 +156,7 @@ export default function GameCreate({ apiBase, notify }) {
     setBusy(true);
     setProgress(1);
     setStage("İSTEK ANALİZ EDİLİYOR");
+    setTerminalCode("");
     setGameResult("");
     try {
       const response = await fetch(apiBase + "/api/v1/game-lab/generate", {
@@ -161,10 +170,14 @@ export default function GameCreate({ apiBase, notify }) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.detail || "Oyun üretim isteği tamamlanamadı.");
       }
-      const data = await consumeGameStream(response, eventData => {
-        setProgress(Math.max(1, Math.min(100, Number(eventData.progress) || 1)));
-        setStage(eventData.stage || "OYUN OLUŞTURULUYOR");
-      });
+      const data = await consumeGameStream(
+        response,
+        eventData => {
+          setProgress(Math.max(1, Math.min(100, Number(eventData.progress) || 1)));
+          setStage(eventData.stage || "2D OYUN OLUŞTURULUYOR");
+        },
+        chunk => setTerminalCode(current => current + chunk)
+      );
       setProgress(100);
       setStage("OYUNUN HAZIR");
       setSpec(data.spec);
@@ -194,9 +207,9 @@ export default function GameCreate({ apiBase, notify }) {
   };
 
   const saveProject = async () => {
-    if (!spec) return;
+    if (!spec) return null;
     try {
-      const title = (spec.title || "Yeni Oyun").slice(0, 80);
+      const title = (spec.title || "Yeni 2D Oyun").slice(0, 80);
       const data = await apiRequest(apiBase + "/api/v1/game-lab/projects", {
         method: "POST",
         headers: requestHeaders(),
@@ -204,9 +217,11 @@ export default function GameCreate({ apiBase, notify }) {
       });
       setProjectId(data.project.id);
       await refreshProjects();
-      notify("Oyun projen hesabına kaydedildi.");
+      notify("Gerçek 2D kaynak kodları hesabına kaydedildi.");
+      return data.project.id;
     } catch (error) {
       notify(error.message || "Proje kaydedilemedi.");
+      return null;
     }
   };
 
@@ -238,36 +253,32 @@ export default function GameCreate({ apiBase, notify }) {
     }
   };
 
-  const exportProject = () => {
+  const exportProject = async () => {
     if (!spec) return;
-    if (spec.runtime === "generated" && spec.html) {
-      const blob = new Blob([spec.html], { type: "text/html;charset=utf-8" });
+    const savedId = await saveProject();
+    if (!savedId) return;
+    try {
+      const response = await fetch(apiBase + "/api/v1/game-lab/projects/" + encodeURIComponent(savedId) + "/export", {
+        credentials: "include",
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Proje ZIP paketi oluşturulamadı.");
+      }
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = (spec.title || "delux-game").toLocaleLowerCase("tr-TR").replace(/[^a-z0-9]+/g, "-") + ".html";
+      anchor.download = (spec.title || "delux-2d-game").toLocaleLowerCase("tr-TR").replace(/[^a-z0-9]+/g, "-") + ".zip";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
-      return;
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      notify("Gerçek oyun kaynak dosyaları ZIP olarak indirildi.");
+    } catch (error) {
+      notify(error.message || "ZIP dışa aktarma başarısız.");
     }
-    const bundle = {
-      app: "DELUX GAME LAB",
-      version: 1,
-      exported_at: new Date().toISOString(),
-      prompt,
-      game: spec
-    };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = (spec.title || "delux-game").toLocaleLowerCase("tr-TR").replace(/[^a-z0-9]+/g, "-") + ".json";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
   };
 
   const restart = () => {
@@ -298,7 +309,7 @@ export default function GameCreate({ apiBase, notify }) {
         <p>OYUN GELİŞTİRME STÜDYOSU BAŞLATILIYOR</p>
         <div className="game-boot-percent">{boot}<small>%</small></div>
         <div className="game-boot-track"><span style={{ width: boot + "%" }}/></div>
-        <div className="game-boot-footer"><span>CANVAS ENGINE</span><span>PROJECT VAULT</span><span>AI PIPELINE</span></div>
+        <div className="game-boot-footer"><span>PHASER 2D ENGINE</span><span>PROJECT VAULT</span><span>AI PIPELINE</span></div>
       </section>
     );
   }
@@ -308,10 +319,10 @@ export default function GameCreate({ apiBase, notify }) {
       <header className="game-lab-hero">
         <div className="game-lab-hero-glow"/>
         <div className="game-lab-hero-copy">
-          <div className="game-lab-eyebrow"><span/> DELUX INTERACTIVE / CREATOR DIVISION</div>
+          <div className="game-lab-eyebrow"><span/> DELUX INTERACTIVE / 2D CREATOR DIVISION</div>
           <h1>GAME <em>CREATE</em></h1>
           <p>Fikrini yaz. Oyununu oluştur. Tarayıcıda hemen oyna.</p>
-          <div className="game-lab-hero-tags"><span><Sparkles size={13}/> PROMPT TO GAME</span><span><ShieldCheck size={13}/> GÜVENLİ OYUN MOTORU</span><span><Zap size={13}/> ANINDA ÖNİZLEME</span></div>
+          <div className="game-lab-hero-tags"><span><Sparkles size={13}/> PROMPT TO GAME</span><span><ShieldCheck size={13}/> 2D OYUN MOTORU</span><span><Zap size={13}/> ANINDA ÖNİZLEME</span></div>
         </div>
         <div className="game-lab-hero-emblem"><div><Gamepad2 size={43}/></div><span>DLX / PLAY</span></div>
       </header>
@@ -320,7 +331,7 @@ export default function GameCreate({ apiBase, notify }) {
         <div className="game-lab-toolbar-left"><span className="game-lab-live-dot"/><b>STUDIO ONLINE</b><i/> <span>PROJE ALANI</span></div>
         <div className="game-lab-toolbar-actions">
           <button className="game-lab-ghost-btn" onClick={() => setShowProjects(value => !value)}><FolderOpen size={15}/> PROJELERİM <b>{projects.length}</b></button>
-          <span className="game-lab-toolbar-version">AI GAME ENGINE / V2</span>
+          <span className="game-lab-toolbar-version">2D GAME ENGINE / PHASER</span>
         </div>
       </div>
 
@@ -369,14 +380,27 @@ export default function GameCreate({ apiBase, notify }) {
 
         <main className="game-stage-panel">
           {busy ? (
-            <div className="game-generation-screen">
-              <div className="game-generation-rings"><div/><div/><div/><Gamepad2 size={36}/></div>
-              <span className="game-generation-kicker">DELUX CREATION CORE</span>
-              <h2>OYUNUN <em>HAZIRLANIYOR</em></h2>
-              <p>Oyun fikri işleniyor, mekanikler kuruluyor ve oynanabilir sahne hazırlanıyor.</p>
+            <div className="game-generation-screen game-live-terminal">
+              <div className="game-terminal-window">
+                <div className="game-terminal-titlebar">
+                  <div className="game-terminal-lights"><i/><i/><i/></div>
+                  <b><Terminal size={13}/> DELUX BUILD TERMINAL</b>
+                  <span>LIVE SOURCE STREAM</span>
+                </div>
+                <div className="game-terminal-command"><span>DELUX</span> <b>~/game-arena</b> $ ai-build --target 2d</div>
+                <div className="game-terminal-status"><span className="game-terminal-pulse"/> {stage} <strong>{progress}%</strong></div>
+                <div className="game-terminal-output" ref={terminalOutputRef}>
+                  <pre>{terminalCode}</pre>
+                  {!terminalCode && <div className="game-terminal-wait">AI kaynak kodu akışı bekleniyor…</div>}
+                </div>
+                <div className="game-terminal-footer">
+                  <span><i/> GERÇEK AI KAYNAK KODU</span>
+                  <span>2D CANVAS / PHASER</span>
+                  <span>{terminalCode.length.toLocaleString("tr-TR")} KARAKTER</span>
+                </div>
+              </div>
               <div className="game-generation-progress-label"><span>{stage}</span><b>{progress}%</b></div>
               <div className="game-generation-track"><span style={{ width: progress + "%" }}/></div>
-              <div className="game-generation-steps"><span className={progress >= 15 ? "done" : ""}>ANALİZ</span><i/><span className={progress >= 48 ? "done" : ""}>TASARIM</span><i/><span className={progress >= 80 ? "done" : ""}>BUILD</span></div>
             </div>
           ) : spec ? (
             <>
@@ -385,7 +409,7 @@ export default function GameCreate({ apiBase, notify }) {
                 <div className="game-stage-actions">
                   <button title="Yeniden başlat" onClick={restart}><RefreshCw size={16}/></button>
                   <button title={playing ? "Duraklat" : "Oyna"} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>
-                  <button title="JSON olarak dışa aktar" onClick={exportProject}><Download size={16}/></button>
+                  <button title="Gerçek kaynak kodlarını ZIP olarak indir" onClick={exportProject}><Download size={16}/></button>
                   <button title="Tam ekran" onClick={toggleFullscreen}><Maximize2 size={16}/></button>
                 </div>
               </div>
@@ -418,12 +442,12 @@ export default function GameCreate({ apiBase, notify }) {
               <h2>HAYAL ET.<br/><em>OYUNUNU OLUŞTUR.</em></h2>
               <p>Soldaki alana oyun fikrini yaz veya hazır şablonlardan birini seç. Oynanabilir önizlemen burada açılacak.</p>
               <div className="game-empty-feature-row"><span><Code2 size={15}/> PROMPT BUILDER</span><span><Play size={15}/> BROWSER PLAY</span><span><Save size={15}/> CLOUD SAVE</span></div>
-              <div className="game-empty-bottom"><i/> DELUX GAME ENGINE <b>·</b> READY FOR CREATION</div>
+              <div className="game-empty-bottom"><i/> DELUX 2D ENGINE <b>·</b> READY FOR CREATION</div>
             </div>
           )}
         </main>
       </div>
-      <footer className="game-lab-footer"><span>DELUX GAME LAB <b>V1.0</b></span><span>BUILT FOR CREATORS <i>·</i> PLAY SAFE <i>·</i> CREATE MORE</span></footer>
+      <footer className="game-lab-footer"><span>DELUX GAME ARENA <b>2D ENGINE</b></span><span>BUILT FOR CREATORS <i>·</i> PLAY SAFE <i>·</i> CREATE MORE</span></footer>
     </section>
   );
 }

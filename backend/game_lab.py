@@ -1,11 +1,13 @@
-"""Delux Game Lab: safe schema-driven browser game generation and project storage."""
+"""Delux Game Lab: real AI-generated 2D games, streaming source code and project exports."""
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
 import time
+import zipfile
 from collections import defaultdict, deque
 from uuid import UUID, uuid4
 
@@ -15,24 +17,11 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth import current_user, _db, _check_origin
-from backend.game_runtime import dragon_flight_html, normalize_generated_html
+from backend.game_runtime import normalize_generated_html
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
-GAME_KINDS = {"runner", "platformer", "topdown", "breakout", "slicer", "custom"}
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
-
-class GameAICreditsRequired(Exception):
-    pass
-
-KIND_LABELS = {
-    "runner": "NEON RUNNER",
-    "platformer": "NEON PLATFORMER",
-    "topdown": "NEON ADVENTURE",
-    "breakout": "NEON BREAKER",
-    "slicer": "NEON SLICER",
-    "custom": "AI CUSTOM GAME",
-}
 
 
 async def init_game_lab() -> None:
@@ -75,153 +64,33 @@ def _clean_text(value: object, fallback: str, limit: int) -> str:
     return cleaned[:limit] or fallback
 
 
-def _safe_color(value: object, fallback: str) -> str:
-    if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-        return value.lower()
-    return fallback
-
-
-def _normalize_spec(raw: object, prompt: str) -> dict:
+def _normalise_spec(raw: object, prompt: str) -> dict:
     if not isinstance(raw, dict):
-        raw = {}
-    raw_kind = raw.get("kind")
-    kind = raw_kind if isinstance(raw_kind, str) and raw_kind in GAME_KINDS else "runner"
-    defaults = {
-        "title": KIND_LABELS[kind],
-        "subtitle": "DELUX GAME LAB tarafından hazırlanan oynanabilir prototip",
-        "world": "Neon şehir",
-        "mission": "Engellerden kaç, enerji kürelerini topla ve rekorunu kır.",
-        "difficulty": "normal",
-        "player_color": "#00e5f5",
-        "accent_color": "#5ce1ff",
-        "background_color": "#090d18",
-        "target_score": 30,
+        raise ValueError("AI oyun verisi geçersiz.")
+    html = normalize_generated_html(raw.get("html"))
+    if not html:
+        raise ValueError("Gerçek oyun kaynak kodu üretilmedi.")
+    title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+    title = re.sub(r"<[^>]+>", "", title_match.group(1)).strip() if title_match else ""
+    engine = "phaser" if re.search(r"Phaser", html, re.I) else "canvas"
+    return {
+        "kind": "custom",
+        "title": _clean_text(raw.get("title") or title, "Yeni 2D Oyun", 48),
+        "subtitle": "AI tarafından bu isteğe özel oluşturulmuş 2D oyun",
+        "world": _clean_text(raw.get("world"), "2D OYUN DÜNYASI", 40),
+        "mission": _clean_text(raw.get("mission") or prompt, prompt, 180),
+        "difficulty": raw.get("difficulty") if raw.get("difficulty") in {"easy", "normal", "hard"} else "normal",
+        "player_color": raw.get("player_color") if isinstance(raw.get("player_color"), str) else "#00e5f5",
+        "accent_color": raw.get("accent_color") if isinstance(raw.get("accent_color"), str) else "#5ce1ff",
+        "background_color": raw.get("background_color") if isinstance(raw.get("background_color"), str) else "#080d18",
+        "target_score": 0,
         "speed": 5,
-        "schema_version": 1,
-        "kind": kind,
+        "schema_version": 3,
+        "engine": engine,
+        "runtime": "generated",
+        "html": html,
     }
-    result = {**defaults, **raw}
-    result["kind"] = kind
-    result["title"] = _clean_text(result.get("title"), defaults["title"], 48)
-    result["subtitle"] = _clean_text(result.get("subtitle"), defaults["subtitle"], 100)
-    result["world"] = _clean_text(result.get("world"), defaults["world"], 40)
-    result["mission"] = _clean_text(result.get("mission"), defaults["mission"], 180)
-    difficulty = result.get("difficulty")
-    result["difficulty"] = difficulty if isinstance(difficulty, str) and difficulty in {"easy", "normal", "hard"} else "normal"
-    result["player_color"] = _safe_color(result.get("player_color"), defaults["player_color"])
-    result["accent_color"] = _safe_color(result.get("accent_color"), defaults["accent_color"])
-    result["background_color"] = _safe_color(result.get("background_color"), defaults["background_color"])
-    try:
-        result["target_score"] = max(10, min(100, int(result.get("target_score", 30))))
-    except (TypeError, ValueError):
-        result["target_score"] = 30
-    try:
-        result["speed"] = max(3, min(9, int(result.get("speed", 5))))
-    except (TypeError, ValueError):
-        result["speed"] = 5
-    generated_html = normalize_generated_html(raw.get("html"))
-    if generated_html:
-        result["kind"] = "custom"
-        result["runtime"] = "generated"
-        engine = result.get("engine")
-        result["engine"] = engine if engine in {"babylonjs", "phaser", "canvas"} else "canvas"
-        result["html"] = generated_html
-    else:
-        result["runtime"] = "canvas"
-        result["engine"] = "canvas"
-        result["html"] = ""
-    result["schema_version"] = 2
-    return result
 
-
-def _local_spec(prompt: str) -> dict:
-    """Prompt-aware offline builder. Keeps output inside the fixed, safe Canvas engine."""
-    normalized = prompt.casefold()
-    flying = any(word in normalized for word in (
-        "ejderha", "dragon", "uçurma", "uçan ejder", "gökyüzünde uç",
-        "uçuş oyunu", "dragon flight", "flying dragon"
-    ))
-    if flying:
-        return _normalize_spec({
-            "kind": "custom",
-            "title": "EJDERHA UÇUŞU",
-            "subtitle": "3D fantastik uçuş macerası",
-            "world": "EFSANE DİYARLAR",
-            "mission": "Ejderhanı gökyüzünde yönlendir, kristalleri topla, kayalardan kaç ve uçuş rekorunu yükselt.",
-            "difficulty": "normal",
-            "player_color": "#9b74ff",
-            "accent_color": "#55efff",
-            "background_color": "#080d24",
-            "target_score": 45,
-            "speed": 6,
-            "engine": "babylonjs",
-            "html": dragon_flight_html(),
-        }, prompt)
-    bread = any(word in normalized for word in ("ekmek", "somun", "baget", "bread", "fırın", "firin"))
-    fruit = any(word in normalized for word in ("meyve", "karpuz", "elma", "portakal", "fruit"))
-    slicing = bread or fruit or any(word in normalized for word in ("dilimle", "dilimleme", "kesme oyunu", "slice", "slicer"))
-
-    if slicing:
-        kind = "slicer"
-    elif any(word in normalized for word in ("platform", "zıpla", "zıplama", "platformer")):
-        kind = "platformer"
-    elif any(word in normalized for word in ("tuğla", "brick", "blok kır", "breakout")):
-        kind = "breakout"
-    elif any(word in normalized for word in ("şehir", "açık dünya", "macera", "zombi", "araba", "keşfet", "labirent", "maze")):
-        kind = "topdown"
-    else:
-        kind = "runner"
-
-    if bread:
-        colors = ("#f5b65c", "#ffe08a", "#1b100b")
-        world = "NEON FIRIN"
-        title = "EKMEK DİLİMLEME USTASI"
-        mission = "Havaya fırlayan ekmekleri fareyle veya parmağınla kaydırarak dilimle. Kombo yap, puanını yükselt ve beş ekmeği kaçırmadan rekor kır."
-    elif fruit:
-        colors = ("#fb7185", "#a3e635", "#130d1b")
-        world = "MEYVE LABORATUVARI"
-        title = "MEYVE DİLİMLEME USTASI"
-        mission = "Havaya fırlayan meyveleri kaydırarak dilimle, art arda kesişlerle kombo yap ve rekorunu kır."
-    elif any(word in normalized for word in ("uzay", "space", "galaksi")):
-        colors = ("#67e8f9", "#c084fc", "#070b20")
-        world = "GALAKTİK İSTASYON"
-        title = KIND_LABELS[kind]
-        mission = "Enerji parçalarını topla, engellerden kaç ve bölüm hedefini tamamla."
-    elif any(word in normalized for word in ("orman", "forest", "doğa")):
-        colors = ("#a3e635", "#facc15", "#07150f")
-        world = "NEON ORMAN"
-        title = KIND_LABELS[kind]
-        mission = "Ormanı keşfet, kristalleri topla ve çıkış portalına ulaş."
-    elif any(word in normalized for word in ("buz", "ice", "kar")):
-        colors = ("#7dd3fc", "#e0f2fe", "#071421")
-        world = "BUZ GEZEGENİ"
-        title = KIND_LABELS[kind]
-        mission = "Buz dünyasında ilerle, enerji kristallerini topla ve engelleri aş."
-    else:
-        colors = ("#00ddeb", "#8bfbff", "#07131b")
-        world = "NEON ŞEHİR"
-        title = KIND_LABELS[kind]
-        mission = {
-            "runner": "Engellerden sıyrıl, enerji kürelerini topla ve en yüksek skora ulaş.",
-            "platformer": "Platformlarda ilerle, enerji kristallerini topla ve çıkış portalına ulaş.",
-            "topdown": "Haritayı keşfet, enerji kristallerini topla ve devriye botlarından uzak dur.",
-            "breakout": "Topu platformla sektir, blokları temizle ve tüm seviyeyi tamamla.",
-            "slicer": "Hedefleri kaydırarak dilimle, kombo yap ve rekorunu kır.",
-        }[kind]
-
-    return _normalize_spec({
-        "kind": kind,
-        "title": title,
-        "subtitle": "İsteğine göre düzenlenmiş oynanabilir oyun",
-        "world": world,
-        "mission": mission,
-        "difficulty": "normal",
-        "player_color": colors[0],
-        "accent_color": colors[1],
-        "background_color": colors[2],
-        "target_score": 35,
-        "speed": 5,
-    }, prompt)
 
 async def _limit_generation(user_id: str) -> None:
     now = time.monotonic()
@@ -234,55 +103,59 @@ async def _limit_generation(user_id: str) -> None:
         bucket.append(now)
 
 
-async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
+async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
     api_key = os.getenv("GAME_AI_API_KEY", "").strip()
     if not api_key:
-        return None
+        raise HTTPException(
+            status_code=503,
+            detail="Gerçek oyun üretimi için sunucuda GAME_AI_API_KEY yapılandırılmalı. Hazır şablonla sahte üretim yapılmadı.",
+        )
 
     base_url = os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
     model = os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip()
     if not base_url.startswith("https://") or not model:
         raise HTTPException(status_code=503, detail="Game Lab AI servis yapılandırması geçersiz.")
 
-    async def report(percent: int, stage: str) -> None:
+    async def report(percent: int, stage: str, code_chunk: str | None = None) -> None:
         if progress_callback:
-            await progress_callback(percent, stage)
+            await progress_callback(percent, stage, code_chunk)
 
     system_prompt = (
-        "You are Delux Game Lab's senior browser-game engineer. Build the user's exact game idea "
-        "as a complete, playable browser game. This is implementation, not a game description "
-        "and not a selection from a fixed template list. Return exactly one valid JSON object; "
-        "no markdown fences. JSON fields: title, kind, subtitle, world, mission, difficulty, "
-        "player_color, accent_color, background_color, target_score, speed, engine, html. "
-        "Always set kind to custom. Put the COMPLETE standalone HTML document in html. "
-        "For true 3D games use Babylon.js via https://cdn.babylonjs.com/babylon.js and set "
-        "engine=babylonjs. For 2D games use Phaser 3.90 via "
-        "https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js or native Canvas. "
-        "Implement the exact requested characters, world, objectives, perspective, game rules "
-        "and mechanics. Do not replace the requested game with a generic runner or reskinned demo. "
-        "Every game needs a responsive 16:9 play area, an actual update/render loop, keyboard "
-        "and touch controls, score/objective feedback, challenge/collision logic, start/restart, "
-        "pause/resume and a win/game-over state. Prefer procedural models and effects over "
-        "downloaded assets; make the experience polished and immediately playable. "
-        "The HTML must expose window.DELUX_GAME_CONTROL(action) and support pause, resume, restart. "
-        "Send score updates with parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
-        "and game end with type:'gameover' plus a short message. "
-        "SECURITY: no nested iframe, object, embed, form, external navigation, tracking, analytics, "
-        "cookies, localStorage, service worker, fetch, XMLHttpRequest, WebSocket, EventSource, eval, "
-        "Function, dynamic script loading or other network calls. The only allowed external script "
-        "hosts are cdn.babylonjs.com, cdn.jsdelivr.net and unpkg.com. No external model/image assets. "
-        "All UI text must be Turkish. HTML must be a complete document containing a canvas and a "
-        "working game script. Self-check syntax and actual play controls before returning. "
-        "JSON schema: {title:string,kind:'custom',engine:'babylonjs'|'phaser'|'canvas',subtitle:string,"
-        "world:string,mission:string,difficulty:'easy'|'normal'|'hard',player_color:'#RRGGBB',"
-        "accent_color:'#RRGGBB',background_color:'#RRGGBB',target_score:integer,speed:integer,html:string}."
+        "You are DELUX GAME ARENA, a senior 2D browser-game engineering agent. "
+        "Implement the user's actual game request as a complete, playable 2D game. "
+        "Output ONLY one complete standalone HTML document, with no markdown fences, "
+        "no explanations, and no JSON wrapper. The HTML must include a canvas, all required "
+        "CSS, and the actual JavaScript game source. Use Phaser 3.90 from "
+        "https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js when useful, "
+        "configured with Phaser.CANVAS (never WebGL), or use the native 2D Canvas API. "
+        "STRICTLY 2D ONLY: no 3D, no Babylon.js, no Three.js, no WebGL, no WebGPU, "
+        "no 3D camera, no 3D models. If the user describes a 3D game, adapt its idea "
+        "to a proper side-view or top-down 2D version instead of generating 3D. "
+        "Do not choose or reskin a generic template. Implement the specific world, "
+        "player, enemies, objects, UI, rules, objectives, progression and mechanics "
+        "the user described. Use procedural 2D art (Canvas shapes, gradients, particles, "
+        "sprite-like drawings) rather than placeholder rectangles when possible. "
+        "The game must have a real update/render loop, collisions, responsive scaling, "
+        "keyboard and touch controls, visible instructions, start/restart, pause/resume, "
+        "score/objective feedback, and a meaningful win or game-over condition. "
+        "Expose window.DELUX_GAME_CONTROL(action) supporting pause, resume, restart. "
+        "Send score updates using parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
+        "and game completion using type:'gameover' and a short Turkish message. "
+        "All game UI text must be Turkish. The page must work in an isolated iframe. "
+        "SECURITY: do not create forms, iframe/object/embed elements, cookies, localStorage, "
+        "service workers, fetch/XHR, WebSocket, EventSource, dynamic script loading, eval, "
+        "Function constructor, external navigation, analytics, or any network calls. "
+        "The only external script allowed is the Phaser 3.90 file on cdn.jsdelivr.net above. "
+        "Do not load external images, fonts, audio, models or other assets. Keep all assets "
+        "procedural or embedded as data. Include a title, a visible canvas, and a working "
+        "script. Before returning, inspect syntax and controls. Do not claim unimplemented features."
     )
-    timeout = aiohttp.ClientTimeout(total=180, connect=10, sock_read=150)
+    timeout = aiohttp.ClientTimeout(total=240, connect=12, sock_read=210)
     headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     payload = {
         "model": model,
-        "temperature": 0.65,
-        "max_tokens": 16000,
+        "temperature": 0.55,
+        "max_tokens": 24000,
         "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
@@ -291,23 +164,18 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
     }
 
     try:
-        await report(16, "YAPAY ZEKÂ SERVİSİNE BAĞLANILIYOR")
+        await report(12, "AI OYUN MİMARİSİ HAZIRLANIYOR")
         async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
             async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
                 if response.status >= 400:
                     data = await response.json(content_type=None)
                     error_data = data.get("error", {}) if isinstance(data, dict) else {}
-                    unavailable_reason = data.get("unavailable_reason") if isinstance(data, dict) else None
-                    if not unavailable_reason and isinstance(error_data, dict):
-                        unavailable_reason = error_data.get("unavailable_reason")
-                    if response.status == 403 and unavailable_reason == "paid_plan_required":
-                        raise GameAICreditsRequired()
                     detail = error_data.get("message", "AI sağlayıcısı isteği reddetti.") if isinstance(error_data, dict) else "AI sağlayıcısı isteği reddetti."
                     raise HTTPException(status_code=502, detail=_clean_text(detail, "AI üretimi başarısız.", 180))
 
                 content_parts: list[str] = []
-                last_reported = 16
-                await report(22, "PROMPT YAPAY ZEKÂ TARAFINDAN İŞLENİYOR")
+                last_reported = 12
+                await report(18, "GERÇEK OYUN KAYNAK KODU ÜRETİLİYOR")
                 while True:
                     raw_line = await response.content.readline()
                     if not raw_line:
@@ -316,10 +184,10 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                     if not line.startswith("data:"):
                         continue
                     data_line = line[5:].strip()
-                    if not data_line or data_line == "[DONE]":
-                        if data_line == "[DONE]":
-                            break
+                    if not data_line:
                         continue
+                    if data_line == "[DONE]":
+                        break
                     try:
                         packet = json.loads(data_line)
                     except json.JSONDecodeError:
@@ -334,31 +202,22 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict | None:
                     if isinstance(piece, str) and piece:
                         content_parts.append(piece)
                         char_count = sum(len(part) for part in content_parts)
-                        percent = min(88, 22 + char_count // 600)
-                        if percent >= last_reported + 2:
-                            last_reported = percent
-                            await report(percent, "OYUN TASARIMI GERÇEK ZAMANLI ÜRETİLİYOR")
+                        percent = min(88, 18 + char_count // 900)
+                        last_reported = max(last_reported, percent)
+                        await report(last_reported, "GERÇEK 2D OYUN KODU AKTARILIYOR", piece)
 
                 candidate = "".join(content_parts).strip()
+                if candidate.startswith(chr(96) * 3):
+                    candidate = re.sub(r"^" + chr(96) * 3 + r"(?:html)?\s*|\s*" + chr(96) * 3 + r"$", "", candidate, flags=re.I)
                 if not candidate:
-                    raise ValueError("AI boş yanıt döndürdü.")
-                fence = chr(96) * 3
-                if candidate.startswith(fence):
-                    candidate = re.sub(r"^" + re.escape(fence) + r"(?:json)?\s*|\s*" + re.escape(fence) + r"$", "", candidate, flags=re.IGNORECASE)
-                parsed = json.loads(candidate)
-                if not isinstance(parsed, dict):
-                    raise ValueError("AI yanıt biçimi geçersiz.")
-                await report(92, "OYUN KODU VE GÜVENLİK KONTROLÜ YAPILIYOR")
-                normalized = _normalize_spec(parsed, prompt)
-                if normalized.get("runtime") != "generated" or not normalized.get("html"):
-                    raise ValueError("AI oynanabilir HTML oyun kodu üretmedi.")
-                return normalized
-    except GameAICreditsRequired:
-        raise
+                    raise ValueError("AI boş oyun kodu döndürdü.")
+                await report(92, "2D OYUN KODU DOĞRULANIYOR")
+                return _normalise_spec({"html": candidate}, prompt)
     except HTTPException:
         raise
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise HTTPException(status_code=502, detail="Yapay zekâ oyun taslağı üretemedi. Tekrar deneyebilirsin.") from exc
+        raise HTTPException(status_code=502, detail="AI gerçek 2D oyun kodunu üretemedi veya doğrulama başarısız oldu. İstek yeniden denenebilir.") from exc
+
 
 def _project_row(row) -> dict:
     spec = row["spec"]
@@ -388,7 +247,9 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
     async def event_stream():
         queue: asyncio.Queue = asyncio.Queue()
 
-        async def report(percent: int, stage: str) -> None:
+        async def report(percent: int, stage: str, code_chunk: str | None = None) -> None:
+            if code_chunk:
+                await queue.put({"type": "code", "chunk": code_chunk})
             await queue.put({
                 "type": "progress",
                 "progress": max(1, min(99, int(percent))),
@@ -397,64 +258,14 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
 
         async def build() -> None:
             try:
-                await report(4, "İSTEK ANALİZ EDİLİYOR")
-                await asyncio.sleep(0.12)
-                await report(10, "OYUN TÜRÜ VE MEKANİKLER BELİRLENİYOR")
-                await asyncio.sleep(0.12)
-                credits_required = False
-                ai_error = ""
-                try:
-                    spec = await _generate_with_ai(prompt, report)
-                except GameAICreditsRequired:
-                    spec = None
-                    credits_required = True
-                except HTTPException as exc:
-                    if exc.status_code in {502, 503}:
-                        spec = None
-                        ai_error = _clean_text(exc.detail, "AI servisi yanıt vermiyor.", 180)
-                    else:
-                        raise
-
-                if spec is not None:
-                    ai_status = "connected"
-                    message = "Yapay zekâ bu isteğe özel, çalıştırılabilir oyun kodu üretti."
-                else:
-                    await report(24, "YEREL PROMPT MOTORU ÇALIŞTIRILIYOR")
-                    await asyncio.sleep(0.18)
-                    spec = _local_spec(prompt)
-                    await report(72, "OYUN SAHNESİ VE KONTROLLER HAZIRLANIYOR")
-                    await asyncio.sleep(0.16)
-                    await report(91, "OYUN ÖNİZLEME İÇİN DOĞRULANIYOR")
-                    if credits_required:
-                        ai_status = "credits_required"
-                        if spec.get("runtime") == "generated":
-                            message = (
-                                "Neon AI Gateway kredisi bulunmadığından ejderha uçuşu yerleşik 3D "
-                                "oyun motoruyla açıldı. Serbest promptlardan özel oyun kodu üretmek "
-                                "için Neon Console > Billing bölümünde AI Gateway kredisi gerekir."
-                            )
-                        else:
-                            message = (
-                                "Neon AI Gateway kredisi bulunmadığından yerel oyun motoru kullanıldı. "
-                                "Serbest promptlardan özel oyun kodu üretmek için Neon AI Gateway kredisi gerekir."
-                            )
-                    elif ai_error:
-                        ai_status = "ai_error_fallback"
-                        message = "AI üretimi tamamlanamadı: " + ai_error + " Yerel oyun motoru açıldı."
-                    else:
-                        ai_status = "not_configured"
-                        message = (
-                            "Yerel oyun motoru kullanıldı. Özel oyun kodu üretimi için sunucu tarafı "
-                            "GAME_AI_API_KEY yapılandırılmalı."
-                        )
-
-                await report(98, "OYUN MOTORUNA YÜKLENİYOR")
-                await asyncio.sleep(0.08)
+                await report(4, "PROMPT ANALİZ EDİLİYOR")
+                spec = await _generate_with_ai(prompt, report)
+                await report(96, "2D OYUN ÖNİZLEME İÇİN HAZIRLANIYOR")
                 await queue.put({
                     "type": "result",
                     "spec": spec,
-                    "ai_status": ai_status,
-                    "message": message,
+                    "ai_status": "connected",
+                    "message": "Gerçek 2D oyun kaynak kodu AI tarafından üretildi ve doğrulandı.",
                 })
             except HTTPException as exc:
                 await queue.put({"type": "error", "message": str(exc.detail), "status": exc.status_code})
@@ -488,6 +299,7 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
         },
     )
 
+
 @router.get("/projects")
 async def list_projects(user=Depends(current_user)):
     rows = await _db().fetch("""
@@ -505,27 +317,28 @@ async def save_project(body: SaveProjectBody, request: Request, user=Depends(cur
     _check_origin(request)
     prompt = " ".join(body.prompt.split()).strip()
     title = " ".join(body.title.split()).strip()
-    if not isinstance(body.spec, dict) or not body.spec:
-        raise HTTPException(status_code=422, detail="Oyun ayarları geçersiz.")
-    spec = _normalize_spec(body.spec, prompt)
+    try:
+        spec = _normalise_spec(body.spec, prompt)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not title:
         title = spec["title"]
     db = _db()
     if body.id:
         row = await db.fetchrow("""
             UPDATE public.dht_game_projects
-            SET title=$3, prompt=$4, game_type=$5, spec=$6::jsonb, updated_at=now()
+            SET title=$3, prompt=$4, game_type='2d', spec=$5::jsonb, updated_at=now()
             WHERE id=$1 AND user_id=$2
             RETURNING id, title, prompt, game_type, spec, created_at, updated_at
-        """, body.id, user["id"], title, prompt, spec["kind"], json.dumps(spec))
+        """, body.id, user["id"], title, prompt, json.dumps(spec))
         if not row:
             raise HTTPException(status_code=404, detail="Bu oyun projesi bulunamadı.")
     else:
         row = await db.fetchrow("""
             INSERT INTO public.dht_game_projects(id,user_id,title,prompt,game_type,spec)
-            VALUES($1,$2,$3,$4,$5,$6::jsonb)
+            VALUES($1,$2,$3,$4,'2d',$5::jsonb)
             RETURNING id,title,prompt,game_type,spec,created_at,updated_at
-        """, uuid4(), user["id"], title, prompt, spec["kind"], json.dumps(spec))
+        """, uuid4(), user["id"], title, prompt, json.dumps(spec))
     return {"project": _project_row(row)}
 
 
@@ -539,6 +352,64 @@ async def get_project(project_id: UUID, user=Depends(current_user)):
     if not row:
         raise HTTPException(status_code=404, detail="Bu oyun projesi bulunamadı.")
     return {"project": _project_row(row)}
+
+
+def _safe_project_filename(title: str) -> str:
+    name = re.sub(r"[^a-zA-Z0-9_-]+", "-", title.strip()).strip("-_").lower()
+    return (name or "delux-2d-game")[:64]
+
+
+@router.get("/projects/{project_id}/export")
+async def export_project(project_id: UUID, user=Depends(current_user)):
+    row = await _db().fetchrow("""
+        SELECT id,title,prompt,spec
+        FROM public.dht_game_projects
+        WHERE id=$1 AND user_id=$2
+    """, project_id, user["id"])
+    if not row:
+        raise HTTPException(status_code=404, detail="Bu oyun projesi bulunamadı.")
+    spec = row["spec"]
+    if isinstance(spec, str):
+        spec = json.loads(spec)
+    html = normalize_generated_html(spec.get("html"))
+    if not html:
+        raise HTTPException(status_code=422, detail="Projede indirilebilir gerçek 2D kaynak kodu bulunamadı.")
+
+    inline_scripts = re.findall(
+        r"<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)</script>",
+        html,
+        re.I,
+    )
+    styles = re.findall(r"<style\b[^>]*>([\s\S]*?)</style>", html, re.I)
+    game_js = "\n\n".join(script.strip() for script in inline_scripts if script.strip())
+    style_css = "\n\n".join(style.strip() for style in styles if style.strip())
+    config = {
+        "name": row["title"],
+        "engine": spec.get("engine", "canvas"),
+        "rendering": "2D Canvas",
+        "prompt": row["prompt"],
+        "project_id": str(row["id"]),
+    }
+    readme = (
+        "# " + row["title"] + "\n\n"
+        "This is a DELUX GAME ARENA 2D game project.\n\n"
+        "Open index.html in a modern browser. If Phaser is used, the browser must be able to load the Phaser 3.90 CDN script.\n\n"
+        "The complete playable game is in index.html. Editable source mirrors are in src/game.js and src/style.css.\n"
+    )
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("index.html", html)
+        bundle.writestr("src/game.js", game_js)
+        bundle.writestr("src/style.css", style_css)
+        bundle.writestr("game-config.json", json.dumps(config, ensure_ascii=False, indent=2))
+        bundle.writestr("README.md", readme)
+    archive.seek(0)
+    filename = _safe_project_filename(row["title"]) + ".zip"
+    return StreamingResponse(
+        archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+    )
 
 
 @router.delete("/projects/{project_id}")
