@@ -8,10 +8,10 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
-import GameCreate from "./GameCreate.jsx";
-import TelegramControl from "./TelegramControl.jsx";
-import VpnControl from "./VpnControl.jsx";
-import ProxyOperations from "./ProxyOperations.jsx";
+const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
+const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
+const VpnControl = React.lazy(() => import("./VpnControl.jsx"));
+const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -50,7 +50,8 @@ function readAppRoute() {
   const hash = window.location.hash || "";
   if (!hash.startsWith("#/")) return { page: "home", selected: "" };
   const [rawPage, rawQuery = ""] = hash.slice(2).split("?");
-  const page = decodeURIComponent(rawPage || "home");
+  let page = "home";
+  try { page = decodeURIComponent(rawPage || "home"); } catch { page = "home"; }
   const params = new URLSearchParams(rawQuery);
   const requestedTool = page === "tools" ? params.get("tool") || "" : "";
   const selected = TOOLS.some(tool => tool.id === requestedTool) ? requestedTool : "";
@@ -77,6 +78,14 @@ function ThemeToggle({ theme, onToggle, floating = false }) {
     <span className="theme-toggle-icon">{isDark ? <Sun size={16}/> : <Moon size={16}/>}</span>
     <span className="theme-toggle-label">{isDark ? "AYDINLIK MOD" : "KARANLIK MOD"}</span>
   </button>;
+}
+
+function SectionLoading() {
+  return <section className="section-loading" role="status" aria-live="polite">
+    <span className="section-loading-orb"><RefreshCw size={19}/></span>
+    <b>ÇALIŞMA ALANI HAZIRLANIYOR</b>
+    <small>Modül güvenli şekilde yükleniyor</small>
+  </section>;
 }
 
 function App() {
@@ -154,7 +163,7 @@ function App() {
   };
 
   useEffect(() => {
-    const minimumTimer = window.setTimeout(() => setBootMinimumPassed(true), 1800);
+    const minimumTimer = window.setTimeout(() => setBootMinimumPassed(true), 550);
     return () => window.clearTimeout(minimumTimer);
   }, []);
 
@@ -166,7 +175,7 @@ function App() {
       return () => window.clearInterval(timer);
     }
     setBootProgress(100);
-    const revealTimer = window.setTimeout(() => setBootReveal(true), 420);
+    const revealTimer = window.setTimeout(() => setBootReveal(true), 180);
     return () => window.clearTimeout(revealTimer);
   }, [authState]);
 
@@ -394,16 +403,16 @@ function App() {
 
       <section className="page-content">
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
-        {page === "game-create" && <GameCreate apiBase={API_BASE} notify={setToast}/>}
-        {page === "telegram-bots" && <TelegramControl apiBase={API_BASE} notify={setToast}/>}
-        {page === "vpn" && <VpnControl apiBase={API_BASE} notify={setToast}/>}
+        {page === "game-create" && <React.Suspense fallback={<SectionLoading/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "telegram-bots" && <React.Suspense fallback={<SectionLoading/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "vpn" && <React.Suspense fallback={<SectionLoading/>}><VpnControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} apiBase={API_BASE} notify={setToast}/>}
+        {((WORKSPACE_SECTIONS[page] && page !== "support") || page.startsWith("vip-")) && <React.Suspense fallback={<SectionLoading/>}><WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -3493,7 +3502,7 @@ function ProxyOperationsPage({ apiBase, notify }) {
 }
 
 function WorkspaceSectionPage({ page, openTool, setPage, user, notify, apiBase }) {
-  if (page === "proxy-operations") return <ProxyOperationsPage apiBase={apiBase} notify={notify}/>;
+  if (page === "proxy-operations") return <React.Suspense fallback={<SectionLoading/>}><ProxyOperationsPage apiBase={apiBase} notify={notify}/></React.Suspense>;
   if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
