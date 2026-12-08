@@ -9,7 +9,6 @@ import {
 import "./style.css";
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
-const VpnControl = React.lazy(() => import("./VpnControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
@@ -54,8 +53,9 @@ function readAppRoute() {
   const params = new URLSearchParams(rawQuery);
   const requestedTool = page === "tools" ? params.get("tool") || "" : "";
   const selected = TOOLS.some(tool => tool.id === requestedTool) ? requestedTool : "";
-  // Keep valid section slugs routeable so newly added workspace pages
-  // inherit refresh/back/forward support without editing a central whitelist.
+  // VPN is temporarily hidden; old bookmarks safely return to the dashboard.
+  if (page === "vpn") return { page: "home", selected: "" };
+  // Keep valid section slugs routeable so new workspace pages inherit refresh/back/forward.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(page)) return { page: "home", selected: "" };
   return { page, selected };
 }
@@ -90,6 +90,55 @@ function SectionLoading() {
   </section>;
 }
 
+function GlobalPageLoading({ page, selected }) {
+  const [progress, setProgress] = useState(1);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    let finishTimer;
+    const timer = window.setInterval(() => {
+      setProgress(current => {
+        const step = current < 30 ? 6 : current < 62 ? 4 : current < 84 ? 2 : 1;
+        const next = Math.min(100, current + step);
+        if (next >= 100) {
+          window.clearInterval(timer);
+          finishTimer = window.setTimeout(() => setVisible(false), 180);
+        }
+        return next;
+      });
+    }, 24);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(finishTimer);
+    };
+  }, [page, selected]);
+
+  if (!visible) return null;
+  const stage = progress < 28 ? "ARAYÜZ BİLEŞENLERİ YÜKLENİYOR" :
+    progress < 60 ? "MODÜLLER SENKRONİZE EDİLİYOR" :
+    progress < 86 ? "SERVİS VE API KONTROLLERİ" :
+    progress < 100 ? "SON HAZIRLIK ADIMLARI" : "SİSTEM HAZIR";
+  const label = selected ? (TOOLS.find(tool => tool.id === selected)?.name || "TOOL MODÜLÜ") :
+    page === "telegram-bots" ? "TG BOT OLUŞTUR" :
+    page === "proxy-operations" ? "PROXY İŞLEMLERİ" :
+    page.replace(/-/g, " ").toLocaleUpperCase("tr-TR");
+
+  return <div className="global-page-loading" role="status" aria-live="polite" aria-label={label + " yükleniyor"}>
+    <div className="global-loader-grid"/>
+    <div className="global-loader-top"><span><i/> DELUX CORE / INITIALIZATION</span><b>SECURE WORKSPACE</b></div>
+    <div className="global-loader-center">
+      <div className="global-loader-emblem"><span/><span/><span/><Bot size={34}/></div>
+      <div className="global-loader-kicker">WORKSPACE SYNCHRONIZATION</div>
+      <h2>{label || "DELUX"} <em>HAZIRLANIYOR</em></h2>
+      <p>Modüller ve arayüz bileşenleri senkronize ediliyor.</p>
+      <div className="global-loader-progress-label"><span>{stage}</span><b>{progress}%</b></div>
+      <div className="global-loader-track"><span style={{ width: progress + "%" }}/></div>
+      <div className="global-loader-status"><i/>{progress === 100 ? "BAĞLANTI HAZIR" : "DELUX ENGINE / LOADING"}</div>
+    </div>
+    <div className="global-loader-bottom"><span>FAST • SYNCHRONIZED • READY</span><b>DELUX <em>HACK TOOLS</em></b></div>
+  </div>;
+}
+
 function App() {
   const [initialRoute] = useState(() => readAppRoute());
   const [page, setPageState] = useState(initialRoute.page);
@@ -115,7 +164,8 @@ function App() {
   const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
 
   const navigatePage = (nextPage, nextSelected = "") => {
-    const targetPage = String(nextPage || "home");
+    const requestedPage = String(nextPage || "home");
+    const targetPage = requestedPage === "vpn" ? "home" : requestedPage;
     const targetSelected = targetPage === "tools" && TOOLS.some(tool => tool.id === nextSelected) ? nextSelected : "";
     setPageState(targetPage);
     setSelectedState(targetSelected);
@@ -307,9 +357,8 @@ function App() {
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
-    ["telegram-bots", "BOT OLUŞTUR", Bot],
+    ["telegram-bots", "TG BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
-    ["vpn", "VPN", LockKeyhole],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
@@ -363,7 +412,7 @@ function App() {
           "game-create": "nav-game-create ",
           "proxy-operations": "nav-proxy-operations ",
           vpn: "nav-vpn ",
-          "telegram-bots": "nav-telegram-bots ",
+          "telegram-bots": "nav-tg-bots ",
           "vip-features": "nav-vip-hub ",
           support: "nav-support-green ",
           store: "nav-store-gold "
@@ -407,7 +456,6 @@ function App() {
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <React.Suspense fallback={<SectionLoading/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={<SectionLoading/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
-        {page === "vpn" && <React.Suspense fallback={<SectionLoading/>}><VpnControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
@@ -418,6 +466,7 @@ function App() {
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
+      <GlobalPageLoading key={page + ":" + selected} page={page} selected={selected}/>
       <footer className="footer"><span>© 2026 DELUX HACK TOOLS</span><span>READ-ONLY SECURITY CHECKS <i>·</i> LOCAL-FIRST UTILITIES</span></footer>
     </main>
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
