@@ -74,3 +74,7 @@ The browser sends an authenticated JSON POST to the inspection API. The API then
 - Oyunlar uygulamanın sabit Canvas motorunda çalışır; kullanıcı girdisi JavaScript olarak değerlendirilmez.
 - Projeler giriş yapan kullanıcının hesabına Postgres'te kaydedilir.
 - Gerçek AI üretimi için API servisinde `GAME_AI_API_KEY` (isteğe bağlı `GAME_AI_BASE_URL` ve `GAME_AI_MODEL`) tanımlanır. Anahtar yoksa oynanabilir yerel şablon motoru kullanılır ve arayüz bunu açıkça belirtir.
+
+
+## Proxy Monitor UI
+The Proxy Operations page includes the orange neon live health dashboard, protocol-level aggregate latency metrics, manual refresh, and automatic refresh.
