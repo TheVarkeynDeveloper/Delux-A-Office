@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 MAX_SOURCE_BYTES = 12 * 1024 * 1024
-MAX_PUBLIC_ROWS = 500
+MAX_PUBLIC_ROWS = 1200
 USER_AGENT = "Delux-Proxy-Monitor/1.0 (+https://deluxhacktools.onrender.com)"
 
 SOURCES: tuple[dict[str, str], ...] = (
@@ -30,6 +30,7 @@ SOURCES: tuple[dict[str, str], ...] = (
         "repository": "https://github.com/litportnet/free-proxy-list",
         "feed": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/all.json",
         "format": "litport",
+        "data_state": "tested",
     },
     {
         "key": "dahono",
@@ -38,6 +39,7 @@ SOURCES: tuple[dict[str, str], ...] = (
         "repository": "https://github.com/Dahono-com/free-proxy-list",
         "feed": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/proxies.json",
         "format": "dahono",
+        "data_state": "tested",
     },
     {
         "key": "monosans",
@@ -46,6 +48,16 @@ SOURCES: tuple[dict[str, str], ...] = (
         "repository": "https://github.com/monosans/proxy-list",
         "feed": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies.json",
         "format": "monosans",
+        "data_state": "tested",
+    },
+    {
+        "key": "fusion",
+        "name": "FUSION PROXIES",
+        "license": "MIT (repository declaration)",
+        "repository": "https://github.com/FusionProxies/free-proxy-list",
+        "feed": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/proxies.json",
+        "format": "fusion",
+        "data_state": "listed",
     },
 )
 
@@ -115,6 +127,8 @@ def _add_record(
     timeout_seconds: Any = None,
     last_checked: Any = None,
     uptime_24h: Any = None,
+    source_state: str = "tested",
+    upstream_source_count: Any = None,
 ) -> bool:
     protocol_key = str(protocol or "").strip().lower()
     if protocol_key not in PROTOCOLS:
@@ -133,6 +147,8 @@ def _add_record(
             "city": "",
             "anonymity": "",
             "sources": set(),
+            "upstream_source_count": 0,
+            "verified_sources": set(),
             "protocols": {},
             "source_latencies": [],
             "checked_at_values": [],
@@ -140,6 +156,14 @@ def _add_record(
         },
     )
     entry["sources"].add(source_key)
+    if source_state == "tested":
+        entry["verified_sources"].add(source_key)
+    try:
+        entry["upstream_source_count"] = max(
+            int(entry["upstream_source_count"]), int(upstream_source_count or 0)
+        )
+    except (TypeError, ValueError):
+        pass
 
     country_text = str(country or "").strip()[:80]
     city_text = str(city or "").strip()[:80]
@@ -170,9 +194,11 @@ def _add_record(
 
     bucket = entry["protocols"].setdefault(
         protocol_key,
-        {"sources": set(), "latencies": [], "checked_at": [], "uptime": []},
+        {"sources": set(), "verified_sources": set(), "latencies": [], "checked_at": [], "uptime": []},
     )
     bucket["sources"].add(source_key)
+    if source_state == "tested":
+        bucket["verified_sources"].add(source_key)
     if latency is not None:
         bucket["latencies"].append(latency)
     if checked:
@@ -219,12 +245,14 @@ def collect_source(
                 continue
             fetched += 1
             accepted += _add_record(
-                records, source["key"], row.get("ip") or row.get("url"),
+                records, source["key"],
+                f'{row.get("ip", "")}:{row.get("port", "")}',
                 row.get("protocol"), country=row.get("country"),
                 city=row.get("city"), anonymity=row.get("anonymity"),
                 latency_ms=row.get("latency_ms"),
                 last_checked=row.get("last_checked"),
                 uptime_24h=row.get("uptime_24h"),
+                source_state=source.get("data_state", "tested"),
             )
 
     elif source["format"] == "dahono":
@@ -243,6 +271,7 @@ def collect_source(
                     country=row.get("country"), anonymity=row.get("anonymity"),
                     latency_ms=row.get("latency_ms"),
                     uptime_24h=row.get("uptime_24h"),
+                    source_state=source.get("data_state", "tested"),
                 )
 
     elif source["format"] == "monosans":
@@ -259,6 +288,25 @@ def collect_source(
                 records, source["key"],
                 f'{row.get("host", "")}:{row.get("port", "")}',
                 row.get("protocol"), timeout_seconds=row.get("timeout"),
+                source_state=source.get("data_state", "tested"),
+            )
+
+    elif source["format"] == "fusion":
+        if not isinstance(payload, list):
+            raise ValueError("Fusion JSON formatı beklenen liste değil.")
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            fetched += 1
+            if row.get("status") not in {"collected", "tested", "verified"}:
+                continue
+            accepted += _add_record(
+                records, source["key"],
+                row.get("proxy") or f'{row.get("ip", "")}:{row.get("port", "")}',
+                row.get("protocol"),
+                country=row.get("country"),
+                source_state=source.get("data_state", "listed"),
+                upstream_source_count=row.get("source_count") or len(row.get("sources") or []),
             )
     else:
         raise ValueError("Desteklenmeyen kaynak biçimi.")
@@ -295,7 +343,7 @@ def build_public_snapshot(
             protocol_rows.append(
                 {
                     "protocol": protocol,
-                    "status": "online",
+                    "status": "source_checked" if bucket["verified_sources"] else "listed",
                     "latency_ms": round(statistics.median(latency_values)) if latency_values else None,
                     "source_count": len(bucket["sources"]),
                     "uptime_24h": round(statistics.mean(uptime_values), 1) if uptime_values else None,
@@ -312,9 +360,10 @@ def build_public_snapshot(
                 "city": entry["city"] or "Bilinmiyor",
                 "anonymity": entry["anonymity"] or "Bilinmiyor",
                 "protocols": protocol_rows,
-                "status": "online" if protocol_rows else "unknown",
+                "status": "source_checked" if entry["verified_sources"] else "listed",
                 "latency_ms": round(statistics.median(all_latencies)) if all_latencies else None,
                 "source_count": len(entry["sources"]),
+                "upstream_source_count": entry["upstream_source_count"],
                 "sources": sorted(entry["sources"]),
                 "uptime_24h": round(statistics.mean(uptime_values), 1) if uptime_values else None,
                 "checked_at": max(all_checked) if all_checked else None,
@@ -323,7 +372,7 @@ def build_public_snapshot(
 
     rows.sort(
         key=lambda row: (
-            row["status"] != "online",
+            row["status"] != "source_checked",
             -row["source_count"],
             row["latency_ms"] is None,
             row["latency_ms"] or 0,
@@ -343,7 +392,7 @@ def build_public_snapshot(
                 {"total": 0, "online": 0, "offline": 0, "latencies": []},
             )
             bucket["total"] += 1
-            if protocol["status"] == "online":
+            if protocol["status"] == "source_checked":
                 bucket["online"] += 1
             else:
                 bucket["offline"] += 1
@@ -392,8 +441,8 @@ def build_public_snapshot(
         "refresh_interval_minutes": 10,
         "fingerprint": fingerprint,
         "count": len(rows),
-        "online_count": sum(1 for row in rows if row["status"] == "online"),
-        "offline_count": sum(1 for row in rows if row["status"] != "online"),
+        "online_count": sum(1 for row in rows if row["status"] == "source_checked"),
+        "offline_count": sum(1 for row in rows if row["status"] != "source_checked"),
         "average_latency_ms": round(statistics.mean(latencies)) if latencies else None,
         "protocol_summary": protocol_summary,
         "sources": public_sources,
