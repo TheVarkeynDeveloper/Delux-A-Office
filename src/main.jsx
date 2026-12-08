@@ -2,13 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { Room, RoomEvent } from "livekit-client";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
+  Bot, Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, Moon, Sun, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
 import GameCreate from "./GameCreate.jsx";
+import TelegramControl from "./TelegramControl.jsx";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -237,6 +238,7 @@ function App() {
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
+    ["telegram-bots", "BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
@@ -290,6 +292,7 @@ function App() {
           "anonymous-chat": "nav-anonymous-orange ",
           "game-create": "nav-game-create ",
           "proxy-operations": "nav-proxy-operations ",
+          "telegram-bots": "nav-telegram-bots ",
           "vip-features": "nav-vip-hub ",
           support: "nav-support-green ",
           store: "nav-store-gold "
@@ -332,6 +335,7 @@ function App() {
       <section className="page-content">
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <GameCreate apiBase={API_BASE} notify={setToast}/>}
+        {page === "telegram-bots" && <TelegramControl apiBase={API_BASE} notify={setToast}/>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
