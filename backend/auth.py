@@ -7,7 +7,7 @@ import hmac
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import asyncpg
 import jwt
@@ -23,12 +23,15 @@ JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_ALGORITHM = "HS256"
 SESSION_COOKIE = "dht_session"
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() == "true"
+PRIVACY_NOTICE_VERSION = "2026-12-09-v1"
 
 
 class RegisterBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=3, max_length=24)
     password: str = Field(min_length=12, max_length=128)
+    privacy_consent: bool = False
+    privacy_notice_version: str = Field(default="", max_length=40)
 
 
 class LoginBody(BaseModel):
@@ -123,11 +126,37 @@ async def _rate_limit(request: Request, username: str, action: str = "login") ->
         raise HTTPException(status_code=429, detail="Çok fazla deneme. 15 dakika sonra tekrar dene.")
 
 
+def _client_metadata(request: Request) -> dict:
+    ua = request.headers.get("user-agent", "")[:500].lower()
+    browser = next((name for token, name in (("edg/", "Edge"), ("opr/", "Opera"), ("firefox/", "Firefox"), ("chrome/", "Chrome"), ("safari/", "Safari")) if token in ua), "Bilinmiyor")
+    os_name = next((name for token, name in (("windows", "Windows"), ("android", "Android"), ("iphone", "iOS"), ("ipad", "iPadOS"), ("mac os", "macOS"), ("macintosh", "macOS"), ("linux", "Linux")) if token in ua), "Bilinmiyor")
+    device_type = "Mobil" if any(x in ua for x in ("mobile", "android", "iphone")) else ("Tablet" if "ipad" in ua or "tablet" in ua else "Masaüstü")
+    model = request.headers.get("sec-ch-ua-model", "").strip().strip('"')[:80] or None
+    return {"browser": browser, "os": os_name, "device_type": device_type, "device_model": model}
+
+
 async def _record_attempt(request: Request, username: str, success: bool, action: str = "login") -> None:
+    meta = _client_metadata(request)
     await _db().execute(
-        "INSERT INTO delux_auth.auth_attempts(username, ip_hash, success, action) VALUES($1,$2,$3,$4)",
+        """INSERT INTO delux_auth.auth_attempts
+           (username, ip_hash, success, action, browser, operating_system, device_type, device_model)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8)""",
         username.lower(), _request_fingerprint(request), success, action,
+        meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
     )
+
+
+async def _create_auth_session(request: Request, user_id: UUID, username: str) -> str:
+    session_id = uuid4()
+    meta = _client_metadata(request)
+    await _db().execute(
+        """INSERT INTO delux_auth.auth_sessions
+           (id, user_id, username, ip_hash, browser, operating_system, device_type, device_model)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8)""",
+        session_id, user_id, username, _request_fingerprint(request),
+        meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
+    )
+    return str(session_id)
     if success and action == "login":
         await _db().execute(
             "DELETE FROM delux_auth.auth_attempts WHERE username=$1 AND success=false AND action='login'",
@@ -201,6 +230,23 @@ async def init_auth() -> None:
             )
         """)
         await conn.execute("ALTER TABLE delux_auth.users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true")
+        await conn.execute("ALTER TABLE delux_auth.users ADD COLUMN IF NOT EXISTS privacy_notice_version text")
+        await conn.execute("ALTER TABLE delux_auth.users ADD COLUMN IF NOT EXISTS privacy_accepted_at timestamptz")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS browser text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS operating_system text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS device_type text")
+        await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS device_model text")
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.auth_sessions (
+                id uuid PRIMARY KEY,
+                user_id uuid NOT NULL REFERENCES delux_auth.users(id) ON DELETE CASCADE,
+                username text NOT NULL, ip_hash text NOT NULL, browser text,
+                operating_system text, device_type text, device_model text,
+                started_at timestamptz NOT NULL DEFAULT now(), ended_at timestamptz
+            )
+        """)
+        await conn.execute("CREATE INDEX IF NOT EXISTS auth_sessions_user_started_idx ON delux_auth.auth_sessions(user_id, started_at DESC)")
+        await conn.execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS delux_auth.admin_announcements (
                 id bigserial PRIMARY KEY, title varchar(120) NOT NULL,
@@ -264,17 +310,22 @@ async def register(body: RegisterBody, request: Request, response: Response):
         raise HTTPException(status_code=400, detail="Kullanıcı adı 3-24 karakter olmalı; harf, rakam, nokta, tire kullan.")
     if len(body.password) < 12:
         raise HTTPException(status_code=400, detail="Parola en az 12 karakter olmalı.")
+    if body.privacy_consent is not True or body.privacy_notice_version != PRIVACY_NOTICE_VERSION:
+        raise HTTPException(status_code=400, detail="Kayıt için güncel gizlilik bilgilendirmesini okuyup onaylamalısın.")
     await _rate_limit(request, username, "register")
     try:
         row = await _db().fetchrow(
-            "INSERT INTO delux_auth.users(username,password_hash,role) VALUES($1,$2,'member') RETURNING id",
-            username, password_hasher.hash(body.password),
+            """INSERT INTO delux_auth.users
+               (username,password_hash,role,privacy_notice_version,privacy_accepted_at)
+               VALUES($1,$2,'member',$3,now()) RETURNING id""",
+            username, password_hasher.hash(body.password), PRIVACY_NOTICE_VERSION,
         )
     except asyncpg.UniqueViolationError:
         await _record_attempt(request, username, False, "register")
         raise HTTPException(status_code=409, detail="Bu kullanıcı adı zaten kullanılıyor.") from None
     await _record_attempt(request, username, True, "register")
-    _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(row["id"]), "role": "member"}, 720), 720)
+    session_id = await _create_auth_session(request, row["id"], username)
+    _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(row["id"]), "role": "member", "jti": session_id}, 720), 720)
     return {"ok": True, "user": {"username": username, "role": "member"}}
 
 
@@ -297,7 +348,8 @@ async def login(body: LoginBody, request: Request, response: Response):
         await _record_attempt(request, username, False)
         raise HTTPException(status_code=403, detail="Bu hesap seçilen giriş türüne yetkili değil.")
     await _record_attempt(request, username, True)
-    _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(user["id"]), "role": user["role"]}, 720), 720)
+    session_id = await _create_auth_session(request, user["id"], username)
+    _set_cookie(response, SESSION_COOKIE, _token({"purpose": "session", "sub": str(user["id"]), "role": user["role"], "jti": session_id}, 720), 720)
     return {"ok": True, "user": {"username": user["username"], "role": user["role"]}}
 
 
@@ -526,10 +578,21 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
     if not target:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
     events = await _db().fetch(
-        """SELECT action, success, ip_hash, created_at
+        """SELECT action, success, ip_hash, browser, operating_system, device_type,
+                  device_model, created_at
            FROM delux_auth.auth_attempts
            WHERE username=$1 ORDER BY created_at DESC LIMIT 25""",
         target["username"],
+    )
+    sessions = await _db().fetch(
+        """SELECT ip_hash, browser, operating_system, device_type, device_model,
+                  started_at, ended_at FROM delux_auth.auth_sessions
+           WHERE user_id=$1 ORDER BY started_at DESC LIMIT 10""", parsed_id
+    )
+    failed_count = await _db().fetchval(
+        """SELECT count(*) FROM delux_auth.auth_attempts
+           WHERE username=$1 AND action='login' AND success=false
+             AND created_at > now() - interval '30 days'""", target["username"]
     )
     last_login = await _db().fetchval(
         """SELECT max(created_at) FROM delux_auth.auth_attempts
@@ -543,13 +606,30 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
             "created_at": target["created_at"].isoformat(),
             "is_active": target["is_active"], "two_factor_enabled": target["totp_enabled"],
             "last_login": last_login.isoformat() if last_login else None,
+            "privacy_notice_version": target["privacy_notice_version"],
+            "privacy_accepted_at": target["created_at"].isoformat() if target["privacy_notice_version"] else None,
+            "failed_login_attempts_30d": failed_count or 0,
         },
         "security_events": [{
             "action": event["action"], "success": event["success"],
             "ip_fingerprint": event["ip_hash"][:16],
+            "browser": event["browser"] or "Bilinmiyor",
+            "operating_system": event["operating_system"] or "Bilinmiyor",
+            "device_type": event["device_type"] or "Bilinmiyor",
+            "device_model": event["device_model"] or "Tarayıcı sağlamadı",
             "created_at": event["created_at"].isoformat(),
         } for event in events],
-        "ip_note": "Ham IP adresi saklanmaz. Bu HMAC izi request.client.host üzerinden hesaplanır; proxy arkasında gerçek ziyaretçi IP’si yerine proxy adresini temsil edebilir ve gerçek IP’ye çevrilemez.",
+        "sessions": [{
+            "ip_fingerprint": row["ip_hash"][:16],
+            "browser": row["browser"] or "Bilinmiyor",
+            "operating_system": row["operating_system"] or "Bilinmiyor",
+            "device_type": row["device_type"] or "Bilinmiyor",
+            "device_model": row["device_model"] or "Tarayıcı sağlamadı",
+            "started_at": row["started_at"].isoformat(),
+            "ended_at": row["ended_at"].isoformat() if row["ended_at"] else None,
+            "duration_seconds": int(((row["ended_at"] or min(datetime.now(timezone.utc), row["started_at"] + timedelta(hours=12))) - row["started_at"]).total_seconds()),
+        } for row in sessions],
+        "ip_note": "Ham IP ve kesin konum toplanmaz. IP yalnızca geri döndürülemeyen HMAC güvenlik izi olarak saklanır; proxy nedeniyle ziyaretçinin gerçek IP'si yerine proxy adresi olabilir. Şehir/ülke konumu bu sürümde toplanmaz. Cihaz modeli yalnızca tarayıcı sağlarsa görünür.",
     }
 
 
@@ -569,7 +649,19 @@ async def admin_audit(user: asyncpg.Record = Depends(current_user)):
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response):
+    token = request.cookies.get(SESSION_COOKIE)
+    if token:
+        try:
+            data = _decode(token, "session")
+            session_id = data.get("jti")
+            if session_id:
+                await _db().execute(
+                    "UPDATE delux_auth.auth_sessions SET ended_at=now() WHERE id=$1 AND ended_at IS NULL",
+                    UUID(session_id),
+                )
+        except (HTTPException, ValueError, TypeError):
+            pass
     _clear_auth_cookies(response)
     return {"ok": True}
 
