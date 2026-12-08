@@ -128,3 +128,26 @@
 @media(max-width:720px){.vpn-workspace{grid-template-columns:1fr}.vpn-hero{padding:23px;min-height:210px}.vpn-hero-orb>div{width:78px;height:78px}.vpn-hero-orb>div:before{width:90px;height:90px}.vpn-panel{padding:16px}}
 @media(max-width:520px){.vpn-heading{display:block}.vpn-refresh{margin-top:13px}.vpn-hero{padding:19px;gap:10px}.vpn-hero-orb>div{width:60px;height:60px}.vpn-hero-orb>div:before{width:72px;height:72px}.vpn-hero-orb svg{width:23px}.vpn-hero-orb>span{font-size:6px}.vpn-hero h2{font-size:21px}.vpn-hero p{font-size:10px}.vpn-hero-tags span{font-size:7px;padding:6px 8px}.vpn-stats{gap:7px}.vpn-stats article{padding:10px 9px;grid-template-columns:20px 1fr;gap:4px 6px}.vpn-stats article>svg{width:16px}.vpn-stats small{font-size:7px}.vpn-stats b{font-size:11px}.vpn-detail-grid{grid-template-columns:1fr 1fr}.vpn-detail-grid>div:last-child{grid-column:1/-1}.vpn-device-actions{grid-template-columns:1fr}.vpn-howto-grid{grid-template-columns:1fr 1fr;gap:6px}.vpn-howto-grid article{padding:10px}.vpn-footer{font-size:7px;flex-wrap:wrap}.vpn-intro{min-height:480px}.vpn-intro-kicker{font-size:7px;letter-spacing:1px}}
 @media(prefers-reduced-motion:reduce){.vpn-page *,.vpn-intro *{animation:none!important;transition:none!important}}
+
+
+/* VPN connect/import flow */
+.vpn-connect-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:rgba(0,7,14,.82);backdrop-filter:blur(12px)}
+.vpn-connect-dialog{position:relative;width:min(520px,100%);padding:28px;border:1px solid rgba(68,220,255,.48);border-radius:19px;background:radial-gradient(ellipse at 50% 0%,rgba(0,183,244,.16),transparent 48%),linear-gradient(150deg,#0a2234,#06101d);box-shadow:0 28px 100px rgba(0,0,0,.65),0 0 42px rgba(0,194,255,.16);color:#e7faff}
+.vpn-dialog-close{position:absolute;right:13px;top:10px;border:0;background:transparent;color:#81adbe;font-size:25px;line-height:1;padding:5px}
+.vpn-dialog-emblem{width:55px;height:55px;display:grid;place-items:center;border-radius:16px;border:1px solid #46e1ff72;background:linear-gradient(145deg,#0b526e,#092238);color:#8ff2ff;box-shadow:0 0 24px #00bfff2b;margin-bottom:16px}
+.vpn-dialog-kicker{font:8px 'DM Mono',monospace;letter-spacing:2px;color:#58dff9}
+.vpn-connect-dialog h2{font-size:24px;letter-spacing:-.6px;margin:7px 0}
+.vpn-connect-dialog>p{font-size:11px;line-height:1.7;color:#8eb2c4;margin:0}
+.vpn-connect-steps{display:grid;gap:8px;margin:20px 0}
+.vpn-connect-steps>div{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid rgba(73,202,237,.16);border-radius:10px;background:rgba(2,20,33,.72)}
+.vpn-connect-steps>div>b{width:27px;height:27px;display:grid;place-items:center;border-radius:8px;background:#0d526a;color:#7deeff;font:9px 'DM Mono',monospace;flex-shrink:0}
+.vpn-connect-steps>div>span{display:grid;gap:4px}
+.vpn-connect-steps strong{font-size:10px;color:#e5faff}
+.vpn-connect-steps small{font-size:9px;line-height:1.5;color:#7e9eae}
+.vpn-connect-steps code{color:#8cefff}
+.vpn-install-link{display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 13px;border:1px solid rgba(60,219,255,.45);border-radius:9px;background:rgba(0,178,232,.1);color:#91f0ff;text-decoration:none;font:9px 'DM Mono',monospace}
+.vpn-install-link:hover{background:rgba(0,178,232,.18);box-shadow:0 0 20px rgba(0,194,255,.13)}
+.vpn-dialog-warning{display:flex;align-items:center;gap:8px;margin-top:13px;color:#e9c18b;font-size:9px;line-height:1.5}
+.vpn-dialog-warning svg{flex-shrink:0}
+.vpn-dialog-done{width:100%;margin-top:19px;padding:12px;border:1px solid #43ddff;border-radius:9px;background:linear-gradient(100deg,#13c9ef,#087aa9);color:#03131b;font:10px 'DM Mono',monospace;font-weight:bold}
+@media(max-width:520px){.vpn-connect-dialog{padding:22px 17px}.vpn-connect-dialog h2{font-size:21px}}
