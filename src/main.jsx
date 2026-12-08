@@ -339,7 +339,7 @@ function App() {
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <GameCreate apiBase={API_BASE} notify={setToast}/>}
         {page === "telegram-bots" && <TelegramControl apiBase={API_BASE} notify={setToast}/>}
-        {page === "vpn" && <VpnControl apiBase={API_BASE} notify={setToast}/ >}
+        {page === "vpn" && <VpnControl apiBase={API_BASE} notify={setToast}/>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
