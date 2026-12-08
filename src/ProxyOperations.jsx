@@ -129,7 +129,7 @@ export default function ProxyOperations() {
           <div className="proxy-live-pill"><i/> KAYNAK TAKİBİ</div>
           <button className="proxy-refresh-button" onClick={() => void load(false)} disabled={loading || refreshing}>
             <RefreshCw size={15} className={refreshing ? "proxy-rotate" : ""}/>
-            {refreshing ? "GÜNCELLENİYOR" : "VERİYİ YENİLE"}
+            {refreshing ? "GÜNCELLENİYOR" : "ŞİMDİ YENİLE"}
           </button>
         </div>
       </header>
@@ -237,7 +237,20 @@ export default function ProxyOperations() {
       <section className="proxy-node-section">
         <div className="proxy-section-heading proxy-node-heading">
           <div><span className="proxy-section-tag">ANONYMIZED SOURCE DIRECTORY</span><h3>BİRLEŞTİRİLMİŞ <em>KAYITLAR</em></h3></div>
-          <span className="proxy-result-chip">{visibleNodes.length.toLocaleString("tr-TR")} / {allNodes.length.toLocaleString("tr-TR")} GÖSTERİLİYOR</span>
+          <div className="proxy-node-heading-actions">
+            <span className="proxy-result-chip">{visibleNodes.length.toLocaleString("tr-TR")} / {allNodes.length.toLocaleString("tr-TR")} GÖSTERİLİYOR</span>
+            <button
+              type="button"
+              className="proxy-refresh-button proxy-refresh-inline"
+              onClick={() => void load(false)}
+              disabled={loading || refreshing}
+              aria-label="Proxy kayıtlarını şimdi yenile"
+              title="Proxy kayıtlarını şimdi yenile"
+            >
+              <RefreshCw size={14} className={refreshing ? "proxy-rotate" : ""}/>
+              {refreshing ? "GÜNCELLENİYOR" : "KAYITLARI YENİLE"}
+            </button>
+          </div>
         </div>
         <div className="proxy-node-toolbar">
           <div className="proxy-node-filters">
