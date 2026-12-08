@@ -64,7 +64,7 @@ def _clean_text(value: object, fallback: str, limit: int) -> str:
     return cleaned[:limit] or fallback
 
 
-def _normalise_spec(raw: object, prompt: str) -> dict:
+def _normalize_spec(raw: object, prompt: str) -> dict:
     if not isinstance(raw, dict):
         raise ValueError("AI oyun verisi geçersiz.")
     html = normalize_generated_html(raw.get("html"))
@@ -212,7 +212,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
                 if not candidate:
                     raise ValueError("AI boş oyun kodu döndürdü.")
                 await report(92, "2D OYUN KODU DOĞRULANIYOR")
-                return _normalise_spec({"html": candidate}, prompt)
+                return _normalize_spec({"html": candidate}, prompt)
     except HTTPException:
         raise
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, IndexError, TypeError) as exc:
@@ -318,7 +318,7 @@ async def save_project(body: SaveProjectBody, request: Request, user=Depends(cur
     prompt = " ".join(body.prompt.split()).strip()
     title = " ".join(body.title.split()).strip()
     try:
-        spec = _normalise_spec(body.spec, prompt)
+        spec = _normalize_spec(body.spec, prompt)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not title:
