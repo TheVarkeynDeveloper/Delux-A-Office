@@ -192,7 +192,7 @@ export default function TelegramControl({ apiBase, notify }) {
     event.preventDefault();
     const target = chatId.trim();
     if (!selected || !target || !message.trim()) return;
-    if (!/^-?\\d+$/.test(target) || !Number.isSafeInteger(Number(target))) {
+    if (!/^-?\d+$/.test(target) || !Number.isSafeInteger(Number(target))) {
       setError("Sohbet ID yalnızca rakamlardan oluşmalı. Kanal ID'si eksi işareti içerebilir.");
       return;
     }
