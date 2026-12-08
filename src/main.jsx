@@ -312,7 +312,6 @@ function App() {
         <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menüyü aç"><Menu size={20}/></button>
         <div className="breadcrumb">DELUX <span>/</span> {selected ? (TOOLS.find(t => t.id === selected)?.name || "Tool") : (nav.find(n => n[0] === page)?.[1] || "Kontrol Merkezi")}</div>
         <div className="top-right">
-          <ThemeToggle theme={theme} onToggle={toggleTheme}/>
           <span className={"api-indicator " + (apiState === "online" ? "api-online" : apiState === "checking" ? "api-checking" : "api-offline")}>
             <i/> {apiState === "online" ? "ANALİZ API ÇEVRİMİÇİ" : apiState === "checking" ? "API UYANDIRILIYOR" : "ANALİZ API ERİŞİLEMİYOR"}
           </span>
@@ -322,6 +321,7 @@ function App() {
             setUser(null); setPortal("welcome"); setAccessType(null); setAuthState("unauthenticated");
           }}>ÇIKIŞ</button>
           <span className="avatar"><ShieldCheck size={16}/></span>
+          <ThemeToggle theme={theme} onToggle={toggleTheme}/>
         </div>
       </header>
 
