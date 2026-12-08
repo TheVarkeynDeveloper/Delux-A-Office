@@ -29,8 +29,6 @@ export default function TelegramControl({ apiBase, notify }) {
   const [messages, setMessages] = useState([]);
   const [token, setToken] = useState("");
   const [botId, setBotId] = useState("");
-  const [introProgress, setIntroProgress] = useState(1);
-  const [introDone, setIntroDone] = useState(false);
   const [chatId, setChatId] = useState("");
   const [message, setMessage] = useState("");
   const [chatSearch, setChatSearch] = useState("");
@@ -102,21 +100,6 @@ export default function TelegramControl({ apiBase, notify }) {
     const failed = results.find(item => item.status === "rejected");
     if (failed) setError(failed.reason?.message || "Bazı bilgiler yenilenemedi.");
   }, [selected, loadChats, loadHistory, checkStatus]);
-
-  useEffect(() => {
-    let finishTimer;
-    const timer = window.setInterval(() => {
-      setIntroProgress(current => {
-        const next = Math.min(100, current + (current < 35 ? 2 : current < 80 ? 1 : 2));
-        if (next >= 100) {
-          window.clearInterval(timer);
-          finishTimer = window.setTimeout(() => setIntroDone(true), 320);
-        }
-        return next;
-      });
-    }, 24);
-    return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
-  }, []);
 
   useEffect(() => {
     loadBots().catch(e => setError(e.message));
@@ -248,26 +231,13 @@ export default function TelegramControl({ apiBase, notify }) {
     );
   }, [chats, chatSearch]);
 
-  if (!introDone) return (
-    <section className="tg-intro">
-      <div className="tg-intro-grid" />
-      <div className="tg-intro-orbit"><div className="tg-intro-core"><Bot size={42} /></div></div>
-      <div className="tg-intro-kicker">DELUX SYSTEM INITIALIZATION</div>
-      <h1>TELEGRAM <em>CONTROL CENTER</em></h1>
-      <p>Güvenli bot kontrol merkezi hazırlanıyor...</p>
-      <div className="tg-intro-progress"><span style={{ width: introProgress + "%" }} /></div>
-      <div className="tg-intro-status"><b>{String(introProgress).padStart(2, "0")}%</b><span>{introProgress < 35 ? "ARAYÜZ BİLEŞENLERİ YÜKLENİYOR" : introProgress < 70 ? "TELEGRAM MODÜLLERİ HAZIRLANIYOR" : introProgress < 100 ? "API KONTROLLERİ HAZIRLANIYOR" : "SİSTEM HAZIR"}</span></div>
-      <div className="tg-intro-footer"><i /> DELUX TELEGRAM NODE <i /> SECURE SESSION</div>
-    </section>
-  );
-
   return (
     <div className="tg-control">
       <header className="tg-heading">
         <div>
           <span className="tg-kicker"><i /> DELUX INTEGRATION / TELEGRAM</span>
-          <h1>TELEGRAM <em>CONTROL CENTER</em></h1>
-          <p>Bot bağlantılarını, sohbetlerini ve mesaj geçmişini tek merkezden yönet.</p>
+          <h1>TG BOT <em>CONTROL CENTER</em></h1>
+          <p>Telegram botlarını, sohbetlerini, mesaj akışlarını ve bağlantı durumlarını tek merkezden yönet.</p>
         </div>
         <div className={"tg-live " + (botStatus ? "is-online" : "")}><span />{botStatus ? "BOT ONLINE" : "CONTROL PANEL READY"}</div>
       </header>
@@ -300,8 +270,8 @@ export default function TelegramControl({ apiBase, notify }) {
         <main className="tg-main-panel">
           {tab === "create" ? (
             <section className="tg-create-view">
-              <div className="tg-panel-kicker">NEW TELEGRAM INTEGRATION</div>
-              <h2>BOTUNU BAĞLA <em>/ ACTIVATE</em></h2>
+              <div className="tg-panel-kicker">DELUX / TG BOT INTEGRATION</div>
+              <h2>TG BOTUNU BAĞLA <em>/ ACTIVATE</em></h2>
               <p>Botunu Telegram'daki BotFather üzerinden oluştur. Ardından tokeni buraya ekleyerek Delux kontrol merkezine bağla.</p>
               <div className="tg-steps">
                 <div><b>01</b><span><a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather'ı aç</a> ve <strong>/newbot</strong> komutunu gönder.</span></div>
