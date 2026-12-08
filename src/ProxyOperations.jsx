@@ -29,6 +29,8 @@ export default function ProxyOperations({ apiBase = "" }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [nodeFilter, setNodeFilter] = useState("all");
+  const [nodeSearch, setNodeSearch] = useState("");
 
   const load = useCallback(async (force = false, quiet = false) => {
     if (force) setRefreshing(true);
@@ -61,6 +63,18 @@ export default function ProxyOperations({ apiBase = "" }) {
   const protocolRows = useMemo(() => PROTOCOLS.map(([key, label, description]) => ({
     key, label, description, ...(snapshot?.protocol_summary?.[key] || {})
   })).filter((item) => Number(item.total) > 0), [snapshot]);
+
+  const allNodes = snapshot?.results || [];
+  const visibleNodes = useMemo(() => {
+    const query = nodeSearch.trim().toLocaleLowerCase("tr-TR");
+    return allNodes.filter((node) => {
+      if (nodeFilter === "online" && node.status !== "online") return false;
+      if (nodeFilter === "offline" && node.status !== "offline") return false;
+      if (!query) return true;
+      const haystack = [node.id, node.country, node.city, ...(node.protocols || []).map((p) => p.protocol)].join(" ").toLocaleLowerCase("tr-TR");
+      return haystack.includes(query);
+    });
+  }, [allNodes, nodeFilter, nodeSearch]);
 
   const total = Number(snapshot?.count || 0);
   const online = Number(snapshot?.online_count || 0);
@@ -164,6 +178,58 @@ export default function ProxyOperations({ apiBase = "" }) {
         ) : (
           <div className="proxy-empty-state"><Activity size={24}/><b>Henüz protokol verisi yok</b><span>Yenile butonuyla yeni kontrol başlat.</span></div>
         )}
+      </section>
+
+      <section className="proxy-node-section">
+        <div className="proxy-section-heading proxy-node-heading">
+          <div><span className="proxy-section-tag">NODE-BY-NODE LIVE CHECK</span><h3>TÜM PROXY <em>KAYITLARI</em></h3></div>
+          <span className="proxy-result-chip">{visibleNodes.length} / {allNodes.length} GÖSTERİLİYOR</span>
+        </div>
+        <div className="proxy-node-toolbar">
+          <div className="proxy-node-filters">
+            {[
+              ["all", "TÜMÜ", allNodes.length],
+              ["online", "ÇALIŞAN", online],
+              ["offline", "ÇALIŞMAYAN", offline]
+            ].map(([value, label, count]) => (
+              <button type="button" key={value} className={nodeFilter === value ? "active" : ""} onClick={() => setNodeFilter(value)}>
+                {label}<b>{count}</b>
+              </button>
+            ))}
+          </div>
+          <input aria-label="Proxy kayıtlarında ara" value={nodeSearch} onChange={(event) => setNodeSearch(event.target.value)} placeholder="ID, ülke, şehir veya protokol ara..." />
+        </div>
+        {loading && !snapshot ? (
+          <div className="proxy-empty-state"><RefreshCw className="proxy-rotate" size={22}/><b>Proxy kayıtları kontrol ediliyor</b><span>Canlı sonuçlar yükleniyor.</span></div>
+        ) : visibleNodes.length ? (
+          <div className="proxy-node-table-wrap">
+            <table className="proxy-node-table">
+              <thead><tr><th>KAYIT</th><th>KONUM</th><th>PROTOKOL KONTROLLERİ</th><th>SONUÇ</th><th>GECİKME</th><th>SON KONTROL</th></tr></thead>
+              <tbody>
+                {visibleNodes.map((node) => (
+                  <tr key={node.id} className={node.status === "online" ? "node-up" : "node-down"}>
+                    <td><b className="proxy-node-id">{node.id}</b></td>
+                    <td><span className="proxy-node-location">{node.city || "—"}</span><small>{node.country || "Konum bilinmiyor"}</small></td>
+                    <td><div className="proxy-node-protocols">
+                      {(node.protocols || []).map((protocol, index) => (
+                        <span key={protocol.protocol + index} className={"proxy-node-protocol " + (protocol.status === "online" ? "ok" : "fail")}>
+                          <i/>{String(protocol.protocol || "").toUpperCase()} · {protocol.status === "online" ? "OK" : protocol.status === "timeout" ? "TIMEOUT" : "OFF"}
+                          {protocol.latency_ms != null ? " · " + Math.round(protocol.latency_ms) + " ms" : ""}
+                        </span>
+                      ))}
+                    </div></td>
+                    <td><span className={"proxy-node-state " + (node.status === "online" ? "up" : "down")}><i/>{node.status === "online" ? "ÇALIŞIYOR" : "YANIT YOK"}</span></td>
+                    <td><b className={"proxy-node-ms " + (node.status === "online" ? "up" : "down")}>{formatLatency(node.latency_ms)}</b></td>
+                    <td><span className="proxy-node-time">{formatTime(node.checked_at)}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="proxy-empty-state"><Activity size={22}/><b>Bu filtrede kayıt bulunamadı</b><span>Filtreyi değiştir veya aramayı temizle.</span></div>
+        )}
+        <div className="proxy-node-table-footer"><span>{allNodes.length} anonim kayıt · IP ve port gizli</span><span>SON TARAMA · {formatTime(snapshot?.checked_at)}</span></div>
       </section>
 
       <section className="proxy-measurement-note">
