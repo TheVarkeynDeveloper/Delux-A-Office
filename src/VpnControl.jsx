@@ -55,16 +55,22 @@ export default function VpnControl({ apiBase, notify }) {
   const serverOnline = configured && server?.online === true;
 
   const request = useCallback(async (path, options = {}) => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
     let response;
     try {
       response = await fetch(apiBase + path, {
         credentials: "include",
         cache: "no-store",
         ...options,
+        signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
       });
     } catch {
+      if (controller.signal.aborted) throw new Error("VPN isteği zaman aşımına uğradı. Sunucu durumunu kontrol et.");
       throw new Error("Delux API'ye ulaşılamadı. Bağlantını kontrol et.");
+    } finally {
+      window.clearTimeout(timeout);
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(friendlyError(data.detail));
@@ -75,19 +81,29 @@ export default function VpnControl({ apiBase, notify }) {
     setBusy("refresh");
     setError("");
     try {
-      const [s, r, d, p] = await Promise.all([
+      const [s, r, d, p] = await Promise.allSettled([
         request("/api/v1/vpn/status"),
         request("/api/v1/vpn/regions"),
         request("/api/v1/vpn/devices"),
         request("/api/v1/vpn/ping")
       ]);
-      setServer(s);
-      setRegions(r.regions || []);
-      setDevices(d.devices || []);
-      const measuredPing = p?.latency_ms == null ? null : Number(p.latency_ms);
-      setPing({ ...p, latency_ms: Number.isFinite(measuredPing) ? measuredPing : null });
-      setSelectedDevice(current => current && (d.devices || []).some(item => item.id === current) ? current : (d.devices?.[0]?.id || ""));
-      setLastChecked(new Date());
+      let succeeded = false;
+      if (s.status === "fulfilled") { setServer(s.value); succeeded = true; }
+      if (r.status === "fulfilled") { setRegions(r.value.regions || []); succeeded = true; }
+      if (d.status === "fulfilled") {
+        const nextDevices = d.value.devices || [];
+        setDevices(nextDevices);
+        setSelectedDevice(current => current && nextDevices.some(item => item.id === current) ? current : (nextDevices[0]?.id || ""));
+        succeeded = true;
+      }
+      if (p.status === "fulfilled") {
+        const measuredPing = p.value?.latency_ms == null ? null : Number(p.value.latency_ms);
+        setPing({ ...p.value, latency_ms: Number.isFinite(measuredPing) ? measuredPing : null });
+        succeeded = true;
+      }
+      const failed = [s, r, d, p].find(item => item.status === "rejected");
+      if (failed) setError(failed.reason?.message || "Bazı VPN bilgileri yenilenemedi.");
+      if (succeeded) setLastChecked(new Date());
     } catch (e) {
       setError(e.message);
     } finally {
@@ -167,7 +183,7 @@ export default function VpnControl({ apiBase, notify }) {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       notify?.("Güvenli VPN yapılandırması indirildi.");
     } catch (e) {
       setError(e.message);
