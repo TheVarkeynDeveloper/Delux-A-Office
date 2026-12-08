@@ -100,9 +100,14 @@ async def _telegram(token: str, method: str, payload: dict | None = None) -> dic
                 data = await response.json(content_type=None)
     except (aiohttp.ClientError, TimeoutError, ValueError):
         raise HTTPException(status_code=502, detail="Telegram API'ye bağlanılamadı veya geçersiz yanıt verdi.") from None
-    if not isinstance(data, dict) or not data.get("ok"):
-        description = str((data or {}).get("description", "Telegram isteği başarısız."))[:240]
-        error_code = int((data or {}).get("error_code") or response.status)
+    if not isinstance(data, dict):
+        raise HTTPException(status_code=502, detail="Telegram API geçersiz bir yanıt verdi.")
+    if not data.get("ok"):
+        description = str(data.get("description") or "Telegram isteği başarısız.")[:240]
+        try:
+            error_code = int(data.get("error_code") or response.status)
+        except (TypeError, ValueError):
+            error_code = response.status
         mapped_status = error_code if error_code in {400, 401, 403, 404, 409, 429} else 502
         raise HTTPException(status_code=mapped_status, detail=description)
     return data.get("result")
