@@ -196,3 +196,38 @@
 @media(max-width:1100px){.proxy-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.proxy-source-grid{grid-template-columns:1fr 1fr}.proxy-source-card{padding:12px}.proxy-source-card>b{font-size:9px}.proxy-source-counts strong{font-size:14px}}
 @media(max-width:420px){.proxy-source-grid{grid-template-columns:1fr}}
+
+
+/* Layout corrections: keep metric labels inside their cards and expose table refresh */
+.proxy-metric{min-width:0}
+.proxy-metric>div:last-child{min-width:0;grid-template-columns:minmax(0,1fr)}
+.proxy-metric span{
+  display:block;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.4;
+}
+.proxy-metric strong{
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.18;
+}
+.proxy-metric small{max-width:100%;overflow-wrap:anywhere;line-height:1.45}
+.proxy-node-heading-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:9px;
+  flex-wrap:wrap;
+  min-width:0;
+}
+.proxy-refresh-inline{padding:9px 12px;font-size:8px;white-space:nowrap}
+.proxy-node-heading-actions .proxy-result-chip{white-space:nowrap}
+.proxy-source-license,.proxy-source-updated{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .proxy-node-heading{align-items:flex-start;flex-direction:column}
+  .proxy-node-heading-actions{width:100%;justify-content:space-between}
+  .proxy-refresh-inline{flex:0 0 auto}
+}
