@@ -111,7 +111,6 @@ export default function ProxyOperations() {
           : "Katalog verisine ulaşılamadı. Bağlantıyı kontrol edip yeniden dene.");
       }
       setSnapshot(data);
-      setPage(1);
     } catch (err) {
       setError(err?.message || "Proxy kataloğuna ulaşılamadı.");
     } finally {
@@ -273,7 +272,7 @@ export default function ProxyOperations() {
               <strong>{item.total.toLocaleString("tr-TR")}<small> kayıt</small></strong>
               <div className="proxy-v2-protocol-bar"><i style={{width: ((item.reported / item.total) * 100) + "%"}}/></div>
               <div className="proxy-v2-protocol-bottom">
-                <span>{item.reported.toLocaleString("tr-TR")} test bildirimi</span>
+                <span>{item.reported.toLocaleString("tr-TR")} kaynak ölçümü</span>
                 <b>{formatLatency(item.averageLatency)}</b>
               </div>
             </article>
