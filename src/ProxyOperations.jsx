@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight,
-  Clock3, Globe2, RefreshCw, Search, Server, ShieldCheck, Wifi, WifiOff, Zap
+  Clock3, RefreshCw, Search, Server, ShieldCheck, WifiOff, Zap
 } from "lucide-react";
 import "./proxy-operations.css";
 
@@ -51,6 +51,7 @@ export default function ProxyOperations({ apiBase }) {
   const [snapshot, setSnapshot] = useState(null);
   const [search, setSearch] = useState("");
   const [protocol, setProtocol] = useState("all");
+  const [country, setCountry] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -60,7 +61,7 @@ export default function ProxyOperations({ apiBase }) {
 
   const load = useCallback(async (force = false, quiet = false) => {
     if (force) setRefreshing(true);
-    else if (!quiet && !snapshot) setLoading(true);
+    else if (!quiet) setLoading(true);
     setError("");
     try {
       const url = apiBase + "/api/v1/proxy-pool" + (force ? "?refresh=true" : "");
@@ -80,7 +81,7 @@ export default function ProxyOperations({ apiBase }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [apiBase, snapshot]);
+  }, [apiBase]);
 
   useEffect(() => {
     void load(false, false);
@@ -99,10 +100,11 @@ export default function ProxyOperations({ apiBase }) {
     return proxies.filter(item => {
       const matchesProtocol = protocol === "all" || item.protocol_checks?.some(check => check.protocol === protocol);
       const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+      const matchesCountry = country === "all" || item.country === country;
       const haystack = [item.country, item.city, item.status, ...(item.protocol_checks || []).map(check => check.protocol)].join(" ").toLocaleLowerCase("tr-TR");
-      return matchesProtocol && matchesStatus && (!q || haystack.includes(q));
+      return matchesProtocol && matchesStatus && matchesCountry && (!q || haystack.includes(q));
     });
-  }, [proxies, search, protocol, statusFilter]);
+  }, [proxies, search, protocol, country, statusFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -110,7 +112,7 @@ export default function ProxyOperations({ apiBase }) {
   const onlineCount = snapshot?.online_count ?? proxies.filter(item => item.status === "online").length;
   const offlineCount = snapshot?.offline_count ?? Math.max(0, totalCount - onlineCount);
 
-  useEffect(() => { setPage(1); }, [search, protocol, statusFilter]);
+  useEffect(() => { setPage(1); }, [search, protocol, country, statusFilter]);
 
   return (
     <div className="proxy-page">
@@ -184,8 +186,9 @@ export default function ProxyOperations({ apiBase }) {
         </label>
         <label className="proxy-filter proxy-country-filter">
           <span>ÜLKE</span>
-          <select value="all" onChange={() => setSearch("")}>
-            <option value="all">ARAMA İÇİN YUKARIDAKİ ALANI KULLAN</option>
+          <select value={country} onChange={e => setCountry(e.target.value)}>
+            <option value="all">TÜM ÜLKELER</option>
+            {countries.map(item => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
         <div className="proxy-result-count">{filtered.length} / {totalCount} KAYIT</div>
