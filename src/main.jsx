@@ -91,42 +91,76 @@ function SectionLoading() {
 }
 
 const PAGE_LOADING_META = {
-  home: ["DELUX CONTROL", "Kontrol merkezi hazırlanıyor", "violet"],
-  store: ["VIP STORE", "VIP mağaza içerikleri hazırlanıyor", "gold"],
-  "vip-features": ["VIP EXPERIENCE", "VIP üyelik alanı hazırlanıyor", "gold"],
-  "telegram-bots": ["TG BOT CONTROL", "Telegram kontrol merkezi hazırlanıyor", "turquoise"],
-  "proxy-operations": ["PROXY OPERATIONS", "Proxy çalışma alanı hazırlanıyor", "orange"],
-  "game-create": ["GAME CREATE", "Oyun geliştirme araçları hazırlanıyor", "blue"],
-  "anonymous-chat": ["COMMUNITY NODE", "Sohbet bağlantısı hazırlanıyor", "orange"],
-  "mc-server": ["MINECRAFT CORE", "Minecraft çalışma alanı hazırlanıyor", "green"],
-  "steam-games": ["STEAM HUB", "Steam oyun alanı hazırlanıyor", "blue"],
-  "epic-games": ["EPIC HUB", "Epic Games alanı hazırlanıyor", "violet"],
-  "rockstar-games": ["ROCKSTAR HUB", "Rockstar alanı hazırlanıyor", "red"],
-  "tools-platform": ["TOOLS MATRIX", "Tool sistemi hazırlanıyor", "green"],
-  tools: ["TOOL INITIALIZATION", "Seçilen araç hazırlanıyor", "green"],
-  support: ["SUPPORT CENTER", "Destek merkezi hazırlanıyor", "blue"],
-  admin: ["ADMIN CORE", "Yönetim paneli hazırlanıyor", "red"],
-  developer: ["DEVELOPER CORE", "Geliştirici alanı hazırlanıyor", "turquoise"]
+  home: { label: "ANA SAYFA", title: "ANA SAYFAYA BAĞLANILIYOR", description: "Kontrol merkezi ve genel durum bilgileri hazırlanıyor.", tone: "violet" },
+  store: { label: "VIP MAĞAZA", title: "VIP MAĞAZAYA BAĞLANILIYOR", description: "Üyelik seçenekleri ve mağaza içerikleri hazırlanıyor.", tone: "gold" },
+  "vip-features": { label: "VIP ÖZELLİKLERİ", title: "VIP ALANINA BAĞLANILIYOR", description: "Üyelik ayrıcalıkları ve özel araçlar hazırlanıyor.", tone: "gold" },
+  "telegram-bots": { label: "TG BOT OLUŞTUR", title: "TG BOT PANELİ AÇILIYOR", description: "Bot bağlantıları ve yönetim araçları hazırlanıyor.", tone: "turquoise" },
+  "proxy-operations": { label: "PROXY İŞLEMLERİ", title: "PROXY MERKEZİ AÇILIYOR", description: "Proxy durumları ve bağlantı bilgileri hazırlanıyor.", tone: "orange" },
+  "game-create": { label: "OYUN GELİŞTİRME", title: "OYUN ALANINA BAĞLANILIYOR", description: "Oyun geliştirme araçları hazırlanıyor.", tone: "blue" },
+  "anonymous-chat": { label: "ANONİM SOHBET", title: "ANONİM SOHBETE BAĞLANILIYOR", description: "Güvenli bağlantı kuruluyor, canlı sohbet akışı hazırlanıyor.", tone: "orange" },
+  "tools-platform": { label: "TOOL MERKEZİ", title: "TOOL MERKEZİ AÇILIYOR", description: "Araç listesi ve çalışma panelleri hazırlanıyor.", tone: "green" },
+  "termux-tools": { label: "TERMUX ARAÇLARI", title: "TERMUX ARAÇLARI HAZIRLANIYOR", description: "Termux araçları ve çalışma alanı hazırlanıyor.", tone: "green" },
+  "python-tools": { label: "PYTHON ARAÇLARI", title: "PYTHON ARAÇLARI HAZIRLANIYOR", description: "Python araçları ve kod çalışma alanı hazırlanıyor.", tone: "turquoise" },
+  "mc-server": { label: "MC SERVER", title: "MC SERVER ALANI AÇILIYOR", description: "Minecraft sunucu yönetimi için gerekli alan hazırlanıyor.", tone: "green" },
+  "mc-server-cheats": { label: "MC SERVER ARAÇLARI", title: "MC SERVER ARAÇLARI YÜKLENİYOR", description: "Minecraft sunucu araçları hazırlanıyor.", tone: "green" },
+  "steam-games": { label: "STEAM GAMES", title: "STEAM GAMES ALANI AÇILIYOR", description: "Steam oyun içerikleri ve araçları hazırlanıyor.", tone: "blue" },
+  "steam-cheats": { label: "STEAM OYUN ARAÇLARI", title: "STEAM ARAÇLARI YÜKLENİYOR", description: "Steam oyun araçları hazırlanıyor.", tone: "blue" },
+  "epic-games": { label: "EPIC GAMES", title: "EPIC GAMES ALANI AÇILIYOR", description: "Epic Games içerikleri ve araçları hazırlanıyor.", tone: "violet" },
+  "epic-cheats": { label: "EPIC OYUN ARAÇLARI", title: "EPIC ARAÇLARI YÜKLENİYOR", description: "Epic Games araçları hazırlanıyor.", tone: "violet" },
+  "rockstar-games": { label: "ROCKSTAR GAMES", title: "ROCKSTAR ALANI AÇILIYOR", description: "Rockstar Games içerikleri hazırlanıyor.", tone: "red" },
+  "rockstar-cheats": { label: "ROCKSTAR ARAÇLARI", title: "ROCKSTAR ARAÇLARI YÜKLENİYOR", description: "Rockstar oyun araçları hazırlanıyor.", tone: "red" },
+  "other-games": { label: "DİĞER OYUNLAR", title: "DİĞER OYUNLAR AÇILIYOR", description: "Diğer oyunlar için çalışma alanı hazırlanıyor.", tone: "violet" },
+  "other-games-cheats": { label: "DİĞER OYUN ARAÇLARI", title: "OYUN ARAÇLARI YÜKLENİYOR", description: "Seçilen oyun araçları hazırlanıyor.", tone: "violet" },
+  tools: { label: "ARAÇ MERKEZİ", title: "SEÇİLEN ARAÇ AÇILIYOR", description: "Seçtiğin aracın ekranı ve bileşenleri hazırlanıyor.", tone: "green" },
+  support: { label: "DESTEK MERKEZİ", title: "DESTEK MERKEZİ AÇILIYOR", description: "Destek kayıtları ve mesaj alanı hazırlanıyor.", tone: "blue" },
+  local: { label: "YEREL KAYITLAR", title: "YEREL KAYITLAR AÇILIYOR", description: "Cihazında saklanan kayıtlar hazırlanıyor.", tone: "green" },
+  database: { label: "VERİ TABANI", title: "VERİ TABANI AÇILIYOR", description: "Veri yönetimi alanı hazırlanıyor.", tone: "blue" },
+  about: { label: "SİSTEM BİLGİSİ", title: "SİSTEM BİLGİLERİ AÇILIYOR", description: "Delux sistem bilgileri hazırlanıyor.", tone: "violet" },
+  admin: { label: "KULLANICI YÖNETİMİ", title: "YÖNETİM PANELİ AÇILIYOR", description: "Kullanıcı yönetim araçları hazırlanıyor.", tone: "red" },
+  developer: { label: "GELİŞTİRİCİ ALANI", title: "GELİŞTİRİCİ ALANI AÇILIYOR", description: "Geliştirici araçları hazırlanıyor.", tone: "turquoise" }
 };
 
 function WorkspaceLoading({ page, selected, progress }) {
-  const meta = PAGE_LOADING_META[page] || [
-    String(page || "WORKSPACE").replace(/-/g, " ").toUpperCase(),
-    "Çalışma alanı hazırlanıyor",
-    "violet"
-  ];
+  const meta = PAGE_LOADING_META[page] || {
+    label: "ÇALIŞMA ALANI",
+    title: "ÇALIŞMA ALANI AÇILIYOR",
+    description: "Seçtiğin bölümün içerikleri ve araçları hazırlanıyor.",
+    tone: "violet"
+  };
   const tool = selected ? TOOLS.find(item => item.id === selected) : null;
-  const title = tool?.name || meta[0];
-  const subtitle = tool ? tool.name + " aracı başlatılıyor" : meta[1];
-  return <div className={"workspace-loading tone-" + meta[2]} role="status" aria-live="polite">
+  const loadingTitle = tool ? tool.name + " AÇILIYOR" : meta.title;
+  const description = tool ? "Araç ekranı ve gerekli bileşenler hazırlanıyor." : meta.description;
+  const words = loadingTitle.split(" ");
+  const emphasis = words.pop();
+  const heading = words.join(" ");
+  const stage = progress < 30
+    ? "MODÜL BAŞLATILIYOR"
+    : progress < 65
+      ? "BİLEŞENLER HAZIRLANIYOR"
+      : progress < 100
+        ? "İÇERİKLER EŞİTLENİYOR"
+        : "YÜKLEME TAMAMLANDI";
+
+  return <div className={"workspace-loading tone-" + meta.tone} role="status" aria-live="polite">
+    <div className="workspace-loader-grid"/>
     <div className="workspace-loader-card">
-      <div className="workspace-loader-top"><span>DELUX / {meta[0]}</span><i><b/> MODULE ONLINE</i></div>
-      <div className="workspace-loader-core"><span className="workspace-loader-orbit orbit-a"/><span className="workspace-loader-orbit orbit-b"/><span className="workspace-loader-icon"><Zap size={27}/></span></div>
-      <div className="workspace-loader-kicker">WORKSPACE INITIALIZATION</div>
-      <h2>{title}</h2><p>{subtitle}</p>
-      <div className="workspace-loader-progress-label"><span>SYSTEM LOAD</span><b>{progress}%</b></div>
+      <div className="workspace-loader-top">
+        <span>DELUX <b>·</b> {meta.label}</span>
+        <i><b/> SİSTEM AÇILIYOR</i>
+      </div>
+      <div className="workspace-loader-core">
+        <span className="workspace-loader-orbit orbit-a"/>
+        <span className="workspace-loader-orbit orbit-b"/>
+        <span className="workspace-loader-symbol"><Zap size={31}/><i/></span>
+      </div>
+      <div className="workspace-loader-overline">DELUX ÇALIŞMA ALANI</div>
+      <h2>{heading}<br/><em>{emphasis}</em></h2>
+      <p>{description}</p>
+      <div className="workspace-loader-progress-label"><span>YÜKLEME DURUMU</span><b>{progress}%</b></div>
       <div className="workspace-loader-track"><span style={{width: progress + "%"}}/></div>
-      <div className="workspace-loader-bottom"><span>COMPONENTS / SYNC / READY</span><span>SECURE CORE</span></div>
+      <div className="workspace-loader-status"><i/> {stage}</div>
+      <div className="workspace-loader-points"><span/><span/><span/></div>
+      <div className="workspace-loader-bottom">DELUX HACK TOOLS <b>·</b> MODÜL YÜKLENİYOR</div>
     </div>
   </div>;
 }
@@ -163,19 +197,28 @@ function App() {
       routeInitialized.current = true;
       return undefined;
     }
+    // Anonim sohbet zaten kendi özel Türkçe bağlantı ekranını gösterir.
+    if (page === "anonymous-chat") {
+      setWorkspaceLoading(false);
+      return undefined;
+    }
     setWorkspaceLoading(true);
     setWorkspaceProgress(1);
+    let finishTimer;
     const timer = window.setInterval(() => {
       setWorkspaceProgress(current => {
-        const next = Math.min(100, current + (current < 65 ? 5 : 7));
+        const next = Math.min(100, current + (current < 35 ? 3 : current < 75 ? 2 : 1));
         if (next >= 100) {
           window.clearInterval(timer);
-          window.setTimeout(() => setWorkspaceLoading(false), 130);
+          finishTimer = window.setTimeout(() => setWorkspaceLoading(false), 260);
         }
         return next;
       });
-    }, 22);
-    return () => window.clearInterval(timer);
+    }, 32);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(finishTimer);
+    };
   }, [page, selected]);
 
   const navigatePage = (nextPage, nextSelected = "") => {
@@ -467,7 +510,8 @@ function App() {
         </div>
       </header>
 
-      <section className="page-content" aria-busy={workspaceLoading}>\n        {workspaceLoading && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/> }
+      <section className="page-content" aria-busy={workspaceLoading}>
+        {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <React.Suspense fallback={<SectionLoading/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={<SectionLoading/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
