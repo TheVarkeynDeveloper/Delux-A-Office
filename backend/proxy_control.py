@@ -356,7 +356,7 @@ _DIRECTORY_LOGGER = logging.getLogger(__name__)
 
 
 def _public_directory_payload(payload: dict) -> dict:
-    """Expose only anonymized inventory metadata; never pass IP/port values through."""
+    """Return validated public-feed entries, rejecting non-public and malformed endpoints."""
     raw_results = payload.get("results")
     if not isinstance(raw_results, list):
         raise ValueError("Katalog sonuç listesi geçersiz.")
@@ -374,14 +374,27 @@ def _public_directory_payload(payload: dict) -> dict:
                 continue
             protocols.append({
                 "protocol": protocol,
-                "status": str(item.get("status") or "listed"),
+                "status": "source_test_reported" if item.get("status") == "source_test_reported" else "listed",
                 "latency_ms": item.get("latency_ms") if isinstance(item.get("latency_ms"), (int, float)) else None,
                 "source_count": item.get("source_count") if isinstance(item.get("source_count"), int) else 0,
                 "uptime_24h": item.get("uptime_24h") if isinstance(item.get("uptime_24h"), (int, float)) else None,
                 "checked_at": item.get("checked_at") if isinstance(item.get("checked_at"), str) else None,
             })
+        endpoint = None
+        raw_endpoint = raw.get("endpoint")
+        if isinstance(raw_endpoint, str) and "@" not in raw_endpoint and "/" not in raw_endpoint:
+            try:
+                host, port_text = raw_endpoint.rsplit(":", 1)
+                host = host.strip().strip("[]")
+                address = ipaddress.ip_address(host)
+                port = int(port_text)
+                if address.is_global and 1 <= port <= 65535:
+                    endpoint = f"[{address.compressed}]:{port}" if address.version == 6 else f"{address.compressed}:{port}"
+            except (ValueError, TypeError):
+                endpoint = None
         results.append({
             "id": str(raw.get("id") or "")[:32],
+            "endpoint": endpoint,
             "country": str(raw.get("country") or "Bilinmiyor")[:80],
             "city": str(raw.get("city") or "Bilinmiyor")[:80],
             "anonymity": str(raw.get("anonymity") or "Bilinmiyor")[:32],
@@ -389,6 +402,7 @@ def _public_directory_payload(payload: dict) -> dict:
             "status": str(raw.get("status") or "listed"),
             "latency_ms": raw.get("latency_ms") if isinstance(raw.get("latency_ms"), (int, float)) else None,
             "source_count": raw.get("source_count") if isinstance(raw.get("source_count"), int) else 0,
+            "sources": [str(source)[:40] for source in (raw.get("sources") or []) if isinstance(source, str)][:12],
             "upstream_source_count": raw.get("upstream_source_count") if isinstance(raw.get("upstream_source_count"), int) else 0,
             "uptime_24h": raw.get("uptime_24h") if isinstance(raw.get("uptime_24h"), (int, float)) else None,
             "checked_at": raw.get("checked_at") if isinstance(raw.get("checked_at"), str) else None,
@@ -405,6 +419,18 @@ def _public_directory_payload(payload: dict) -> dict:
         "listed_only_count": len(results) - reported,
         "truncated": bool(payload.get("truncated", False)),
         "protocol_summary": payload.get("protocol_summary") if isinstance(payload.get("protocol_summary"), dict) else {},
+        "sources": [
+            {
+                "key": str(source.get("key") or "")[:40],
+                "name": str(source.get("name") or source.get("key") or "Bilinmeyen kaynak")[:80],
+                "license": str(source.get("license") or "Lisans bilgisi belirtilmemiş")[:120],
+                "status": "ok" if source.get("status") == "ok" else "error",
+                "fetched_count": source.get("fetched_count") if isinstance(source.get("fetched_count"), int) else 0,
+                "accepted_count": source.get("accepted_count") if isinstance(source.get("accepted_count"), int) else 0,
+                "published_at": source.get("published_at") if isinstance(source.get("published_at"), str) else None,
+            }
+            for source in (payload.get("sources") or []) if isinstance(source, dict)
+        ][:20],
         "results": results,
         "note": (
             "Delux Proxy Network: kayıtlar tek bir kontrol panelinde birleştirilir. "
