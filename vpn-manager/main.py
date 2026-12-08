@@ -51,7 +51,7 @@ PEER_MARKER_END = "# DELUX_PEERS_END"
 class CreatePeer(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_id: str = Field(min_length=8, max_length=64)
-    name: str = Field(min_length=2, max_length=40, pattern=r"^[\\w .()\\-]+$")
+    name: str = Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9_ .()-]+$")
     platform: str = Field(pattern=r"^(android|ios|windows|macos|linux)$")
     region_id: str | None = Field(default=None, max_length=48)
 
@@ -317,7 +317,7 @@ def list_peers(owner_id: str = Query(min_length=8, max_length=64), authorization
 def create_peer(body: CreatePeer, authorization: str | None = Header(default=None)):
     _authorize(authorization)
     _require_interface()
-    if not ENDPOINT or not re.fullmatch(r"(?:[A-Za-z0-9.-]+|\\[[0-9A-Fa-f:]+\\]):[0-9]{1,5}", ENDPOINT):
+    if not ENDPOINT or not re.fullmatch(r"[A-Za-z0-9.-]+:[0-9]{1,5}", ENDPOINT):
         raise HTTPException(status_code=503, detail="VPN sunucu adresi ve UDP portu yapılandırılmamış.")
     owner = _owner_uuid(body.owner_id)
     with LOCK:
@@ -326,6 +326,8 @@ def create_peer(body: CreatePeer, authorization: str | None = Header(default=Non
         key_path = PROFILE_DIR / (profile_id + ".key")
         config_path = PROFILE_DIR / (profile_id + ".conf")
         psk_path = PROFILE_DIR / (profile_id + ".psk")
+        wg_added = False
+        public_key = ""
         try:
             total = conn.execute("SELECT COUNT(*) FROM peers").fetchone()[0]
             own = conn.execute("SELECT COUNT(*) FROM peers WHERE owner_id=?", (owner,)).fetchone()[0]
@@ -353,19 +355,38 @@ def create_peer(body: CreatePeer, authorization: str | None = Header(default=Non
                 "preshared-key", str(psk_path),
                 "allowed-ips", f"{ipv4}/32,{ipv6}/128",
             ])
+            wg_added = True
             config = _peer_config(conn.execute("SELECT * FROM peers WHERE id=?", (profile_id,)).fetchone())
             config_path.write_text(config)
             os.chmod(config_path, 0o600)
             _persist_config()
         except HTTPException:
             conn.rollback()
+            if wg_added and public_key:
+                try:
+                    _run(["wg", "set", INTERFACE, "peer", public_key, "remove"])
+                except HTTPException:
+                    pass
             for path in (key_path, config_path, psk_path):
                 path.unlink(missing_ok=True)
+            try:
+                _persist_config()
+            except HTTPException:
+                pass
             raise
         except Exception:
             conn.rollback()
+            if wg_added and public_key:
+                try:
+                    _run(["wg", "set", INTERFACE, "peer", public_key, "remove"])
+                except HTTPException:
+                    pass
             for path in (key_path, config_path, psk_path):
                 path.unlink(missing_ok=True)
+            try:
+                _persist_config()
+            except HTTPException:
+                pass
             raise HTTPException(status_code=500, detail="VPN cihaz profili oluşturulamadı.") from None
         finally:
             conn.close()
