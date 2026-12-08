@@ -307,11 +307,29 @@ def _format_snapshot(*, refresh_limited: bool) -> dict:
         "checked_at": _SCAN_CACHE["checked_at"],
         "refresh_limited": refresh_limited,
         "refresh_after_seconds": FORCE_REFRESH_COOLDOWN_SECONDS,
-        "results": [],
+        "results": [
+            {
+                "id": item["id"],
+                "country": item["country"],
+                "city": item["city"],
+                "protocols": [
+                    {
+                        "protocol": check["protocol"],
+                        "status": check["status"],
+                        "latency_ms": check["latency_ms"],
+                    }
+                    for check in item["protocol_checks"]
+                ],
+                "status": item["status"],
+                "latency_ms": item["latency_ms"],
+                "checked_at": item["checked_at"],
+            }
+            for item in results
+        ],
         "note": (
-            "MS değerleri Delux sunucusundan alınan gerçek protokol el sıkışma sürelerinin toplu ortalamasıdır. "
-            "Ziyaretçilere tekil üçüncü taraf proxy adresleri veya kullanılabilir uç noktalar yayımlanmaz; "
-            "ziyaretçi trafiği bu proxylerden geçirilmez."
+            "Listelenen her kayıt Delux sunucusundan tek tek kontrol edilir. "
+            "Ekran anonim node ID, şehir, ülke, protokol, durum ve gerçek ölçüm gecikmesini gösterir. "
+            "IP ve port bilgileri herkese açık yanıtta yer almaz; ziyaretçi trafiği proxylerden geçirilmez."
         ),
     }
 
