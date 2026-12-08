@@ -267,7 +267,7 @@ async def _get_snapshot(force_refresh: bool) -> dict:
         cache_age = now - float(_SCAN_CACHE["checked_monotonic"] or 0.0)
         if has_cache and not force_refresh and cache_age < CACHE_TTL_SECONDS:
             return _format_snapshot(refresh_limited=False)
-        if force_refresh and has_cache and now - _LAST_SCAN_STARTED < FORCE_REFRESH_COOLDOWN_SECONDS:
+        if has_cache and now - _LAST_SCAN_STARTED < FORCE_REFRESH_COOLDOWN_SECONDS:
             refresh_limited = True
             return _format_snapshot(refresh_limited=refresh_limited)
         _LAST_SCAN_STARTED = now
