@@ -343,9 +343,9 @@ async def public_proxy_pool(refresh: bool = Query(default=False)):
 
 # Read-only Delux directory feed. The browser fetches from the same trusted API
 # origin instead of downloading a large cross-origin JSON file from a CDN.
-DIRECTORY_SNAPSHOT_URL = (
-    "https://raw.githubusercontent.com/"
-    "TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json"
+DIRECTORY_SNAPSHOT_URLS = (
+    "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json",
+    "https://cdn.jsdelivr.net/gh/TheVarkeynDeveloper/Delux-A-Office@proxy-data/data/proxy_snapshot.json",
 )
 DIRECTORY_CACHE_TTL_SECONDS = 90
 MAX_DIRECTORY_BYTES = 8 * 1024 * 1024
@@ -463,19 +463,30 @@ async def _refresh_directory_snapshot() -> None:
                     return
 
             timeout = aiohttp.ClientTimeout(total=15, connect=5, sock_read=8)
+            last_upstream_error: Exception | None = None
+            body = None
             async with aiohttp.ClientSession(
                 timeout=timeout,
                 trust_env=False,
                 headers={"Accept": "application/json", "User-Agent": "Delux-Network-Catalogue/1.0"},
             ) as session:
-                async with session.get(DIRECTORY_SNAPSHOT_URL) as response:
-                    if response.status != 200:
-                        raise RuntimeError(f"Upstream HTTP {response.status}")
-                    if response.content_length and response.content_length > MAX_DIRECTORY_BYTES:
-                        raise RuntimeError("Upstream snapshot exceeds the size limit")
-                    body = await response.content.read(MAX_DIRECTORY_BYTES + 1)
-                    if len(body) > MAX_DIRECTORY_BYTES:
-                        raise RuntimeError("Upstream snapshot exceeds the size limit")
+                for upstream_url in DIRECTORY_SNAPSHOT_URLS:
+                    try:
+                        async with session.get(upstream_url) as response:
+                            if response.status != 200:
+                                raise RuntimeError(f"Upstream HTTP {response.status}")
+                            if response.content_length and response.content_length > MAX_DIRECTORY_BYTES:
+                                raise RuntimeError("Upstream snapshot exceeds the size limit")
+                            candidate_body = await response.content.read(MAX_DIRECTORY_BYTES + 1)
+                            if len(candidate_body) > MAX_DIRECTORY_BYTES:
+                                raise RuntimeError("Upstream snapshot exceeds the size limit")
+                            body = candidate_body
+                            break
+                    except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as upstream_error:
+                        last_upstream_error = upstream_error
+
+            if body is None:
+                raise RuntimeError("All upstream snapshot sources failed") from last_upstream_error
 
             raw_payload = json.loads(body.decode("utf-8"))
             clean_payload = _public_directory_payload(raw_payload)
