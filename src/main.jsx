@@ -45,6 +45,25 @@ function readStore(key, fallback) {
 function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* local storage may be unavailable */ }
 }
+
+function readAppRoute() {
+  const hash = window.location.hash || "";
+  if (!hash.startsWith("#/")) return { page: "home", selected: "" };
+  const [rawPage, rawQuery = ""] = hash.slice(2).split("?");
+  const page = decodeURIComponent(rawPage || "home");
+  const params = new URLSearchParams(rawQuery);
+  const requestedTool = page === "tools" ? params.get("tool") || "" : "";
+  const selected = TOOLS.some(tool => tool.id === requestedTool) ? requestedTool : "";
+  return { page, selected };
+}
+
+function buildAppRoute(page, selected = "") {
+  const route = encodeURIComponent(page || "home");
+  return page === "tools" && selected
+    ? "#/tools?tool=" + encodeURIComponent(selected)
+    : "#/" + route;
+}
+
 function ThemeToggle({ theme, onToggle, floating = false }) {
   const isDark = theme === "dark";
   return <button
@@ -61,8 +80,9 @@ function ThemeToggle({ theme, onToggle, floating = false }) {
 }
 
 function App() {
-  const [page, setPage] = useState("home");
-  const [selected, setSelected] = useState("");
+  const [initialRoute] = useState(() => readAppRoute());
+  const [page, setPageState] = useState(initialRoute.page);
+  const [selected, setSelectedState] = useState(initialRoute.selected);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Tümü");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -83,12 +103,48 @@ function App() {
   });
   const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
 
+  const navigatePage = (nextPage, nextSelected = "") => {
+    const targetPage = String(nextPage || "home");
+    const targetSelected = targetPage === "tools" && TOOLS.some(tool => tool.id === nextSelected) ? nextSelected : "";
+    setPageState(targetPage);
+    setSelectedState(targetSelected);
+    const nextHash = buildAppRoute(targetPage, targetSelected);
+    if (window.location.hash !== nextHash) {
+      window.history.pushState({ page: targetPage, selected: targetSelected }, "", nextHash);
+    }
+  };
+  const setPage = (nextPage) => navigatePage(nextPage, nextPage === "tools" ? selected : "");
+  const setSelected = (nextSelected) => {
+    const targetSelected = typeof nextSelected === "function" ? nextSelected(selected) : nextSelected;
+    setSelectedState(targetSelected || "");
+    if (page === "tools") {
+      const nextHash = buildAppRoute("tools", targetSelected || "");
+      if (window.location.hash !== nextHash) {
+        window.history.pushState({ page: "tools", selected: targetSelected || "" }, "", nextHash);
+      }
+    }
+  };
+
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#08060c" : "#f7f8fa");
     try { localStorage.setItem("dht.theme.v1", theme); } catch { /* storage may be unavailable */ }
   }, [theme]);
+
+  useEffect(() => {
+    const syncRouteFromLocation = () => {
+      const route = readAppRoute();
+      setPageState(route.page);
+      setSelectedState(route.selected);
+    };
+    window.addEventListener("popstate", syncRouteFromLocation);
+    window.addEventListener("hashchange", syncRouteFromLocation);
+    return () => {
+      window.removeEventListener("popstate", syncRouteFromLocation);
+      window.removeEventListener("hashchange", syncRouteFromLocation);
+    };
+  }, []);
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
@@ -230,7 +286,7 @@ function App() {
     return matchCategory && (!q || (tool.name + " " + tool.description).toLocaleLowerCase("tr-TR").includes(q));
   }), [search, category]);
 
-  const openTool = (id) => { setSelected(id); setPage("tools"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openTool = (id) => { navigatePage("tools", id); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const canViewLocal = !["member", "vip"].includes(user?.role);
   const canManageSupport = ["admin", "developer"].includes(user?.role);
   const nav = [
@@ -276,7 +332,7 @@ function App() {
       access={accessType}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
-      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPage("home"); setSelected(""); setPortal("open"); setAuthState("authenticated"); }}
+      onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); setAuthState("authenticated"); }}
     /><ThemeToggle theme={theme} onToggle={toggleTheme} floating/></>;
   }
 
@@ -306,7 +362,7 @@ function App() {
           ["mc-server-cheats", "steam-cheats", "epic-cheats", "rockstar-cheats", "other-games-cheats", "termux-tools", "python-tools"].includes(id) ? "nav-sub-link nav-green-muted " : ""
         );
         return <React.Fragment key={id}>
-          <button className={"nav-link " + navTone + (page === id ? "nav-active" : "")} onClick={() => { setPage(id); setSelected(""); setMobileOpen(false); }}>
+          <button className={"nav-link " + navTone + ((page === id || (page === "tools" && id === "tools-platform")) ? "nav-active" : "")} onClick={() => { navigatePage(id); setMobileOpen(false); }}>
             <Icon size={17}/><span>{label}</span>{id === "support" && supportUnread > 0 && <i className="nav-unread">{supportUnread > 99 ? "99+" : supportUnread}</i>}<ChevronRight size={14}/>
           </button>
         </React.Fragment>;
