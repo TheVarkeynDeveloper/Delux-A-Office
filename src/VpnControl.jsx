@@ -51,6 +51,8 @@ export default function VpnControl({ apiBase, notify }) {
   const [error, setError] = useState("");
   const [lastChecked, setLastChecked] = useState(null);
   const [connectGuideOpen, setConnectGuideOpen] = useState(false);
+  const configured = server?.configured === true;
+  const serverOnline = configured && server?.online === true;
 
   const request = useCallback(async (path, options = {}) => {
     let response;
@@ -191,9 +193,6 @@ export default function VpnControl({ apiBase, notify }) {
 
   const selected = devices.find(device => device.id === selectedDevice);
   const activeDevices = useMemo(() => devices.filter(device => device.online === true || device.connected === true).length, [devices]);
-  const configured = server?.configured === true;
-  const serverOnline = configured && server?.online === true;
-
   if (!introDone) return (
     <section className="vpn-intro">
       <div className="vpn-intro-grid" />
@@ -244,6 +243,21 @@ export default function VpnControl({ apiBase, notify }) {
         <section className="vpn-setup-alert">
           <AlertTriangle size={19} />
           <div><b>VPN veri sunucusu henüz bağlanmadı</b><p>Bu ekranda sahte bağlantı gösterilmiyor. WireGuard tünelini çalıştırmak için UDP destekli ayrı bir sunucu ve Delux VPN yönetim servisi gerekiyor. Web uygulaması tek başına cihazın sistem trafiğini VPN'e alamaz.</p></div>
+        </section>
+      )}
+
+      {!configured && (
+        <section className="vpn-free-alt">
+          <div className="vpn-free-copy">
+            <span>FREE PERSONAL NETWORK</span>
+            <h3>ÜCRETSİZ ÖZEL AĞ ALTERNATİFİ</h3>
+            <p>Rastgele açık proxyleri kullanmak yerine, yalnızca kendi cihazların ve davet ettiğin kişiler için özel ağ kurabilirsin. Tailscale kişisel planı 6 kullanıcıya kadar ücretsizdir; cihaz sayısı sınırsızdır. Bu seçenek Delux üzerinden herkese açık VPN sağlamaz ve kişisel, ticari olmayan kullanım içindir.</p>
+            <small>Çıkış noktası olarak yalnızca sana ait veya kullanma iznin olan bir cihazı seç.</small>
+          </div>
+          <div className="vpn-free-actions">
+            <a href="https://tailscale.com/download" target="_blank" rel="noreferrer">RESMÎ UYGULAMAYI AÇ <ChevronRight size={14}/></a>
+            <a href="https://tailscale.com/docs/features/exit-nodes" target="_blank" rel="noreferrer">ÖZEL AĞ NASIL ÇALIŞIR? <ChevronRight size={14}/></a>
+          </div>
         </section>
       )}
 
