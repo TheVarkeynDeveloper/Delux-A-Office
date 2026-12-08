@@ -50,6 +50,7 @@ function ThemeToggle({ theme, onToggle, floating = false }) {
     onClick={onToggle}
     aria-label={isDark ? "Aydınlık moda geç" : "Karanlık moda geç"}
     title={isDark ? "Aydınlık moda geç" : "Karanlık moda geç"}
+    aria-pressed={!isDark}
   >
     <span className="theme-toggle-icon">{isDark ? <Sun size={16}/> : <Moon size={16}/>}</span>
     <span className="theme-toggle-label">{isDark ? "AYDINLIK MOD" : "KARANLIK MOD"}</span>
@@ -81,6 +82,8 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.setAttribute("content", theme === "dark" ? "#08060c" : "#f4f6fb");
     try { localStorage.setItem("dht.theme.v1", theme); } catch { /* storage may be unavailable */ }
   }, [theme]);
 
