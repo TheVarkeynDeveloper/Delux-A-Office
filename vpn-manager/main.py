@@ -155,8 +155,11 @@ def _peer_record(row: sqlite3.Row, live: dict[str, dict]) -> dict:
         "connected": bool(net.get("online", False)) if row["enabled"] else False,
         "enabled": bool(row["enabled"]),
         "last_handshake_at": datetime.fromtimestamp(handshake, timezone.utc).isoformat() if handshake else None,
-        "transfer_rx": int(net.get("transfer_rx") or 0),
-        "transfer_tx": int(net.get("transfer_tx") or 0),
+        # From the client perspective, server TX is client download and server RX is client upload.
+        "download_bytes": int(net.get("transfer_tx") or 0),
+        "upload_bytes": int(net.get("transfer_rx") or 0),
+        "transfer_rx": int(net.get("transfer_tx") or 0),
+        "transfer_tx": int(net.get("transfer_rx") or 0),
         "created_at": row["created_at"],
         "endpoint": net.get("endpoint", ""),
     }
@@ -361,7 +364,8 @@ def create_peer(body: CreatePeer, authorization: str | None = Header(default=Non
             os.chmod(config_path, 0o600)
             _persist_config()
         except HTTPException:
-            conn.rollback()
+            conn.execute("DELETE FROM peers WHERE id=?", (profile_id,))
+            conn.commit()
             if wg_added and public_key:
                 try:
                     _run(["wg", "set", INTERFACE, "peer", public_key, "remove"])
@@ -375,7 +379,8 @@ def create_peer(body: CreatePeer, authorization: str | None = Header(default=Non
                 pass
             raise
         except Exception:
-            conn.rollback()
+            conn.execute("DELETE FROM peers WHERE id=?", (profile_id,))
+            conn.commit()
             if wg_added and public_key:
                 try:
                     _run(["wg", "set", INTERFACE, "peer", public_key, "remove"])
