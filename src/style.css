@@ -6081,3 +6081,19 @@ html[data-theme="light"] .game-pause-overlay {
     transition:background-color .18s ease,color .18s ease,border-color .18s ease;
   }
 }
+
+/* Proxy operations sidebar section heading */
+.proxy-nav-caption{
+  margin:18px 10px 8px;
+  padding:10px 9px 8px;
+  border-top:1px solid #6b432b66;
+  color:#d58a4d;
+  font:600 9px 'DM Mono',monospace;
+  letter-spacing:1.65px;
+  text-shadow:0 0 7px #b96a2b99,0 0 15px #a6531f55;
+}
+:root[data-theme="light"] .proxy-nav-caption{
+  color:#98501f;
+  border-top-color:#c58b6266;
+  text-shadow:0 0 5px #d18b4b44;
+}
