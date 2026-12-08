@@ -279,7 +279,7 @@ function App() {
     <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
       <div className="brand">
         <div className="brand-mark"><Terminal size={22} /></div>
-        <div><b>DELUX <em>HACK TOOLS</em></b><small>DEFENSIVE TOOLKIT</small></div>
+        <div className="brand-copy"><b><span>DELUX</span><em>HACK TOOLS</em></b><small><i/> DIGITAL OPERATIONS / 2026</small></div>
         <button className="close-mobile" onClick={() => setMobileOpen(false)} aria-label="Menüyü kapat"><X size={18}/></button>
       </div>
       <div className="sidebar-status"><span className="live-dot"/> SİTE DURUMU</div>
