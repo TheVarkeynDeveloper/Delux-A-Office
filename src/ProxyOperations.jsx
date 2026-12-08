@@ -6,9 +6,19 @@ import {
 } from "lucide-react";
 import "./proxy-operations.css";
 
-const SNAPSHOT_URLS = [
-  "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json",
-  "https://cdn.jsdelivr.net/gh/TheVarkeynDeveloper/Delux-A-Office@proxy-data/data/proxy_snapshot.json"
+const SNAPSHOT_SOURCES = [
+  {
+    url: "https://deluxhacktools-api.onrender.com/api/v1/proxy-pool/directory",
+    timeoutMs: 60000
+  },
+  {
+    url: "https://raw.githubusercontent.com/TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json",
+    timeoutMs: 15000
+  },
+  {
+    url: "https://cdn.jsdelivr.net/gh/TheVarkeynDeveloper/Delux-A-Office@proxy-data/data/proxy_snapshot.json",
+    timeoutMs: 15000
+  }
 ];
 const AUTO_REFRESH_MS = 120000;
 const PAGE_SIZE = 50;
@@ -77,11 +87,11 @@ export default function ProxyOperations() {
     try {
       let data = null;
       let lastError = null;
-      for (const sourceUrl of SNAPSHOT_URLS) {
+      for (const source of SNAPSHOT_SOURCES) {
         const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 12000);
+        const timeout = window.setTimeout(() => controller.abort(), source.timeoutMs);
         try {
-          const response = await fetch(sourceUrl + "?v=" + Date.now(), {
+          const response = await fetch(source.url + "?v=" + Date.now(), {
             method: "GET",
             cache: "no-store",
             headers: { Accept: "application/json" },
@@ -108,7 +118,7 @@ export default function ProxyOperations() {
       if (!data) {
         throw new Error(lastError?.name === "AbortError"
           ? "Katalog bağlantısı zaman aşımına uğradı. Yeniden deneyebilirsin."
-          : "Katalog verisine ulaşılamadı. Bağlantıyı kontrol edip yeniden dene.");
+          : "Delux Network veri akışı şu anda yanıt vermiyor. Yeniden deneyebilirsin.");
       }
       setSnapshot(data);
     } catch (err) {
@@ -197,13 +207,13 @@ export default function ProxyOperations() {
         <div className="proxy-v2-brand">
           <div className="proxy-brand-mark"><Signal size={22}/></div>
           <div>
-            <span className="proxy-overline">DELUX NETWORK / PROXY DIRECTORY</span>
-            <h1>PROXY <em>HAVUZU</em></h1>
-            <p>Proxy kayıtları · protokol özeti · durum ve gecikme takibi</p>
+            <span className="proxy-overline">DELUX NETWORK / GLOBAL CONTROL CENTER</span>
+            <h1>DELUX <em>PROXY NETWORK</em></h1>
+            <p>Global ağ envanteri · ölçüm takibi · merkezi kontrol</p>
           </div>
         </div>
         <div className="proxy-v2-header-actions">
-          <span className="proxy-v2-refresh-state"><i/> KATALOG TAKİBİ</span>
+          <span className="proxy-v2-refresh-state"><i/> DELUX NETWORK ACTIVE</span>
           <button className="proxy-refresh-button" type="button" onClick={() => void load(false, "top")} disabled={loading || refreshing}>
             <RefreshCw size={15} className={refreshingButton === "top" ? "proxy-v2-icon-spin" : ""}/>
             {refreshing ? "YENİLENİYOR" : "ŞİMDİ YENİLE"}
@@ -213,9 +223,9 @@ export default function ProxyOperations() {
 
       <section className="proxy-v2-hero">
         <div className="proxy-v2-hero-copy">
-          <span className="proxy-section-tag"><Zap size={13}/> PROXY KATALOĞU</span>
-          <h2>DELUX <em>PROXY DIRECTORY</em></h2>
-          <p>Üçüncü taraf kaynaklardan alınan gerçek katalog kayıtları. Yalnızca kaynakların yayımladığı ölçümler gösterilir; Delux kendi canlı proxy testi yapmaz ve IP/port bilgilerini yayımlamaz.</p>
+          <span className="proxy-section-tag"><Zap size={13}/> NETWORK INTELLIGENCE</span>
+          <h2>DELUX <em>NETWORK CONTROL</em></h2>
+          <p>Global ağ envanteri, protokol dağılımı ve yayımlanan bağlantı ölçümleri Delux kontrol merkezinde tek ekranda birleştirilir. Kayıtların durumu ve ölçüm zamanı, mevcut kaynak verisine göre gösterilir.</p>
           <div className="proxy-v2-hero-meta">
             <span><Clock3 size={13}/> SON KATALOG: {formatTime(snapshot?.generated_at)}</span>
             <span><Activity size={13}/> EKRAN KONTROLÜ: 2 DAKİKA</span>
@@ -387,13 +397,13 @@ export default function ProxyOperations() {
 
       <section className="proxy-v2-disclosure">
         <ShieldCheck size={18}/>
-        <p><b>ŞEFFAF KATALOG BİLGİSİ</b> Kayıtlar üçüncü tarafların yayımladığı listelerden alınır. "Kaynak ölçümü var" ifadesi, o kaynağın ölçüm yayımladığını belirtir; Delux tarafından canlı bağlantı testi yapıldığı anlamına gelmez. Ölçüm zamanı kaynakta yoksa tahmin edilmez. IP/port bilgileri gösterilmez ve bu panel ziyaretçi trafiğini proxy üzerinden yönlendirmez.</p>
+        <p><b>DELUX NETWORK DATA</b> Envanter kayıtları ve ölçümler, katalog kaynaklarının yayımladığı son verilerden oluşturulur. “Kaynak ölçümü var” ifadesi kaynak raporunu belirtir; her kaydın şu anda erişilebilir olduğu anlamına gelmez. Ölçüm zamanı yayımlanmamışsa tahmin edilmez. IP/port bilgileri bu panelde gösterilmez.</p>
       </section>
 
       <footer className="proxy-v2-footer">
         <span><i/> {snapshot ? "KATALOG OKUNDU" : "VERİ BEKLENİYOR"}</span>
         <span>ARKA PLAN SENKRONU · 5 DK &nbsp; / &nbsp; EKRAN KONTROLÜ · 2 DK</span>
-        <span>DELUX NETWORK <b>◆</b> PROXY DIRECTORY</span>
+        <span>DELUX NETWORK <b>◆</b> GLOBAL CONTROL</span>
       </footer>
     </main>
   );
