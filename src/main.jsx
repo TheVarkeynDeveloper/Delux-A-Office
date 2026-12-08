@@ -2914,14 +2914,10 @@ const WORKSPACE_SECTIONS = {
     message: "Bu alan tek oyunculu kullanım içindir. GTA Online ve diğer çevrimiçi oturumlarda haksız avantaj, mod menüsü veya koruma atlatma aracı içermez."
   },
   "other-games": {
-    eyebrow: "GAME CENTER / UTILITIES",
+    eyebrow: "GAME CENTER",
     title: "OTHER GAMES",
-    description: "Farklı oyunlarda kullanabileceğin mevcut yardımcı araçlar.",
-    cards: [
-      { title: "FPS Overlay Demo", description: "Tarayıcı içinde FPS göstergesini canlı önizle.", icon: Gauge, tool: "fps" },
-      { title: "Crosshair Studio", description: "Nişangâh tasarımını oluştur ve PNG olarak dışa aktar.", icon: Crosshair, tool: "crosshair" },
-      { title: "Mod Organizer", description: "Tek oyunculu mod listeni yerel olarak düzenle.", icon: FolderOpen, tool: "mods" }
-    ]
+    description: "Bu alan için henüz onaylanmış bir araç bulunmuyor.",
+    cards: []
   },
   "other-games-cheats": {
     eyebrow: "GAME CENTER / OFFLINE MOD LAB",
