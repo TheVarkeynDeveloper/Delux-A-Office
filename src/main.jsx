@@ -450,7 +450,7 @@ function App() {
     /><ThemeToggle theme={theme} onToggle={toggleTheme} floating/></>;
   }
 
-  return <div className="shell">
+  return <div className={"shell" + (page === "store" ? " shell-store" : "")}>
     <aside className={"sidebar " + (mobileOpen ? "sidebar-open" : "")}>
       <div className="brand">
         <div className="brand-mark"><Terminal size={22} /></div>
@@ -488,7 +488,7 @@ function App() {
       <div className="side-version">DHT CORE <span>v1.0.0</span></div>
     </aside>
 
-    <main className="main-area">
+    <main className={"main-area" + (page === "store" ? " main-area-store" : "")}>
       <header className="topbar">
         <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menüyü aç"><Menu size={20}/></button>
         <div className="breadcrumb">DELUX <span>/</span> {selected ? (TOOLS.find(t => t.id === selected)?.name || "Tool") : (nav.find(n => n[0] === page)?.[1] || "Kontrol Merkezi")}</div>
