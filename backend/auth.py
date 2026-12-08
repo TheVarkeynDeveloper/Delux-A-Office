@@ -164,6 +164,18 @@ async def _geo_for_ip(ip: str | None) -> dict:
         return {}
 
 
+def _client_metadata(request: Request) -> dict:
+    ua = request.headers.get("user-agent", "")[:500].lower()
+    browser = next((name for token, name in (("edg/", "Edge"), ("opr/", "Opera"), ("firefox/", "Firefox"), ("chrome/", "Chrome"), ("safari/", "Safari")) if token in ua), "Bilinmiyor")
+    platform_hint = request.headers.get("sec-ch-ua-platform", "").strip().strip('"').lower()
+    os_map = {"windows": "Windows", "android": "Android", "ios": "iOS", "macos": "macOS", "linux": "Linux"}
+    os_name = os_map.get(platform_hint) or next((name for token, name in (("windows", "Windows"), ("android", "Android"), ("iphone", "iOS"), ("ipad", "iPadOS"), ("mac os", "macOS"), ("macintosh", "macOS"), ("linux", "Linux")) if token in ua), "Bilinmiyor")
+    mobile_hint = request.headers.get("sec-ch-ua-mobile", "").strip()
+    device_type = "Mobil" if mobile_hint == "?1" or any(x in ua for x in ("mobile", "android", "iphone")) else ("Tablet" if "ipad" in ua or "tablet" in ua else "Masaüstü")
+    model = request.headers.get("sec-ch-ua-model", "").strip().strip('"')[:80] or None
+    return {"browser": browser, "os": os_name, "device_type": device_type, "device_model": model}
+
+
 async def _record_attempt(request: Request, username: str, success: bool, action: str = "login") -> None:
     ip = _client_ip(request)
     geo = await _geo_for_ip(ip)
