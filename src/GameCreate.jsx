@@ -195,8 +195,19 @@ export default function GameCreate({ apiBase, notify }) {
         setProgress(0);
       }, 700);
     } catch (error) {
-      setGameResult(error.message || "Oyun oluşturulamadı.");
-      notify(error.message || "Oyun oluşturulamadı.");
+      const message = error.message || "Oyun oluşturulamadı.";
+      setGameResult(message);
+      if (/AI Gateway is not enabled|credit|quota|billing/i.test(message)) {
+        setAiStatus("credits_required");
+        setAiMessage("Gerçek AI sağlayıcısının planı veya kredisi isteği engelledi. Render AI sağlayıcı ayarları kontrol edilmeli.");
+      } else if (/GAME_AI_API_KEY|AI servis yapılandırması/i.test(message)) {
+        setAiStatus("not_configured");
+        setAiMessage("Gerçek AI üretimi için Render üzerinde geçerli sağlayıcı API ayarı gerekiyor.");
+      } else {
+        setAiStatus("error");
+        setAiMessage(message);
+      }
+      notify(message);
       setBusy(false);
       setProgress(0);
     }
@@ -384,7 +395,7 @@ export default function GameCreate({ apiBase, notify }) {
 
           <div className="game-ai-status-card">
             <span className={"game-ai-status-light " + (aiStatus === "connected" ? "is-connected" : ["not_configured", "credits_required"].includes(aiStatus) ? "is-limited" : "")}/>
-            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "credits_required" ? "AI KREDİSİ GEREKLİ · YEREL MOD AKTİF" : aiStatus === "not_configured" ? "YEREL OYUN MOTORU AKTİF" : aiStatus === "saved" ? "KAYITLI PROJE" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
+            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "credits_required" ? "AI SAĞLAYICI PLANI / KREDİ ENGELİ" : aiStatus === "not_configured" ? "AI API AYARI GEREKLİ" : aiStatus === "saved" ? "KAYITLI PROJE" : aiStatus === "error" ? "AI MOTORU HATA VERDİ" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
           </div>
 
           {gameResult && <div className="game-error-banner"><AlertCircle size={15}/>{gameResult}</div>}
