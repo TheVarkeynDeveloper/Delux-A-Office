@@ -70,8 +70,23 @@ async function consumeGameStream(response, onProgress) {
   return result;
 }
 
-async function apiRequest(url, options) {
-  const response = await fetch(url, { credentials: "include", cache: "no-store", ...options });
+async function apiRequest(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 25000);
+  let response;
+  try {
+    response = await fetch(url, {
+      credentials: "include",
+      cache: "no-store",
+      ...options,
+      signal: controller.signal
+    });
+  } catch {
+    if (controller.signal.aborted) throw new Error("Oyun servisi yanıt süresini aştı. Biraz sonra tekrar dene.");
+    throw new Error("Oyun servisine ulaşılamadı. API bağlantısını kontrol et.");
+  } finally {
+    window.clearTimeout(timeout);
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || "İstek tamamlanamadı.");
   return data;
