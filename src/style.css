@@ -6082,18 +6082,20 @@ html[data-theme="light"] .game-pause-overlay {
   }
 }
 
-/* Proxy operations sidebar section heading */
-.proxy-nav-caption{
-  margin:18px 10px 8px;
-  padding:10px 9px 8px;
-  border-top:1px solid #6b432b66;
-  color:#d58a4d;
-  font:600 9px 'DM Mono',monospace;
-  letter-spacing:1.65px;
-  text-shadow:0 0 7px #b96a2b99,0 0 15px #a6531f55;
+.nav-link.nav-proxy-operations {
+  color:#e0a06a !important;
+  border:1px solid rgba(190,112,55,.34) !important;
+  background:linear-gradient(90deg,rgba(125,66,31,.22),rgba(125,66,31,.05)) !important;
+  box-shadow:inset 3px 0 0 #b96d37,0 0 14px rgba(185,109,55,.10);
 }
-:root[data-theme="light"] .proxy-nav-caption{
-  color:#98501f;
-  border-top-color:#c58b6266;
-  text-shadow:0 0 5px #d18b4b44;
+.nav-link.nav-proxy-operations svg { color:#d58a4d !important; }
+.nav-link.nav-proxy-operations:hover,.nav-link.nav-proxy-operations.nav-active {
+  color:#ffd0a6 !important;
+  border-color:rgba(220,143,83,.72) !important;
+  background:linear-gradient(90deg,rgba(153,79,34,.34),rgba(125,66,31,.12)) !important;
+  box-shadow:inset 3px 0 0 #e59a5d,0 0 18px rgba(205,120,58,.22);
 }
+.nav-link.nav-proxy-operations:hover svg,.nav-link.nav-proxy-operations.nav-active svg { color:#ffc08d !important; }
+:root[data-theme="light"] .nav-link.nav-proxy-operations { color:#85451f !important; border-color:rgba(155,83,36,.30) !important; background:linear-gradient(90deg,rgba(185,109,55,.12),rgba(185,109,55,.035)) !important; }
+:root[data-theme="light"] .nav-link.nav-proxy-operations svg { color:#98501f !important; }
+:root[data-theme="light"] .nav-link.nav-proxy-operations:hover,:root[data-theme="light"] .nav-link.nav-proxy-operations.nav-active { color:#713813 !important; border-color:rgba(155,83,36,.58) !important; background:rgba(185,109,55,.17) !important; }
