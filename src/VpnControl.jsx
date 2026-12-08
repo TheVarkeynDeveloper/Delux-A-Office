@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowDownToLine, CheckCircle2, ChevronRight,
   CircleAlert, Clock3, Globe2, LockKeyhole, MapPin, Plus, RefreshCw,
-  ShieldCheck, Smartphone, Trash2, Wifi, WifiOff, Monitor, Server,
+  ShieldCheck, Smartphone, Trash2, Wifi, WifiOff, Monitor, Server, Users,
   Cable, Zap
 } from "lucide-react";
 import "./vpn-control.css";
