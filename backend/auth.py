@@ -21,6 +21,7 @@ from pwdlib import PasswordHash
 router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 password_hasher = PasswordHash.recommended()
 pool: asyncpg.Pool | None = None
+GEO_CACHE: dict[str, tuple[datetime, dict]] = {}
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com")
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_ALGORITHM = "HS256"
@@ -131,6 +132,10 @@ def _client_ip(request: Request) -> str | None:
 async def _geo_for_ip(ip: str | None) -> dict:
     if not ip:
         return {}
+    now = datetime.now(timezone.utc)
+    cached = GEO_CACHE.get(ip)
+    if cached and cached[0] > now:
+        return dict(cached[1])
     timeout = aiohttp.ClientTimeout(total=4, connect=2, sock_read=2)
     try:
         async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
@@ -146,13 +151,15 @@ async def _geo_for_ip(ip: str | None) -> dict:
             return {}
         connection = data.get("connection") if isinstance(data.get("connection"), dict) else {}
         timezone_data = data.get("timezone") if isinstance(data.get("timezone"), dict) else {}
-        return {
+        result = {
             "city": str(data.get("city") or "")[:100] or None,
             "region": str(data.get("region") or "")[:100] or None,
             "country": str(data.get("country") or "")[:100] or None,
             "isp": str(connection.get("isp") or "")[:160] or None,
             "timezone": str(timezone_data.get("id") or "")[:80] or None,
         }
+        GEO_CACHE[ip] = (now + timedelta(hours=24), result)
+        return result
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return {}
 
@@ -290,6 +297,7 @@ async def init_auth() -> None:
         await conn.execute("ALTER TABLE delux_auth.auth_sessions ADD COLUMN IF NOT EXISTS timezone text")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_sessions_user_started_idx ON delux_auth.auth_sessions(user_id, started_at DESC)")
         await conn.execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
+        await conn.execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS delux_auth.admin_announcements (
                 id bigserial PRIMARY KEY, title varchar(120) NOT NULL,
