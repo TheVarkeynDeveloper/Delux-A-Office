@@ -1,6 +1,7 @@
 """Delux account authentication: Argon2 passwords and signed sessions."""
 from __future__ import annotations
 
+import asyncio
 import json
 import hashlib
 import hmac
@@ -105,6 +106,11 @@ def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
     if not origin or origin.rstrip("/") != FRONTEND_ORIGIN.rstrip("/"):
         raise HTTPException(status_code=403, detail="İstek kaynağı doğrulanamadı.")
+
+
+def _request_fingerprint(request: Request) -> str:
+    address = _client_ip(request) or "unknown"
+    return hmac.new(JWT_SECRET.encode(), address.encode(), hashlib.sha256).hexdigest()
 
 
 def _client_ip(request: Request) -> str | None:
