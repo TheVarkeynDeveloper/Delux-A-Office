@@ -129,6 +129,21 @@ def _client_ip(request: Request) -> str | None:
     return None
 
 
+async def _rate_limit(request: Request, username: str, action: str = "login") -> None:
+    db = _db()
+    fingerprint = _request_fingerprint(request)
+    row = await db.fetchrow(
+        """SELECT count(*) AS attempts FROM delux_auth.auth_attempts
+           WHERE action = $3
+           AND ($3 = 'register' OR success = false)
+           AND created_at > now() - interval '15 minutes'
+           AND (username = $1 OR ip_hash = $2)""",
+        username.lower(), fingerprint, action,
+    )
+    if row and row["attempts"] >= 12:
+        raise HTTPException(status_code=429, detail="Çok fazla deneme. 15 dakika sonra tekrar dene.")
+
+
 async def _geo_for_ip(ip: str | None) -> dict:
     if not ip:
         return {}
