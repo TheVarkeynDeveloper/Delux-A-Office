@@ -39,13 +39,44 @@ def normalize_generated_html(value: object) -> str:
     script_tags = list(_SCRIPT_TAG.finditer(html))
     if not script_tags or len(script_tags) != len(re.findall(r"<\s*script\b", html, re.I)):
         raise ValueError("Oyun JavaScript kodu eksik veya script etiketi kapanmamış.")
+
+    approved_phaser_scripts = []
+    phaser_reference = re.compile(r"\bPhaser\s*(?:\.|\[)|\bnew\s+Phaser\b", re.I)
     for match in script_tags:
-        attributes, _script_body = match.groups()
+        attributes, script_body = match.groups()
         src_match = _SCRIPT_SRC.search(attributes)
         if src_match:
             parsed = urlsplit(src_match.group(1))
-            if parsed.scheme != "https" or parsed.hostname != "cdn.jsdelivr.net" or parsed.path != _ALLOWED_PHASER_PATH:
+            if (
+                parsed.scheme != "https"
+                or parsed.netloc.lower() != "cdn.jsdelivr.net"
+                or parsed.path != _ALLOWED_PHASER_PATH
+                or parsed.query
+                or parsed.fragment
+            ):
                 raise ValueError("Harici betik yalnızca doğrulanmış Phaser 3.90 CDN dosyası olabilir.")
+            approved_phaser_scripts.append(match)
+        elif phaser_reference.search(script_body):
+            # Phaser must be loaded before the first inline script that uses it.
+            continue
+
+    if phaser_reference.search(html):
+        if len(approved_phaser_scripts) != 1:
+            raise ValueError("Phaser oyunu için doğrulanmış Phaser 3.90 CDN betiği tam bir kez yüklenmeli.")
+        phaser_script = approved_phaser_scripts[0]
+        phaser_attributes = phaser_script.group(1)
+        if re.search(r"\b(?:async|defer)\b", phaser_attributes, re.I):
+            raise ValueError("Phaser betiği oyun kodundan önce senkron yüklenmeli.")
+        first_inline_use = next(
+            (
+                match.start()
+                for match in script_tags
+                if not _SCRIPT_SRC.search(match.group(1)) and phaser_reference.search(match.group(2))
+            ),
+            None,
+        )
+        if first_inline_use is not None and phaser_script.start() > first_inline_use:
+            raise ValueError("Phaser kütüphanesi onu kullanan oyun kodundan önce yüklenmeli.")
     if _THREE_D_MARKERS.search(html):
         raise ValueError("DELUX GAME ARENA yalnızca 2D oyunları destekler.")
     if _NETWORK_MARKERS.search(html):

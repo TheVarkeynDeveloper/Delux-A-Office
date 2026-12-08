@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckCircle2, Code2,
-  Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus, Terminal,
+  Copy, Download, FolderOpen, Gamepad2, Keyboard, Maximize2, Pause, Play, Plus, Terminal,
   RefreshCw, Save, ShieldCheck, Trash2, Trophy, Sparkles, X, Zap
 } from "lucide-react";
 import "./game-create.css";
@@ -111,6 +111,7 @@ export default function GameCreate({ apiBase, notify }) {
   const [score, setScore] = useState(0);
   const [gameResult, setGameResult] = useState("");
   const [showProjects, setShowProjects] = useState(false);
+  const [showSource, setShowSource] = useState(false);
   const canvasWrap = useRef(null);
   const terminalOutputRef = useRef(null);
   const inputRef = useRef({});
@@ -158,6 +159,7 @@ export default function GameCreate({ apiBase, notify }) {
     setStage("İSTEK ANALİZ EDİLİYOR");
     setTerminalCode("");
     setGameResult("");
+    setShowSource(false);
     try {
       const response = await fetch(apiBase + "/api/v1/game-lab/generate", {
         method: "POST",
@@ -229,6 +231,7 @@ export default function GameCreate({ apiBase, notify }) {
     setSpec(project.spec);
     setPrompt(project.prompt || "");
     setProjectId(project.id);
+    setShowSource(false);
     setAiStatus("saved");
     setAiMessage("Kayıtlı oyun projen açıldı.");
     setScore(0);
@@ -236,6 +239,16 @@ export default function GameCreate({ apiBase, notify }) {
     setRestartToken(value => value + 1);
     setPlaying(true);
     setShowProjects(false);
+  };
+
+  const copySource = async () => {
+    if (!spec?.html) return;
+    try {
+      await navigator.clipboard.writeText(spec.html);
+      notify("Tam oyun HTML kaynak kodu panoya kopyalandı.");
+    } catch {
+      notify("Tarayıcı pano erişimini engelledi. Kaynak kodunu ZIP olarak indirebilirsin.");
+    }
   };
 
   const deleteProject = async (project) => {
@@ -410,6 +423,7 @@ export default function GameCreate({ apiBase, notify }) {
                   <button title="Yeniden başlat" onClick={restart}><RefreshCw size={16}/></button>
                   <button title={playing ? "Duraklat" : "Oyna"} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>
                   <button title="Gerçek kaynak kodlarını ZIP olarak indir" onClick={exportProject}><Download size={16}/></button>
+                  <button title={showSource ? "Kaynak kodunu gizle" : "Kaynak kodunu göster"} onClick={() => setShowSource(value => !value)}><Code2 size={16}/></button>
                   <button title="Tam ekran" onClick={toggleFullscreen}><Maximize2 size={16}/></button>
                 </div>
               </div>
@@ -433,6 +447,15 @@ export default function GameCreate({ apiBase, notify }) {
                 <div><b>GÖREV</b><span>{spec.mission}</span></div>
                 <button className="game-save-btn" onClick={saveProject} disabled={busy}><Save size={15}/>{projectId ? "PROJEYİ GÜNCELLE" : "PROJEYİ KAYDET"}</button>
               </div>
+              {showSource && (
+                <section className="game-source-panel">
+                  <div className="game-source-head">
+                    <div><b>GERÇEK OYUN KAYNAK KODU</b><small>{(spec.html || "").length.toLocaleString("tr-TR")} KARAKTER · HTML5 / 2D CANVAS</small></div>
+                    <button onClick={copySource}><Copy size={14}/> KODU KOPYALA</button>
+                  </div>
+                  <pre>{spec.html || "Kaynak kodu bulunamadı."}</pre>
+                </section>
+              )}
             </>
           ) : (
             <div className="game-empty-stage">

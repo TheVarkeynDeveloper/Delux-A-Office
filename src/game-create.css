@@ -298,3 +298,14 @@
  .game-terminal-titlebar>span{display:none}
  .game-terminal-footer{font-size:7px}
 }
+
+
+/* DELUX source viewer */
+.game-source-panel{margin:12px 13px 14px;overflow:hidden;border:1px solid #48eaff55;border-radius:9px;background:#050a12;box-shadow:0 0 22px #00dfff12}
+.game-source-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid #ffffff14;background:linear-gradient(100deg,#102536,#15162a)}
+.game-source-head>div{display:flex;min-width:0;flex-direction:column;gap:4px}
+.game-source-head b{color:#9af7ff;font:700 9px "DM Mono",monospace;letter-spacing:1px}
+.game-source-head small{color:#71899a;font:8px "DM Mono",monospace}
+.game-source-head button{display:flex;align-items:center;justify-content:center;gap:6px;flex:none;padding:8px 10px;border:1px solid #5deeff70;border-radius:6px;background:#00dfff12;color:#a4faff;font:8px "DM Mono",monospace;cursor:pointer}
+.game-source-panel pre{max-height:420px;overflow:auto;margin:0;padding:14px;color:#a7f2d4;font:9px/1.6 "DM Mono",Consolas,monospace;white-space:pre;tab-size:2;scrollbar-width:thin;scrollbar-color:#24556a #080d14}
+@media(max-width:560px){.game-source-panel{margin:10px 8px}.game-source-head{align-items:flex-start;flex-direction:column}.game-source-head button{width:100%}.game-source-panel pre{max-height:320px;font-size:8px}}

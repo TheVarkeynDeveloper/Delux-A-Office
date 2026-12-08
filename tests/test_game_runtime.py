@@ -15,6 +15,15 @@ def html_game(script="const ctx = document.querySelector('canvas').getContext('2
     )
 
 
+def phaser_game(script="const gameEngine = Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};"):
+    return (
+        "<!doctype html><html lang='tr'><head><title>Test Phaser</title></head>"
+        "<body><canvas id='game'></canvas>"
+        '<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>'
+        "<script>" + script + "</script></body></html>"
+    )
+
+
 class GameRuntimeTests(unittest.TestCase):
     def test_generated_2d_html_is_accepted(self):
         source = html_game()
@@ -80,10 +89,37 @@ class GameRuntimeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_generated_html(source)
 
-    def test_generated_project_spec_is_normalized_as_2d(self):
-        source = html_game(
-            "const gameEngine = Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};"
+    def test_phaser_requires_approved_runtime_script(self):
+        source = html_game("const gameEngine = Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};")
+        with self.assertRaisesRegex(ValueError, "Phaser 3.90 CDN"):
+            normalize_generated_html(source)
+
+    def test_phaser_canvas_with_approved_runtime_is_accepted(self):
+        source = phaser_game()
+        self.assertEqual(normalize_generated_html(source), source)
+
+    def test_phaser_runtime_must_load_before_game_code(self):
+        source = (
+            "<!doctype html><html><body><canvas></canvas>"
+            "<script>const gameEngine=Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};</script>"
+            '<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>'
+            "</body></html>"
         )
+        with self.assertRaisesRegex(ValueError, "önce yüklenmeli"):
+            normalize_generated_html(source)
+
+    def test_phaser_runtime_must_not_be_async_or_deferred(self):
+        source = (
+            "<!doctype html><html><body><canvas></canvas>"
+            '<script defer src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>'
+            "<script>const gameEngine=Phaser.CANVAS; window.DELUX_GAME_CONTROL=function(){};</script>"
+            "</body></html>"
+        )
+        with self.assertRaisesRegex(ValueError, "senkron yüklenmeli"):
+            normalize_generated_html(source)
+
+    def test_generated_project_spec_is_normalized_as_2d(self):
+        source = phaser_game()
         spec = _normalize_spec({"kind": "custom", "engine": "babylonjs", "html": source}, "Bir 2D RPG yap.")
         self.assertEqual(spec["kind"], "custom")
         self.assertEqual(spec["runtime"], "generated")

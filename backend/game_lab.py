@@ -74,7 +74,7 @@ def _normalize_spec(raw: object, prompt: str) -> dict:
         raise ValueError("Gerçek oyun kaynak kodu üretilmedi.")
     title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
     title = re.sub(r"<[^>]+>", "", title_match.group(1)).strip() if title_match else ""
-    engine = "phaser" if re.search(r"Phaser", html, re.I) else "canvas"
+    engine = "phaser" if re.search(r"\bPhaser\s*(?:\.|\[)|\bnew\s+Phaser\b", html, re.I) else "canvas"
     return {
         "kind": "custom",
         "title": _clean_text(raw.get("title") or title, "Yeni 2D Oyun", 48),
