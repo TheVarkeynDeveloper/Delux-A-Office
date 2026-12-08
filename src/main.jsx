@@ -85,15 +85,59 @@ function ThemeToggle({ theme, onToggle, floating = false }) {
 function SectionLoading() {
   return <section className="section-loading" role="status" aria-live="polite">
     <span className="section-loading-orb"><RefreshCw size={19}/></span>
-    <b>ÇALIŞMA ALANI HAZIRLANIYOR</b>
-    <small>Modül güvenli şekilde yükleniyor</small>
+    <b>MODÜL HAZIRLANIYOR</b>
+    <small>Bileşenler yükleniyor, çalışma alanı hazırlanıyor</small>
   </section>;
+}
+
+const PAGE_LOADING_META = {
+  home: ["DELUX CONTROL", "Kontrol merkezi hazırlanıyor", "violet"],
+  store: ["VIP STORE", "VIP mağaza içerikleri hazırlanıyor", "gold"],
+  "vip-features": ["VIP EXPERIENCE", "VIP üyelik alanı hazırlanıyor", "gold"],
+  "telegram-bots": ["TG BOT CONTROL", "Telegram kontrol merkezi hazırlanıyor", "turquoise"],
+  "proxy-operations": ["PROXY OPERATIONS", "Proxy çalışma alanı hazırlanıyor", "orange"],
+  "game-create": ["GAME CREATE", "Oyun geliştirme araçları hazırlanıyor", "blue"],
+  "anonymous-chat": ["COMMUNITY NODE", "Sohbet bağlantısı hazırlanıyor", "orange"],
+  "mc-server": ["MINECRAFT CORE", "Minecraft çalışma alanı hazırlanıyor", "green"],
+  "steam-games": ["STEAM HUB", "Steam oyun alanı hazırlanıyor", "blue"],
+  "epic-games": ["EPIC HUB", "Epic Games alanı hazırlanıyor", "violet"],
+  "rockstar-games": ["ROCKSTAR HUB", "Rockstar alanı hazırlanıyor", "red"],
+  "tools-platform": ["TOOLS MATRIX", "Tool sistemi hazırlanıyor", "green"],
+  tools: ["TOOL INITIALIZATION", "Seçilen araç hazırlanıyor", "green"],
+  support: ["SUPPORT CENTER", "Destek merkezi hazırlanıyor", "blue"],
+  admin: ["ADMIN CORE", "Yönetim paneli hazırlanıyor", "red"],
+  developer: ["DEVELOPER CORE", "Geliştirici alanı hazırlanıyor", "turquoise"]
+};
+
+function WorkspaceLoading({ page, selected, progress }) {
+  const meta = PAGE_LOADING_META[page] || [
+    String(page || "WORKSPACE").replace(/-/g, " ").toUpperCase(),
+    "Çalışma alanı hazırlanıyor",
+    "violet"
+  ];
+  const tool = selected ? TOOLS.find(item => item.id === selected) : null;
+  const title = tool?.name || meta[0];
+  const subtitle = tool ? tool.name + " aracı başlatılıyor" : meta[1];
+  return <div className={"workspace-loading tone-" + meta[2]} role="status" aria-live="polite">
+    <div className="workspace-loader-card">
+      <div className="workspace-loader-top"><span>DELUX / {meta[0]}</span><i><b/> MODULE ONLINE</i></div>
+      <div className="workspace-loader-core"><span className="workspace-loader-orbit orbit-a"/><span className="workspace-loader-orbit orbit-b"/><span className="workspace-loader-icon"><Zap size={27}/></span></div>
+      <div className="workspace-loader-kicker">WORKSPACE INITIALIZATION</div>
+      <h2>{title}</h2><p>{subtitle}</p>
+      <div className="workspace-loader-progress-label"><span>SYSTEM LOAD</span><b>{progress}%</b></div>
+      <div className="workspace-loader-track"><span style={{width: progress + "%"}}/></div>
+      <div className="workspace-loader-bottom"><span>COMPONENTS / SYNC / READY</span><span>SECURE CORE</span></div>
+    </div>
+  </div>;
 }
 
 function App() {
   const [initialRoute] = useState(() => readAppRoute());
   const [page, setPageState] = useState(initialRoute.page);
   const [selected, setSelectedState] = useState(initialRoute.selected);
+  const [workspaceLoading, setWorkspaceLoading] = useState(false);
+  const [workspaceProgress, setWorkspaceProgress] = useState(1);
+  const routeInitialized = useRef(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Tümü");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -113,6 +157,26 @@ function App() {
     catch { return "dark"; }
   });
   const toggleTheme = () => setTheme(current => current === "dark" ? "light" : "dark");
+
+  useEffect(() => {
+    if (!routeInitialized.current) {
+      routeInitialized.current = true;
+      return undefined;
+    }
+    setWorkspaceLoading(true);
+    setWorkspaceProgress(1);
+    const timer = window.setInterval(() => {
+      setWorkspaceProgress(current => {
+        const next = Math.min(100, current + (current < 65 ? 5 : 7));
+        if (next >= 100) {
+          window.clearInterval(timer);
+          window.setTimeout(() => setWorkspaceLoading(false), 130);
+        }
+        return next;
+      });
+    }, 22);
+    return () => window.clearInterval(timer);
+  }, [page, selected]);
 
   const navigatePage = (nextPage, nextSelected = "") => {
     const requestedPage = String(nextPage || "home");
@@ -403,7 +467,7 @@ function App() {
         </div>
       </header>
 
-      <section className="page-content">
+      <section className="page-content" aria-busy={workspaceLoading}>\n        {workspaceLoading && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/> }
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "game-create" && <React.Suspense fallback={<SectionLoading/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={<SectionLoading/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
