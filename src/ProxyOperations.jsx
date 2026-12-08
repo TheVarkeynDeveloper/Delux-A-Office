@@ -6,13 +6,16 @@ import {
 } from "lucide-react";
 import "./proxy-operations.css";
 
+const SAME_ORIGIN_SNAPSHOT_URL =
+  import.meta.env.VITE_PROXY_CATALOG_FALLBACK || "/proxy_snapshot.json";
+
 const SNAPSHOT_SOURCES = [
   {
     url: "https://deluxhacktools-api.onrender.com/api/v1/proxy-pool/directory",
     timeoutMs: 12000
   },
   {
-    url: "/proxy_snapshot.json",
+    url: SAME_ORIGIN_SNAPSHOT_URL,
     timeoutMs: 10000
   },
   {
