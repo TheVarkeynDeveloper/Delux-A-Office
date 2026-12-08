@@ -72,7 +72,7 @@ async function consumeGameStream(response, onProgress) {
 
 async function apiRequest(url, options = {}) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 25000);
+  const timeout = window.setTimeout(() => controller.abort(), 40000);
   let response;
   try {
     response = await fetch(url, {
