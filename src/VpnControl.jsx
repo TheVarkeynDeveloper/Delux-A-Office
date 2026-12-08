@@ -224,6 +224,11 @@ export default function VpnControl({ apiBase, notify }) {
           <h2>{serverOnline ? "SUNUCU ÇEVRİMİÇİ" : configured ? "SUNUCUYA ULAŞILAMIYOR" : "VPN SUNUCUSU BEKLENİYOR"}</h2>
           <p>{serverOnline ? (server.server_name || "Delux VPN") + (server.region ? " · " + server.region : "") : configured ? "VPN düğümü yanıt vermiyor. Durumu yeniden kontrol et." : "Kontrol paneli hazır. Gerçek VPN bağlantısı için WireGuard sunucu düğümünün kurulması gerekiyor."}</p>
           <div className="vpn-hero-tags"><span><LockKeyhole size={13} /> WireGuard</span><span><ShieldCheck size={13} /> Şifreli tünel</span><span><Globe2 size={13} /> Çoklu cihaz</span></div>
+          <button className="vpn-hero-connect" onClick={() => selected && downloadConfig(selected)} disabled={!configured || !selected || !selected.enabled || !!busy}>
+            <Wifi size={17}/>{!configured ? "SUNUCU BEKLENİYOR" : !selected ? "ÖNCE CİHAZ EKLE" : selected.online ? "PROFİLİ AÇ / YENİDEN İÇE AKTAR" : "VPN'E BAĞLAN"}
+            <ChevronRight size={16}/>
+          </button>
+          {serverOnline && <div className="vpn-endpoint-info"><span>ÇIKIŞ IP <b>{server.public_ip || "—"}</b></span><span>UDP <b>{server.endpoint || "51820"}</b></span></div>}
         </div>
         <div className="vpn-hero-orb"><div><Wifi size={32} /></div><span>{serverOnline ? "NODE ONLINE" : configured ? "NODE ERROR" : "NODE OFFLINE"}</span></div>
       </section>
