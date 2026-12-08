@@ -187,7 +187,8 @@ async def _create_auth_session(request: Request, user_id: UUID, username: str) -
            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)""",
         session_id, user_id, username, _request_fingerprint(request),
         meta["browser"], meta["os"], meta["device_type"], meta["device_model"],
-        ip, geo.get("city"), geo.get("region"), geo.get("country"),
+        ipaddress.ip_address(ip) if ip else None,
+        geo.get("city"), geo.get("region"), geo.get("country"),
         geo.get("isp"), geo.get("timezone"),
     )
     return str(session_id)
