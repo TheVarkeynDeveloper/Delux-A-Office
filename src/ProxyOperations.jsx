@@ -294,7 +294,7 @@ export default function ProxyOperations() {
           <p>Global ağ envanteri, protokol dağılımı ve yayımlanan bağlantı ölçümleri Delux kontrol merkezinde tek ekranda birleştirilir. Kayıtların durumu ve ölçüm zamanı, mevcut kaynak verisine göre gösterilir.</p>
           <div className="proxy-v2-hero-meta">
             <span><Clock3 size={13}/> SON KATALOG: {formatTime(snapshot?.generated_at)}</span>
-            <span><Activity size={13}/> EKRAN KONTROLÜ: 2 DAKİKA</span>
+            <span><Activity size={13}/> EKRAN KONTROLÜ: 5 DAKİKA</span>
             <span><Clock3 size={13}/> ARKA PLAN SENKRONU: 5 DAKİKA</span>
           </div>
         </div>
@@ -512,7 +512,7 @@ export default function ProxyOperations() {
 
       <footer className="proxy-v2-footer">
         <span><i/> {snapshot ? "KATALOG OKUNDU" : "VERİ BEKLENİYOR"}</span>
-        <span>ARKA PLAN SENKRONU · 5 DK &nbsp; / &nbsp; EKRAN KONTROLÜ · 2 DK</span>
+        <span>ARKA PLAN SENKRONU · 5 DK &nbsp; / &nbsp; EKRAN KONTROLÜ · 5 DK</span>
         <span>DELUX NETWORK <b>◆</b> GLOBAL CONTROL</span>
       </footer>
     </main>
