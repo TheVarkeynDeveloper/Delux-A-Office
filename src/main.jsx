@@ -1153,85 +1153,28 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
 }
 
 
-function AdminPage({ user }) {
-  const [accounts, setAccounts] = useState([]);
-  const [draftRoles, setDraftRoles] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  const loadAccounts = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await fetch(API_BASE + "/api/v1/auth/admin/users", {
-        credentials: "include", cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || "Kullanıcı listesi alınamadı.");
-      setAccounts(data.users || []);
-      setDraftRoles(Object.fromEntries((data.users || []).map(account => [account.id, account.role])));
-    } catch (err) {
-      setError(err.message || "Yönetim API'sine ulaşılamadı.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { loadAccounts(); }, []);
-
-  const saveRole = async (account) => {
-    const role = draftRoles[account.id];
-    if (!role || role === account.role || account.username === user.username) return;
-    setSaving(account.id);
-    setError("");
-    setNotice("");
-    try {
-      const response = await fetch(API_BASE + "/api/v1/auth/admin/users/" + encodeURIComponent(account.id) + "/role", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || "Rol güncellenemedi.");
-      setAccounts(items => items.map(item => item.id === account.id ? { ...item, role: data.user.role } : item));
-      setNotice(account.username + " hesabının rolü güncellendi.");
-    } catch (err) {
-      setError(err.message || "Rol güncellenemedi.");
-    } finally {
-      setSaving("");
-    }
-  };
-
-  return <div className="admin-page">
-    <div className="page-heading"><div className="eyebrow">DELUX CORE / ADMIN</div><h1>Kullanıcı <i>Yönetimi</i></h1><p>Hesapları görüntüle ve erişim seviyelerini yönet.</p></div>
-    <section className="admin-summary">
-      <div><small>TOPLAM HESAP</small><strong>{accounts.length}</strong></div>
-      <div><small>YÖNETİCİ OTURUMU</small><strong>{user.username}</strong></div>
-      <button className="admin-refresh" onClick={loadAccounts}><RefreshCw size={15}/> YENİLE</button>
-    </section>
-    {error && <div className="admin-message admin-error">{error}</div>}
-    {notice && <div className="admin-message admin-success">{notice}</div>}
-    <section className="admin-table-wrap">
-      <div className="admin-table-head"><b>HESAPLAR</b><span>{loading ? "YÜKLENİYOR..." : accounts.length + " KAYIT"}</span></div>
-      {loading ? <div className="admin-empty">Hesaplar getiriliyor…</div> : accounts.length ? accounts.map(account => <div className="admin-user-row" key={account.id}>
-        <div className="admin-user-info"><span className="admin-user-icon"><UserRound size={17}/></span><div><b>{account.username}</b><small>{new Date(account.created_at).toLocaleDateString("tr-TR")} · {account.username === user.username ? "Senin hesabın" : "Üye hesabı"}</small></div></div>
-        <div className="admin-role-actions">
-          <select aria-label={account.username + " rolü"} value={draftRoles[account.id] || account.role} disabled={account.username === user.username || saving === account.id} onChange={event => setDraftRoles(values => ({ ...values, [account.id]: event.target.value }))}>
-            <option value="member">Üye</option><option value="vip">VIP</option><option value="admin">Yönetici</option><option value="developer">Developer</option>
-          </select>
-          <button onClick={() => saveRole(account)} disabled={account.username === user.username || saving === account.id || draftRoles[account.id] === account.role}>
-            {saving === account.id ? "..." : "KAYDET"}
-          </button>
-        </div>
-      </div>) : <div className="admin-empty">Henüz kullanıcı kaydı bulunmuyor.</div>}
-    </section>
-    <p className="admin-footnote"><ShieldCheck size={15}/> Kendi hesabının rolü buradan değiştirilemez. Yetki kontrolü sunucu tarafında yapılır.</p>
-  </div>;
+function AdminPage({user}) {
+ const [tab,T]=useState("overview"),[data,D]=useState({users:[],activity:[],announcements:[]}),[stats,S]=useState(null),[maintenance,M]=useState(false),[title,H]=useState(""),[body,B]=useState(""),[error,E]=useState(""),[busy,Q]=useState(false);
+ const api=async(p,o={})=>{const r=await fetch(API_BASE+p,{credentials:"include",cache:"no-store",...o,headers:{"Accept":"application/json",...(o.body?{"Content-Type":"application/json"}:{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||"İşlem başarısız");return j;};
+ const load=async()=>{Q(true);E("");try{const [u,v,a,n,g]=await Promise.all(["/users","/overview","/activity","/announcements","/settings"].map(x=>api("/api/v1/auth/admin"+x)));D({users:u.users||[],activity:a.items||[],announcements:n.items||[]});S(v);M(g.maintenance);}catch(x){E(x.message);}finally{Q(false);}};
+ useEffect(()=>{load();},[]);
+ const changeRole=async(x,role)=>{try{await api("/api/v1/auth/admin/users/"+x.id+"/role",{method:"PATCH",body:JSON.stringify({role})});await load();}catch(e){E(e.message);}};
+ const toggleUser=async x=>{try{await api("/api/v1/auth/admin/users/"+x.id+"/status",{method:"PATCH",body:JSON.stringify({is_active:!x.is_active})});await load();}catch(e){E(e.message);}};
+ const publish=async e=>{e.preventDefault();try{await api("/api/v1/auth/admin/announcements",{method:"POST",body:JSON.stringify({title,body})});H("");B("");await load();}catch(x){E(x.message);}};
+ const toggle=async()=>{try{const r=await api("/api/v1/auth/admin/settings/maintenance",{method:"PUT",body:JSON.stringify({enabled:!maintenance})});M(r.maintenance);}catch(x){E(x.message);}};
+ const tabs=[["overview","Genel Bakış"],["users","Kullanıcılar"],["activity","Aktivite"],["announcements","Duyurular"],["security","Güvenlik"],["settings","Site Kontrolü"]];
+ return <div className="admin-page"><div className="page-heading"><div className="eyebrow">DELUX CORE / OWNER CONTROL CENTER</div><h1>Owner <i>Control Center</i></h1><p>{user.username} · OWNER / ADMIN</p></div>
+ <section className="admin-summary"><div><small>TOPLAM HESAP</small><strong>{stats?.users_total??"—"}</strong></div><div><small>AKTİF</small><strong>{stats?.users_active??"—"}</strong></div><div><small>YENİ / 24 SAAT</small><strong>{stats?.users_new_24h??"—"}</strong></div><div><small>BAŞARISIZ GİRİŞ</small><strong>{stats?.failed_logins_24h??"—"}</strong></div><button className="admin-refresh" onClick={load}><RefreshCw size={15}/> YENİLE</button></section>
+ <nav className="admin-control-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>T(id)}>{label}</button>)}</nav>{error&&<div className="admin-message admin-error">{error}</div>}
+ {busy?<div className="admin-empty">Yükleniyor…</div>:<>
+ {tab==="overview"&&<div className="admin-module-grid"><article className="admin-module-card"><small>VERİTABANI</small><b>{stats?.database||"—"}</b></article><article className="admin-module-card"><small>OWNER HESABI</small><b>KORUMALI</b><span>Owner rolü değiştirilemez.</span></article><article className="admin-module-card"><small>DESTEK</small><b>DESTEK MERKEZİ</b><span>Mevcut destek bölümünden yönetilir.</span></article><article className="admin-module-card"><small>YETKİ</small><b>OWNER EN ÜST ROL</b><span>Developer yetkileri Owner'dan düşüktür.</span></article></div>}
+ {tab==="users"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>KULLANICI / ROL / ERİŞİM</b><span>{data.users.length}</span></div>{data.users.map(x=><div className="admin-user-row" key={x.id}><div className="admin-user-info"><span className="admin-user-icon"><UserRound size={17}/></span><div><b>{x.username}</b><small>{x.is_active===false?"ASKIDA":"AKTİF"} · {new Date(x.created_at).toLocaleDateString("tr-TR")}</small></div></div><div className="admin-role-actions"><select value={x.role} disabled={x.username==="owner"} onChange={ev=>changeRole(x,ev.target.value)}><option value="member">Üye</option><option value="vip">VIP</option><option value="admin">Admin</option><option value="developer">Developer</option></select><button disabled={x.username==="owner"} onClick={()=>toggleUser(x)}>{x.is_active===false?"ETKİNLEŞTİR":"ASKIYA AL"}</button></div></div>)}</section>}
+ {tab==="activity"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>SON GİRİŞ / KAYIT DENEMELERİ</b><span>{data.activity.length}</span></div>{data.activity.map((x,i)=><div className="admin-log-row" key={i}><b>{x.username}</b><span>{x.action}</span><i className={x.success?"log-ok":"log-fail"}>{x.success?"BAŞARILI":"BAŞARISIZ"}</i><small>{new Date(x.created_at).toLocaleString("tr-TR")}</small></div>)}</section>}
+ {tab==="announcements"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>DUYURU KAYITLARI</b></div><form className="admin-announcement-form" onSubmit={publish}><input value={title} onChange={x=>H(x.target.value)} placeholder="Başlık" maxLength={120} required/><textarea value={body} onChange={x=>B(x.target.value)} placeholder="Duyuru metni" maxLength={2000} required/><button>DUYURU KAYDET</button><small>Not: Şimdilik panelde saklanır, site geneline yayınlanmaz.</small></form>{data.announcements.map(x=><div className="admin-announcement-row" key={x.id}><b>{x.title}</b><p>{x.body}</p><button onClick={async()=>{await api("/api/v1/auth/admin/announcements/"+x.id,{method:"DELETE"});load();}}>SİL</button></div>)}</section>}
+ {tab==="security"&&<div className="admin-module-grid"><article className="admin-module-card"><small>BAŞARISIZ GİRİŞ / 24 SAAT</small><b>{stats?.failed_logins_24h??0}</b></article><article className="admin-module-card"><small>OWNER KORUMASI</small><b>AKTİF</b><span>Owner hesabı kilitli.</span></article><article className="admin-module-card"><small>OTURUM</small><b>HTTP-ONLY</b><span>Oturum çerezi tarayıcı betiklerine kapalı.</span></article></div>}
+ {tab==="settings"&&<section className="admin-module-card"><small>BAKIM MODU AYARI</small><b>{maintenance?"AÇIK":"KAPALI"}</b><p>Bu ayar kaydedilir ancak şu an genel site trafiğini engellemez.</p><button onClick={toggle}>{maintenance?"BAKIM AYARINI KAPAT":"BAKIM AYARINI AÇ"}</button></section>}
+ </>}<p className="admin-footnote"><ShieldCheck size={15}/> Owner işlemleri sunucu tarafında ayrıca doğrulanır.</p></div>;
 }
-
 function DeveloperPage({ apiState }) {
   return <div className="developer-page">
     <div className="page-heading"><div className="eyebrow">DELUX CORE / DEVELOPER</div><h1>Geliştirici <i>Alanı</i></h1><p>Canlı platform durumuna ve teknik modüllere eriş.</p></div>
