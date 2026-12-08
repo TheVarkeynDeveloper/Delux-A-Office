@@ -6,6 +6,7 @@ The API does not relay visitor traffic and never publishes proxy IPs or ports.
 from __future__ import annotations
 
 import asyncio
+import aiohttp
 import csv
 import ipaddress
 import json
@@ -14,7 +15,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter(prefix="/api/v1/proxy-pool", tags=["proxy-pool"])
 CATALOG_PATH = Path(__file__).with_name("proxy_catalog.csv")
@@ -338,3 +339,135 @@ def _format_snapshot(*, refresh_limited: bool) -> dict:
 async def public_proxy_pool(refresh: bool = Query(default=False)):
     """Public read-only health view; endpoint addresses are deliberately not returned."""
     return await _get_snapshot(force_refresh=refresh)
+
+# Public, anonymized catalogue metadata is served by this API so browsers do
+# not need to fetch a multi-megabyte JSON file from a third-party CDN directly.
+DIRECTORY_SNAPSHOT_URL = (
+    "https://raw.githubusercontent.com/"
+    "TheVarkeynDeveloper/Delux-A-Office/proxy-data/data/proxy_snapshot.json"
+)
+DIRECTORY_CACHE_TTL_SECONDS = 90
+MAX_DIRECTORY_BYTES = 8 * 1024 * 1024
+_DIRECTORY_CACHE: dict = {"stored_at": 0.0, "payload": None}
+_DIRECTORY_LOCK = asyncio.Lock()
+
+
+def _public_directory_payload(payload: dict) -> dict:
+    """Allowlist public catalogue fields; never pass endpoint addresses to clients."""
+    raw_results = payload.get("results")
+    if not isinstance(raw_results, list):
+        raise ValueError("Katalog sonuç listesi geçersiz.")
+
+    results = []
+    for raw in raw_results[:10000]:
+        if not isinstance(raw, dict):
+            continue
+        protocols = []
+        for item in raw.get("protocols") or []:
+            if not isinstance(item, dict):
+                continue
+            protocol = str(item.get("protocol") or "").lower()
+            if protocol not in {"http", "https", "socks4", "socks5"}:
+                continue
+            protocols.append({
+                "protocol": protocol,
+                "status": str(item.get("status") or "listed"),
+                "latency_ms": item.get("latency_ms") if isinstance(item.get("latency_ms"), (int, float)) else None,
+                "source_count": item.get("source_count") if isinstance(item.get("source_count"), int) else 0,
+                "uptime_24h": item.get("uptime_24h") if isinstance(item.get("uptime_24h"), (int, float)) else None,
+                "checked_at": item.get("checked_at") if isinstance(item.get("checked_at"), str) else None,
+            })
+        results.append({
+            "id": str(raw.get("id") or "")[:32],
+            "country": str(raw.get("country") or "Bilinmiyor")[:80],
+            "city": str(raw.get("city") or "Bilinmiyor")[:80],
+            "anonymity": str(raw.get("anonymity") or "Bilinmiyor")[:32],
+            "protocols": protocols,
+            "status": str(raw.get("status") or "listed"),
+            "latency_ms": raw.get("latency_ms") if isinstance(raw.get("latency_ms"), (int, float)) else None,
+            "source_count": raw.get("source_count") if isinstance(raw.get("source_count"), int) else 0,
+            "upstream_source_count": raw.get("upstream_source_count") if isinstance(raw.get("upstream_source_count"), int) else 0,
+            "uptime_24h": raw.get("uptime_24h") if isinstance(raw.get("uptime_24h"), (int, float)) else None,
+            "checked_at": raw.get("checked_at") if isinstance(raw.get("checked_at"), str) else None,
+        })
+
+    reported = sum(1 for row in results if row["status"] == "source_test_reported")
+    return {
+        "schema_version": payload.get("schema_version", 1),
+        "generated_at": payload.get("generated_at"),
+        "refresh_interval_minutes": payload.get("refresh_interval_minutes", 5),
+        "fingerprint": payload.get("fingerprint"),
+        "count": len(results),
+        "test_reported_count": reported,
+        "listed_only_count": len(results) - reported,
+        "truncated": bool(payload.get("truncated", False)),
+        "protocol_summary": payload.get("protocol_summary") if isinstance(payload.get("protocol_summary"), dict) else {},
+        "results": results,
+        "note": (
+            "Delux Proxy Network kataloğu: kayıtlar tek bir panelde sunulur. "
+            "Durum ve gecikme değerleri kaynakların yayımladığı son ölçümlerdir; "
+            "anlık bağlantı garantisi değildir."
+        ),
+    }
+
+
+async def _get_directory_snapshot() -> dict:
+    now = time.monotonic()
+    cached = _DIRECTORY_CACHE.get("payload")
+    if cached and now - float(_DIRECTORY_CACHE.get("stored_at") or 0) < DIRECTORY_CACHE_TTL_SECONDS:
+        return {**cached, "delivery": {"cached": True, "stale": False}}
+
+    async with _DIRECTORY_LOCK:
+        now = time.monotonic()
+        cached = _DIRECTORY_CACHE.get("payload")
+        age = now - float(_DIRECTORY_CACHE.get("stored_at") or 0)
+        if cached and age < DIRECTORY_CACHE_TTL_SECONDS:
+            return {**cached, "delivery": {"cached": True, "stale": False}}
+
+        timeout = aiohttp.ClientTimeout(total=15, connect=5, sock_read=8)
+        try:
+            async with aiohttp.ClientSession(
+                timeout=timeout,
+                trust_env=False,
+                headers={
+                    "Accept": "application/json",
+                    "User-Agent": "Delux-Network-Catalogue/1.0",
+                },
+            ) as session:
+                async with session.get(DIRECTORY_SNAPSHOT_URL) as response:
+                    if response.status != 200:
+                        raise RuntimeError(f"Kaynak HTTP {response.status}")
+                    if response.content_length and response.content_length > MAX_DIRECTORY_BYTES:
+                        raise RuntimeError("Katalog boyut sınırını aşıyor.")
+                    body = await response.content.read(MAX_DIRECTORY_BYTES + 1)
+                    if len(body) > MAX_DIRECTORY_BYTES:
+                        raise RuntimeError("Katalog boyut sınırını aşıyor.")
+            raw_payload = json.loads(body.decode("utf-8"))
+            clean_payload = _public_directory_payload(raw_payload)
+            if not clean_payload["results"]:
+                raise ValueError("Kaynak boş katalog döndürdü.")
+            _DIRECTORY_CACHE["payload"] = clean_payload
+            _DIRECTORY_CACHE["stored_at"] = time.monotonic()
+            return {**clean_payload, "delivery": {"cached": False, "stale": False}}
+        except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+            cached = _DIRECTORY_CACHE.get("payload")
+            if cached:
+                return {
+                    **cached,
+                    "delivery": {
+                        "cached": True,
+                        "stale": True,
+                        "age_seconds": round(time.monotonic() - float(_DIRECTORY_CACHE.get("stored_at") or 0)),
+                    },
+                }
+            raise HTTPException(
+                status_code=503,
+                detail="Delux Proxy Network kataloğu şu anda yenilenemiyor. Biraz sonra tekrar deneyin.",
+            ) from exc
+
+
+@router.get("/directory")
+async def public_proxy_directory():
+    """Serve source-reported, anonymized catalogue metadata through the Delux API."""
+    return await _get_directory_snapshot()
+
