@@ -10,6 +10,7 @@ import aiohttp
 import csv
 import ipaddress
 import json
+import logging
 import ssl
 import time
 from datetime import datetime, timezone
@@ -348,8 +349,10 @@ DIRECTORY_SNAPSHOT_URL = (
 )
 DIRECTORY_CACHE_TTL_SECONDS = 90
 MAX_DIRECTORY_BYTES = 8 * 1024 * 1024
-_DIRECTORY_CACHE: dict = {"stored_at": 0.0, "payload": None}
+DIRECTORY_SNAPSHOT_PATH = Path(__file__).with_name("proxy_snapshot.json")
+_DIRECTORY_CACHE: dict = {"stored_at": 0.0, "payload": None, "stale": True}
 _DIRECTORY_LOCK = asyncio.Lock()
+_DIRECTORY_LOGGER = logging.getLogger(__name__)
 
 
 def _public_directory_payload(payload: dict) -> dict:
@@ -410,18 +413,58 @@ def _public_directory_payload(payload: dict) -> dict:
     }
 
 
+def _load_bundled_directory_snapshot() -> dict | None:
+    """Load the checked-in anonymized snapshot when upstream Git access is unavailable."""
+    try:
+        raw_payload = json.loads(DIRECTORY_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+        clean_payload = _public_directory_payload(raw_payload)
+        if not clean_payload["results"]:
+            return None
+        _DIRECTORY_CACHE["payload"] = clean_payload
+        _DIRECTORY_CACHE["stored_at"] = time.monotonic()
+        _DIRECTORY_CACHE["stale"] = True
+        return clean_payload
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        _DIRECTORY_LOGGER.warning("Bundled proxy snapshot could not be loaded: %s", exc)
+        return None
+
+
+def _directory_delivery_metadata(*, cached: bool) -> dict:
+    payload = _DIRECTORY_CACHE.get("payload") or {}
+    generated_at = payload.get("generated_at")
+    age_seconds = None
+    if isinstance(generated_at, str):
+        try:
+            generated = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+            if generated.tzinfo is None:
+                generated = generated.replace(tzinfo=timezone.utc)
+            age_seconds = max(0, int((datetime.now(timezone.utc) - generated.astimezone(timezone.utc)).total_seconds()))
+        except ValueError:
+            age_seconds = None
+    return {
+        "cached": cached,
+        "stale": bool(_DIRECTORY_CACHE.get("stale", True)),
+        "age_seconds": age_seconds,
+    }
+
+
 async def _get_directory_snapshot() -> dict:
     now = time.monotonic()
     cached = _DIRECTORY_CACHE.get("payload")
     if cached and now - float(_DIRECTORY_CACHE.get("stored_at") or 0) < DIRECTORY_CACHE_TTL_SECONDS:
-        return {**cached, "delivery": {"cached": True, "stale": False}}
+        return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
 
     async with _DIRECTORY_LOCK:
         now = time.monotonic()
         cached = _DIRECTORY_CACHE.get("payload")
         age = now - float(_DIRECTORY_CACHE.get("stored_at") or 0)
         if cached and age < DIRECTORY_CACHE_TTL_SECONDS:
-            return {**cached, "delivery": {"cached": True, "stale": False}}
+            return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
+
+        # Seed the cache from a local, versioned snapshot before attempting
+        # upstream refresh. This guarantees an available catalogue on cold start.
+        if not cached:
+            cached = _load_bundled_directory_snapshot()
 
         timeout = aiohttp.ClientTimeout(total=15, connect=5, sock_read=8)
         try:
@@ -445,23 +488,23 @@ async def _get_directory_snapshot() -> dict:
                 raise ValueError("Kaynak boş katalog döndürdü.")
             _DIRECTORY_CACHE["payload"] = clean_payload
             _DIRECTORY_CACHE["stored_at"] = time.monotonic()
-            return {**clean_payload, "delivery": {"cached": False, "stale": False}}
+            _DIRECTORY_CACHE["stale"] = False
+            return {**clean_payload, "delivery": _directory_delivery_metadata(cached=False)}
         except (aiohttp.ClientError, asyncio.TimeoutError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RuntimeError) as exc:
+            _DIRECTORY_LOGGER.warning(
+                "Upstream proxy snapshot refresh failed; serving bundled/cache fallback: %s",
+                exc,
+                exc_info=True,
+            )
             cached = _DIRECTORY_CACHE.get("payload")
+            if not cached:
+                cached = _load_bundled_directory_snapshot()
             if cached:
-                return {
-                    **cached,
-                    "delivery": {
-                        "cached": True,
-                        "stale": True,
-                        "age_seconds": round(time.monotonic() - float(_DIRECTORY_CACHE.get("stored_at") or 0)),
-                    },
-                }
+                return {**cached, "delivery": _directory_delivery_metadata(cached=True)}
             raise HTTPException(
                 status_code=503,
                 detail="Delux Network kataloğu şu anda yenilenemiyor. Biraz sonra tekrar deneyin.",
             ) from exc
-
 
 @router.get("/directory")
 async def public_proxy_directory():
