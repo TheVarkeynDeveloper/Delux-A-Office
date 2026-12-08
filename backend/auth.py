@@ -572,7 +572,8 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Geçersiz kullanıcı kimliği.") from None
     target = await _db().fetchrow(
-        """SELECT id, username, email, role, created_at, is_active, totp_enabled
+        """SELECT id, username, email, role, created_at, is_active, totp_enabled,
+                  privacy_notice_version, privacy_accepted_at
            FROM delux_auth.users WHERE id=$1""", parsed_id
     )
     if not target:
@@ -607,7 +608,7 @@ async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(curr
             "is_active": target["is_active"], "two_factor_enabled": target["totp_enabled"],
             "last_login": last_login.isoformat() if last_login else None,
             "privacy_notice_version": target["privacy_notice_version"],
-            "privacy_accepted_at": target["created_at"].isoformat() if target["privacy_notice_version"] else None,
+            "privacy_accepted_at": target["privacy_accepted_at"].isoformat() if target["privacy_accepted_at"] else None,
             "failed_login_attempts_30d": failed_count or 0,
         },
         "security_events": [{
