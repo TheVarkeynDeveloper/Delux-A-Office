@@ -493,10 +493,13 @@ def main() -> int:
             failures.append(source["key"])
             print(f'[HATA] {source["name"]}: {type(exc).__name__}: {exc}', flush=True)
 
-    # Do not replace the previous published snapshot with a partial feed set.
-    if failures or len(reports) != len(SOURCES):
-        print("Kaynaklardan biri eksik; mevcut yayın korunacak.", file=sys.stderr)
+    # Publish a useful partial catalogue when at least two independent feeds are healthy.
+    # If fewer than two sources work, retain the previous public snapshot.
+    if len(reports) < 2:
+        print("Yeterli sayıda kaynak yanıt vermedi; mevcut yayın korunacak.", file=sys.stderr)
         return 2
+    if failures:
+        print(f"[UYARI] {len(failures)} kaynak atlandı; çalışan kaynaklardan gelen kayıtlar yayınlanacak.", flush=True)
     if not records:
         print("Hiç kayıt toplanamadı; mevcut yayın korunacak.", file=sys.stderr)
         return 3
