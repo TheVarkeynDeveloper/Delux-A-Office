@@ -30,7 +30,7 @@ class RegisterBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(min_length=3, max_length=24)
     password: str = Field(min_length=12, max_length=128)
-    privacy_consent: bool = False
+    privacy_acknowledged: bool = False
     privacy_notice_version: str = Field(default="", max_length=40)
 
 
@@ -137,6 +137,7 @@ def _client_metadata(request: Request) -> dict:
 
 async def _record_attempt(request: Request, username: str, success: bool, action: str = "login") -> None:
     meta = _client_metadata(request)
+    await _db().execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
     await _db().execute(
         """INSERT INTO delux_auth.auth_attempts
            (username, ip_hash, success, action, browser, operating_system, device_type, device_model)
@@ -149,6 +150,7 @@ async def _record_attempt(request: Request, username: str, success: bool, action
 async def _create_auth_session(request: Request, user_id: UUID, username: str) -> str:
     session_id = uuid4()
     meta = _client_metadata(request)
+    await _db().execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
     await _db().execute(
         """INSERT INTO delux_auth.auth_sessions
            (id, user_id, username, ip_hash, browser, operating_system, device_type, device_model)
@@ -310,7 +312,7 @@ async def register(body: RegisterBody, request: Request, response: Response):
         raise HTTPException(status_code=400, detail="Kullanıcı adı 3-24 karakter olmalı; harf, rakam, nokta, tire kullan.")
     if len(body.password) < 12:
         raise HTTPException(status_code=400, detail="Parola en az 12 karakter olmalı.")
-    if body.privacy_consent is not True or body.privacy_notice_version != PRIVACY_NOTICE_VERSION:
+    if body.privacy_acknowledged is not True or body.privacy_notice_version != PRIVACY_NOTICE_VERSION:
         raise HTTPException(status_code=400, detail="Kayıt için güncel gizlilik bilgilendirmesini okuyup onaylamalısın.")
     await _rate_limit(request, username, "register")
     try:
