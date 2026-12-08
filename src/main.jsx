@@ -338,7 +338,7 @@ function App() {
         {page === "database" && <DatabasePage notify={setToast}/>}
         {page === "about" && <AboutPage apiState={apiState}/>}
         {page === "support" && <SupportCenter user={user} notify={setToast} onUnreadChange={setSupportUnread}/>}
-        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user}/>}
+        {(["tools-platform", "proxy-operations", "mc-server", "mc-server-cheats", "steam-games", "steam-cheats", "epic-games", "epic-cheats", "rockstar-games", "rockstar-cheats", "other-games", "other-games-cheats", "python-tools", "termux-tools", "store"].includes(page) || page.startsWith("vip-")) && <WorkspaceSectionPage page={page} openTool={openTool} setPage={setPage} user={user} notify={setToast}/>}
         {page === "admin" && user?.role === "admin" && <AdminPage user={user}/>}
         {page === "developer" && user?.role === "developer" && <DeveloperPage apiState={apiState}/>}
       </section>
@@ -3423,7 +3423,223 @@ function VipFeaturesPage({ setPage, user }) {
   </div>;
 }
 
-function WorkspaceSectionPage({ page, openTool, setPage, user }) {
+function ProxyOperationsPage({ notify }) {
+  const [screen, setScreen] = useState("home");
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [results, setResults] = useState(null);
+  const [activeTab, setActiveTab] = useState("valid");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [protocolFilter, setProtocolFilter] = useState("all");
+  const fileRef = useRef(null);
+
+  const parseLine = (raw, lineNumber) => {
+    const value = raw.trim();
+    const invalid = reason => ({ lineNumber, original: value.slice(0, 220), reason });
+    if (!value || value.startsWith("#")) return null;
+    let protocol = "http";
+    let host = "";
+    let port = 0;
+    let authenticated = false;
+    const isIPv4 = candidate => {
+      const parts = candidate.split(".");
+      return parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+    };
+
+    if (value.includes("://")) {
+      let parsed;
+      try { parsed = new URL(value); } catch { return invalid("URL biçimi çözümlenemedi."); }
+      protocol = parsed.protocol.replace(":", "").toLowerCase();
+      if (!["http", "https", "socks4", "socks5"].includes(protocol)) return invalid("Desteklenmeyen protokol.");
+      host = parsed.hostname;
+      port = Number(parsed.port);
+      authenticated = Boolean(parsed.username || parsed.password);
+      if (parsed.pathname !== "/" || parsed.search || parsed.hash) return invalid("Proxy adresinde fazladan yol veya parametre var.");
+      if (authenticated && (!parsed.username || !parsed.password)) return invalid("Kimlik doğrulama bilgisi eksik.");
+    } else {
+      const parts = value.split(":");
+      if (parts.length !== 2 && parts.length !== 4) return invalid("Beklenen biçim IP:PORT veya IP:PORT:USER:PASS.");
+      host = parts[0];
+      port = Number(parts[1]);
+      if (parts.length === 4) {
+        authenticated = true;
+        if (!parts[2] || !parts[3]) return invalid("Kullanıcı adı veya parola boş.");
+      }
+    }
+
+    if (!isIPv4(host)) return invalid("Geçerli bir IPv4 adresi bulunamadı.");
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return invalid("Port 1–65535 aralığında olmalı.");
+    return {
+      lineNumber, protocol, host, port, authenticated,
+      endpoint: protocol + "://" + host + ":" + port,
+      display: protocol.toUpperCase() + "://" + host + ":" + port + (authenticated ? "  ·  KİMLİKLİ" : "")
+    };
+  };
+
+  const startAnalysis = async () => {
+    const lines = input.split(/\r?\n/);
+    const entries = lines.map((line, index) => ({ line, index })).filter(item => item.line.trim() && !item.line.trim().startsWith("#"));
+    if (!entries.length) { notify?.("Önce proxy listesini yapıştır veya .txt dosyası yükle."); return; }
+    if (entries.length > 100000) { notify?.("Tek seferde en fazla 100.000 satır kabul edilir."); return; }
+    setBusy(true);
+    setResults(null);
+    setProgress(0);
+    const valid = [];
+    const invalid = [];
+    const duplicates = [];
+    const seen = new Set();
+    const chunkSize = 2500;
+
+    for (let start = 0; start < entries.length; start += chunkSize) {
+      const chunk = entries.slice(start, start + chunkSize);
+      for (const item of chunk) {
+        const parsed = parseLine(item.line, item.index + 1);
+        if (!parsed) continue;
+        if (parsed.reason) { invalid.push(parsed); continue; }
+        const key = parsed.protocol + "|" + parsed.host + "|" + parsed.port;
+        if (seen.has(key)) duplicates.push({ ...parsed, reason: "Bu uç nokta listede daha önce bulundu." });
+        else { seen.add(key); valid.push(parsed); }
+      }
+      setProgress(Math.min(100, Math.round(((start + chunk.length) / entries.length) * 100)));
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+    }
+
+    setResults({ valid, invalid, duplicates, total: entries.length, checkedAt: new Date().toLocaleString("tr-TR") });
+    setActiveTab("valid");
+    setBusy(false);
+    setProgress(100);
+    notify?.("Yerel format analizi tamamlandı. Ağ bağlantısı kurulmadı.");
+  };
+
+  const handleFile = async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".txt")) { notify?.("Yalnızca .txt dosyası yükleyebilirsin."); event.target.value = ""; return; }
+    if (file.size > 8 * 1024 * 1024) { notify?.("Dosya en fazla 8 MB olabilir."); event.target.value = ""; return; }
+    try { setInput(await file.text()); setResults(null); notify?.(file.name + " listeye yüklendi."); }
+    catch { notify?.("Dosya okunamadı."); }
+    event.target.value = "";
+  };
+
+  const rows = results ? results[activeTab].filter(item => {
+    const matchesProtocol = protocolFilter === "all" || item.protocol === protocolFilter;
+    const haystack = [item.display, item.original, item.reason].join(" ").toLowerCase();
+    return matchesProtocol && (!searchTerm || haystack.includes(searchTerm.toLowerCase()));
+  }) : [];
+
+  const copyValid = async () => {
+    if (!results?.valid.length) return;
+    try {
+      await navigator.clipboard.writeText(results.valid.map(item => item.endpoint).join("\n"));
+      notify?.("Kimlik bilgileri çıkarılmış geçerli adresler kopyalandı.");
+    } catch { notify?.("Tarayıcı panoya erişemedi."); }
+  };
+
+  const downloadText = () => {
+    if (!results?.valid.length) return;
+    const blob = new Blob([results.valid.map(item => item.endpoint).join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "delux-proxy-endpoints.txt";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const openPdfReport = () => {
+    if (!results) return;
+    const safe = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
+    const sections = [
+      ["FORMATI GEÇERLİ", results.valid.map(item => [item.lineNumber, item.display, "Geçerli sözdizimi"])],
+      ["HATALI SATIRLAR", results.invalid.map(item => [item.lineNumber, item.original, item.reason])],
+      ["TEKRAR EDENLER", results.duplicates.map(item => [item.lineNumber, item.display, item.reason])]
+    ];
+    const body = sections.map(section => {
+      const title = section[0], items = section[1];
+      const rowsHtml = items.length
+        ? items.map(row => "<tr>" + row.map(cell => "<td>" + safe(cell) + "</td>").join("") + "</tr>").join("")
+        : '<tr><td colspan="3">Kayıt yok</td></tr>';
+      return "<h2>" + title + " (" + items.length + ")</h2><table><thead><tr><th>Satır</th><th>Adres / Kayıt</th><th>Sonuç</th></tr></thead><tbody>" + rowsHtml + "</tbody></table>";
+    }).join("");
+    const win = window.open("", "_blank");
+    if (!win) { notify?.("Rapor penceresi engellendi. Açılır pencerelere izin verip yeniden dene."); return; }
+    const html = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Delux Proxy Liste Raporu</title>' +
+      '<style>body{font:13px Arial,sans-serif;color:#17221b;padding:28px}h1{margin:0 0 8px;color:#9a552b}p{color:#526157}.stats{display:flex;gap:12px;margin:18px 0}.stats span{padding:12px;border:1px solid #d9e2dc;border-radius:8px}h2{margin:26px 0 8px;font-size:15px}table{width:100%;border-collapse:collapse;margin-bottom:22px;table-layout:fixed}th,td{border:1px solid #dce3de;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#f0f4f1}@media print{body{padding:0}h2{break-after:avoid}tr{break-inside:avoid}}</style>' +
+      '</head><body><h1>DELUX / PROXY LİSTE RAPORU</h1><p>Oluşturulma: ' + safe(results.checkedAt) + ' · Yalnızca yerel format kontrolü; proxy bağlantısı yapılmadı.</p>' +
+      '<div class="stats"><span>Toplam: <b>' + results.total + '</b></span><span>Geçerli: <b>' + results.valid.length + '</b></span><span>Hatalı: <b>' + results.invalid.length + '</b></span><span>Tekrar: <b>' + results.duplicates.length + '</b></span></div>' +
+      body + '<script>window.onload=function(){window.print()}<\/script></body></html>';
+    win.document.open(); win.document.write(html); win.document.close();
+  };
+
+  const returnHome = () => { setScreen("home"); setResults(null); };
+
+  return <div className="proxy-center">
+    {screen !== "home" && <button type="button" className="proxy-back" onClick={returnHome}><ArrowLeft size={15}/> PROXY MERKEZİNE DÖN</button>}
+    <div className="proxy-hero">
+      <div className="proxy-hero-orb"><Network size={25}/></div>
+      <div className="proxy-hero-copy"><span>DELUX NETWORK / PROXY OPERATIONS</span><h2>PROXY <em>MERKEZİ</em></h2><p>Proxy listelerini güvenli biçimde içe aktar, biçimlerini kontrol et ve yerel envanterini düzenle.</p></div>
+      <div className="proxy-hero-status"><i/> LOCAL MODE</div>
+    </div>
+
+    {screen === "home" && <div className="proxy-choice-grid">
+      <button type="button" className="proxy-choice-card proxy-choice-source" onClick={() => setScreen("sources")}>
+        <span className="proxy-choice-index">01 / SOURCE</span><span className="proxy-choice-icon"><Globe2 size={23}/></span><b>BEDAVA PROXY LİSTESİ AL</b>
+        <small>Ücretsiz/deneme sağlayıcılarından aldığın izinli listeyi içe aktar.</small><span className="proxy-choice-action">KAYNAK ALANINI AÇ <ArrowUpRight size={14}/></span>
+      </button>
+      <button type="button" className="proxy-choice-card proxy-choice-analyze" onClick={() => setScreen("analyze")}>
+        <span className="proxy-choice-index">02 / LIST ANALYZER</span><span className="proxy-choice-icon"><ShieldCheck size={23}/></span><b>PROXYLERİ TARA</b>
+        <small>Envanterindeki proxy adreslerinin formatını, protokolünü ve tekrarlarını analiz et.</small><span className="proxy-choice-action">ANALİZ MODÜLÜNÜ AÇ <ArrowUpRight size={14}/></span>
+      </button>
+    </div>}
+
+    {screen === "sources" && <section className="proxy-panel proxy-source-panel">
+      <div className="proxy-panel-heading"><div><span>01 / SOURCE MANAGER</span><h3>ÜCRETSİZ PROXY KAYNAKLARI</h3></div><span className="proxy-safe-tag"><ShieldCheck size={13}/> İZİNLİ KAYNAK</span></div>
+      <div className="proxy-source-notice"><div><ShieldCheck size={22}/></div><section><b>Açık proxy havuzları otomatik olarak toplanmıyor.</b><p>Herkese açık proxy sunucularını topluca kazıyıp çalışan adres havuzu oluşturmuyoruz. Bunun yerine kendi hesabına ait ücretsiz/deneme proxy sağlayıcısının dışa aktardığı listeyi buraya aktarabilirsin. Böylece kaynağı ve kullanım iznini kontrol altında tutarsın.</p></section></div>
+      <div className="proxy-source-steps">
+        <div><span>01</span><b>Sağlayıcını seç</b><small>Kullanım şartlarını ve ücretsiz plan sınırlarını kontrol et.</small></div>
+        <div><span>02</span><b>İzinli listeyi dışa aktar</b><small>Sağlayıcının verdiği TXT listesini cihazına kaydet.</small></div>
+        <div><span>03</span><b>Delux'a aktar</b><small>Dosyanı yerel liste analizine yükle; bilgiler sunucuya gönderilmez.</small></div>
+      </div>
+      <button type="button" className="proxy-primary-button" onClick={() => setScreen("analyze")}><Upload size={16}/> KENDİ LİSTEMİ YÜKLE <ArrowUpRight size={15}/></button>
+    </section>}
+
+    {screen === "analyze" && <section className="proxy-panel proxy-analyzer-panel">
+      <div className="proxy-panel-heading"><div><span>02 / LOCAL LIST ANALYZER</span><h3>PROXY LİSTESİ ANALİZİ</h3></div><span className="proxy-safe-tag"><ShieldCheck size={13}/> YEREL İŞLEM</span></div>
+      <div className="proxy-scope-note"><ShieldCheck size={16}/><span>Bu mod yalnızca biçim, protokol ve tekrar kontrolü yapar. Proxy sunucularına bağlanmaz; çalışan/ölü, anonimlik veya coğrafi konum sonucu üretmez. Liste tarayıcıda işlenir ve API'ye gönderilmez.</span></div>
+      <div className="proxy-input-head"><label htmlFor="proxy-list-input">PROXY LİSTESİ</label><span>MAKSİMUM 100.000 SATIR · TXT / IPv4</span></div>
+      <textarea id="proxy-list-input" className="proxy-list-input" value={input} onChange={event => { setInput(event.target.value); setResults(null); }} placeholder={"192.0.2.10:8080\nhttp://192.0.2.11:3128\nsocks5://192.0.2.12:1080\n192.0.2.13:8080:user:pass"} spellCheck="false"/>
+      <div className="proxy-input-actions">
+        <span>{input.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith("#")).length.toLocaleString("tr-TR")} / 100.000 satır</span>
+        <div><input ref={fileRef} type="file" accept=".txt,text/plain" onChange={handleFile} hidden/><button type="button" className="proxy-secondary-button" onClick={() => fileRef.current?.click()}><Upload size={14}/> .TXT YÜKLE</button><button type="button" className="proxy-primary-button" disabled={busy || !input.trim()} onClick={startAnalysis}>{busy ? <><RefreshCw className="spin" size={14}/> ANALİZ EDİLİYOR</> : <><ShieldCheck size={15}/> FORMATLARI ANALİZ ET</>}</button></div>
+      </div>
+      {busy && <div className="proxy-progress"><div><span>YEREL FORMAT KONTROLÜ</span><b>{progress}%</b></div><i><span style={{width:progress+"%"}}/></i></div>}
+      {results && <>
+        <div className="proxy-stats-grid">
+          <div><span>TOPLAM GİRDİ</span><b>{results.total.toLocaleString("tr-TR")}</b><small>Boş satırlar hariç</small></div>
+          <div className="proxy-stat-valid"><span>FORMATI GEÇERLİ</span><b>{results.valid.length.toLocaleString("tr-TR")}</b><small>İlk tekil kayıtlar</small></div>
+          <div className="proxy-stat-invalid"><span>HATALI</span><b>{results.invalid.length.toLocaleString("tr-TR")}</b><small>Biçim / IP / port hatası</small></div>
+          <div className="proxy-stat-duplicate"><span>TEKRAR</span><b>{results.duplicates.length.toLocaleString("tr-TR")}</b><small>Tekrarlanan uç noktalar</small></div>
+        </div>
+        <div className="proxy-results-toolbar">
+          <div className="proxy-result-tabs">{[["valid","GEÇERLİ",results.valid.length],["invalid","HATALI",results.invalid.length],["duplicates","TEKRAR",results.duplicates.length]].map(([id,label,count]) => <button type="button" key={id} className={activeTab===id?"active":""} onClick={()=>setActiveTab(id)}>{label}<b>{count}</b></button>)}</div>
+          <div className="proxy-result-filters"><input value={searchTerm} onChange={event=>setSearchTerm(event.target.value)} placeholder="Listede ara..."/><select value={protocolFilter} onChange={event=>setProtocolFilter(event.target.value)}><option value="all">Tüm protokoller</option><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks4">SOCKS4</option><option value="socks5">SOCKS5</option></select></div>
+        </div>
+        <div className="proxy-results-list">
+          <div className="proxy-result-list-head"><span>SATIR</span><span>ADRES / KAYIT</span><span>SONUÇ</span></div>
+          {rows.length ? rows.slice(0,500).map((item,index)=><div className="proxy-result-row" key={item.lineNumber+"-"+index}><small>#{item.lineNumber}</small><code>{item.display || item.original}</code><span className={item.reason?"proxy-row-bad":"proxy-row-ok"}>{item.reason || "FORMAT GEÇERLİ"}</span></div>) : <div className="proxy-results-empty">Bu filtrede kayıt bulunamadı.</div>}
+          {rows.length>500 && <div className="proxy-results-cap">Ekranda ilk 500 kayıt gösteriliyor. Dışa aktarma tüm sonuçları kapsar.</div>}
+        </div>
+        <div className="proxy-export-bar"><span><CheckCircle2 size={14}/> Analiz: {results.checkedAt}</span><div><button type="button" className="proxy-secondary-button" disabled={!results.valid.length} onClick={copyValid}><Clipboard size={14}/> GEÇERLİLERİ KOPYALA</button><button type="button" className="proxy-secondary-button" disabled={!results.valid.length} onClick={downloadText}><Download size={14}/> TXT İNDİR</button><button type="button" className="proxy-primary-button" onClick={openPdfReport}><Download size={14}/> PDF RAPORU</button></div></div>
+        <p className="proxy-export-note">TXT dışa aktarımı yalnızca tekil adresleri içerir; kullanıcı adı/parola alanları güvenlik için çıkarılır. PDF raporu tarayıcının yazdır penceresinde açılır; “PDF olarak kaydet” seçebilirsin.</p>
+      </>}
+      {!results && !busy && <div className="proxy-empty-state"><Network size={21}/><b>Yerel liste analizine hazır</b><span>Biçim kontrolü için kendi kullanım iznine sahip proxy listenizi girin veya TXT dosyası yükleyin.</span></div>}
+    </section>}
+  </div>;
+}
+
+function WorkspaceSectionPage({ page, openTool, setPage, user, notify }) {
+  if (page === "proxy-operations") return <ProxyOperationsPage notify={notify}/>;
   if (page === "vip-features") return <VipFeaturesPage setPage={setPage} user={user}/>;
   const vipSection = VIP_SECTION_CONFIG[page];
   const section = vipSection
