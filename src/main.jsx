@@ -3626,7 +3626,7 @@ function ProxyOperationsPage({ notify }) {
       const seen = new Set();
       const parsed = [];
       const invalidCount = [];
-      text.split(/\\r?\\n/).forEach((line, index) => {
+      text.split(/\r?\n/).forEach((line, index) => {
         const item = parseLine(line, index + 1);
         if (!item) return;
         if (item.reason) { invalidCount.push(item); return; }
@@ -3671,7 +3671,7 @@ function ProxyOperationsPage({ notify }) {
   const downloadFeedTxt = () => {
     const items = feedData?.items || [];
     if (!items.length) return;
-    const blob = new Blob([items.map(item => item.address).join("\\n")], { type: "text/plain;charset=utf-8" });
+    const blob = new Blob([items.map(item => item.address).join("\n")], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -3690,7 +3690,7 @@ function ProxyOperationsPage({ notify }) {
     const win = window.open("", "_blank");
     if (!win) { setFeedError("PDF raporu için açılır pencereye izin ver."); return; }
     win.document.open();
-    win.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Delux Proxy Listesi</title><style>body{font:13px Arial;padding:28px;color:#202820}h1{color:#99572d}p{color:#68736b}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9e0d9;text-align:left;padding:7px}th{background:#edf2ed}@media print{tr{break-inside:avoid}}</style></head><body><h1>DELUX / PROXY ENVANTERİ</h1><p>Oluşturulma: ' + escapeHtml(new Date().toLocaleString("tr-TR")) + ' · Toplam: ' + items.length + ' · Bağlantı testi yapılmadı.</p><table><thead><tr><th>#</th><th>IP:PORT</th><th>Tür</th><th>Ülke</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><script>window.onload=function(){window.print()}<\\/script></body></html>');
+    win.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Delux Proxy Listesi</title><style>body{font:13px Arial;padding:28px;color:#202820}h1{color:#99572d}p{color:#68736b}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9e0d9;text-align:left;padding:7px}th{background:#edf2ed}@media print{tr{break-inside:avoid}}</style></head><body><h1>DELUX / PROXY ENVANTERİ</h1><p>Oluşturulma: ' + escapeHtml(new Date().toLocaleString("tr-TR")) + ' · Toplam: ' + items.length + ' · Bağlantı testi yapılmadı.</p><table><thead><tr><th>#</th><th>IP:PORT</th><th>Tür</th><th>Ülke</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');
     win.document.close();
   };
 
