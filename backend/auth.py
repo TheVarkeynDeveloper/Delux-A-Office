@@ -149,11 +149,11 @@ async def current_user(request: Request) -> asyncpg.Record:
     except (KeyError, TypeError, ValueError):
         raise HTTPException(status_code=401, detail="Oturum geçersiz. Yeniden giriş yap.") from None
     user = await _db().fetchrow(
-        "SELECT id, username, role FROM delux_auth.users WHERE id=$1",
+        "SELECT id, username, role, is_active FROM delux_auth.users WHERE id=$1",
         user_id,
     )
-    if not user:
-        raise HTTPException(status_code=401, detail="Hesap bulunamadı.")
+    if not user or not user["is_active"]:
+        raise HTTPException(status_code=401, detail="Hesap devre dışı veya bulunamadı.")
     return user
 
 
@@ -197,6 +197,20 @@ async def init_auth() -> None:
                 success boolean NOT NULL DEFAULT false,
                 action text NOT NULL DEFAULT 'login',
                 created_at timestamptz NOT NULL DEFAULT now()
+            )
+        """)
+        await conn.execute("ALTER TABLE delux_auth.users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true")
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.admin_announcements (
+                id bigserial PRIMARY KEY, title varchar(120) NOT NULL,
+                body varchar(2000) NOT NULL, created_by varchar(24) NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+        """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.admin_settings (
+                key varchar(64) PRIMARY KEY, value jsonb NOT NULL,
+                updated_by varchar(24) NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
             )
         """)
         await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT 'login'")
@@ -258,12 +272,15 @@ async def login(body: LoginBody, request: Request, response: Response):
     username = body.username.strip().lower()
     await _rate_limit(request, username)
     user = await _db().fetchrow(
-        "SELECT id, username, password_hash, role FROM delux_auth.users WHERE username=$1",
+        "SELECT id, username, password_hash, role, is_active FROM delux_auth.users WHERE username=$1",
         username,
     )
     if not user or not password_hasher.verify(body.password, user["password_hash"]):
         await _record_attempt(request, username, False)
         raise HTTPException(status_code=401, detail="Kullanıcı adı veya parola hatalı.")
+    if not user["is_active"]:
+        await _record_attempt(request, username, False)
+        raise HTTPException(status_code=403, detail="Bu hesap devre dışı bırakılmış.")
     if user["role"] != body.access_type:
         await _record_attempt(request, username, False)
         raise HTTPException(status_code=403, detail="Bu hesap seçilen giriş türüne yetkili değil.")
@@ -293,6 +310,7 @@ async def admin_users(user: asyncpg.Record = Depends(current_user)):
                 "username": row["username"],
                 "role": row["role"],
                 "created_at": row["created_at"].isoformat(),
+                "is_active": row["is_active"],
             }
             for row in rows
         ]
@@ -321,6 +339,8 @@ async def update_user_role(
     )
     if not target:
         raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+    if target["username"] == "owner":
+        raise HTTPException(status_code=403, detail="Owner hesabının rolü değiştirilemez.")
     if target["role"] == "admin" and body.role != "admin":
         admins = await _db().fetchval(
             "SELECT count(*) FROM delux_auth.users WHERE role='admin'"
@@ -342,6 +362,126 @@ async def update_user_role(
             "role": updated["role"],
         },
     }
+
+
+def _require_owner(user: asyncpg.Record) -> None:
+    if not user or user["role"] != "admin" or user["username"] != "owner":
+        raise HTTPException(status_code=403, detail="Bu işlem yalnızca Owner hesabına açıktır.")
+
+
+@router.get("/admin/overview")
+async def admin_overview(user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    db = _db()
+    row = await db.fetchrow("""
+        SELECT count(*) AS total, count(*) FILTER (WHERE is_active) AS active,
+               count(*) FILTER (WHERE created_at > now() - interval '24 hours') AS new_24h
+        FROM delux_auth.users
+    """)
+    failed = await db.fetchval("""
+        SELECT count(*) FROM delux_auth.auth_attempts
+        WHERE success=false AND created_at > now() - interval '24 hours'
+    """)
+    return {"users_total": row["total"], "users_active": row["active"],
+            "users_new_24h": row["new_24h"], "failed_logins_24h": failed,
+            "database": "online"}
+
+
+@router.get("/admin/activity")
+async def admin_activity(user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    rows = await _db().fetch("""
+        SELECT username, action, success, created_at FROM delux_auth.auth_attempts
+        ORDER BY created_at DESC LIMIT 100
+    """)
+    return {"items": [{"username": r["username"], "action": r["action"],
+        "success": r["success"], "created_at": r["created_at"].isoformat()} for r in rows]}
+
+
+@router.patch("/admin/users/{target_id}/status")
+async def update_user_status(target_id: str, request: Request,
+    user: asyncpg.Record = Depends(current_user)):
+    _check_origin(request)
+    _require_owner(user)
+    try:
+        parsed_id = UUID(target_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Geçersiz kullanıcı kimliği.") from None
+    body = await request.json()
+    active = body.get("is_active")
+    if not isinstance(active, bool):
+        raise HTTPException(status_code=400, detail="is_active boolean olmalı.")
+    target = await _db().fetchrow("SELECT id, username FROM delux_auth.users WHERE id=$1", parsed_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+    if target["username"] == "owner" or parsed_id == user["id"]:
+        raise HTTPException(status_code=403, detail="Owner hesabı devre dışı bırakılamaz.")
+    await _db().execute("UPDATE delux_auth.users SET is_active=$2 WHERE id=$1", parsed_id, active)
+    return {"ok": True, "user": {"id": str(parsed_id), "is_active": active}}
+
+
+@router.get("/admin/announcements")
+async def list_admin_announcements(user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    rows = await _db().fetch("""
+        SELECT id, title, body, created_by, created_at
+        FROM delux_auth.admin_announcements ORDER BY created_at DESC LIMIT 50
+    """)
+    return {"items": [{"id": r["id"], "title": r["title"], "body": r["body"],
+        "created_by": r["created_by"], "created_at": r["created_at"].isoformat()} for r in rows]}
+
+
+@router.post("/admin/announcements")
+async def create_admin_announcement(request: Request, user: asyncpg.Record = Depends(current_user)):
+    _check_origin(request)
+    _require_owner(user)
+    body = await request.json()
+    title = str(body.get("title", "")).strip()
+    message = str(body.get("body", "")).strip()
+    if not title or len(title) > 120 or not message or len(message) > 2000:
+        raise HTTPException(status_code=400, detail="Başlık ve mesaj gerekli; sınırlar 120/2000 karakter.")
+    row = await _db().fetchrow("""
+        INSERT INTO delux_auth.admin_announcements(title, body, created_by)
+        VALUES($1,$2,$3) RETURNING id, title, body, created_by, created_at
+    """, title, message, user["username"])
+    return {"ok": True, "item": {"id": row["id"], "title": row["title"],
+        "body": row["body"], "created_by": row["created_by"],
+        "created_at": row["created_at"].isoformat()}}
+
+
+@router.delete("/admin/announcements/{announcement_id}")
+async def delete_admin_announcement(announcement_id: int, request: Request,
+    user: asyncpg.Record = Depends(current_user)):
+    _check_origin(request)
+    _require_owner(user)
+    result = await _db().execute("DELETE FROM delux_auth.admin_announcements WHERE id=$1", announcement_id)
+    if result.endswith("0"):
+        raise HTTPException(status_code=404, detail="Duyuru bulunamadı.")
+    return {"ok": True}
+
+
+@router.get("/admin/settings")
+async def get_admin_settings(user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    row = await _db().fetchrow("SELECT value FROM delux_auth.admin_settings WHERE key='maintenance'")
+    return {"maintenance": bool(row["value"].get("enabled", False)) if row else False}
+
+
+@router.put("/admin/settings/maintenance")
+async def set_maintenance(request: Request, user: asyncpg.Record = Depends(current_user)):
+    _check_origin(request)
+    _require_owner(user)
+    body = await request.json()
+    enabled = body.get("enabled")
+    if not isinstance(enabled, bool):
+        raise HTTPException(status_code=400, detail="enabled boolean olmalı.")
+    await _db().execute("""
+        INSERT INTO delux_auth.admin_settings(key, value, updated_by)
+        VALUES('maintenance', $1::jsonb, $2)
+        ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,
+        updated_by=EXCLUDED.updated_by, updated_at=now()
+    """, json.dumps({"enabled": enabled}), user["username"])
+    return {"ok": True, "maintenance": enabled}
 
 
 @router.post("/logout")
