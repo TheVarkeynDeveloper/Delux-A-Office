@@ -387,3 +387,7 @@
 @media(prefers-reduced-motion:reduce){
   .proxy-v2-icon-spin{animation:none!important}
 }
+
+.proxy-empty-retry{margin-top:8px;padding:10px 14px;border:1px solid #ff9b4b99;border-radius:8px;background:linear-gradient(135deg,#70320f,#351a0d);color:#ffe0bd;font:9px 'DM Mono',monospace;letter-spacing:.8px;box-shadow:0 0 18px #ff742522;transition:border-color .2s,box-shadow .2s,transform .2s}
+.proxy-empty-retry:hover{transform:translateY(-1px);border-color:#ffd09a;box-shadow:0 0 22px #ff742255}
+.proxy-v2-filters button:disabled{opacity:.35;cursor:not-allowed;filter:saturate(.4)}
