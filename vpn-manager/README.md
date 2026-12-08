@@ -12,7 +12,7 @@ Delux'un web arayüzü ve API'si Render'da kalır. VPN tüneli ise UDP 51820 kab
 
 1. Bir yetişkin hesap sahibi, bulut sağlayıcısının şartlarına uygun şekilde ücretsiz VM hesabını ve Ubuntu VM'yi hazırlar. Hesap açılışı telefon/ödeme doğrulaması isteyebilir; yaş veya kimlik doğrulaması atlatılmamalıdır.
 2. VM için genel IPv4 adresi atanır. Bulut güvenlik duvarında yalnızca gerekli girişler açılır: UDP 51820 (WireGuard), TCP 80 ve 443 (HTTPS sertifikası ve yönetim API'si), SSH ise yalnızca yönetici IP adresinden.
-3. Bu depoyu VM'ye alıp kurulum betiğini çalıştır:
+3. Ücretsiz bir DNS adı oluştur; A kaydı VM'nin genel IPv4 adresini göstermeli. Bu depoyu VM'ye alıp kurulum betiğini çalıştır. Alan adını betiğe verdiğinde Caddy ve HTTPS reverse proxy otomatik kurulur:
 
 ```bash
 git clone -b hfm-foundation https://github.com/TheVarkeynDeveloper/Delux-A-Office.git
@@ -20,15 +20,15 @@ cd Delux-A-Office
 sudo VPN_MANAGER_DOMAIN=vpn-manager.senin-ucretsiz-alan-adin.example ./vpn-manager/install-ubuntu.sh
 ```
 
-4. Ücretsiz bir DNS adı sağlayıcısında alan adı oluştur ve A kaydını VM'nin genel IPv4 adresine yönlendir. Sunucuda Caddy kurulu olmalı. `vpn-manager/Caddyfile.example` örneğini kendi alan adına göre düzenleyip `/etc/caddy/Caddyfile` içine yerleştir, ardından:
+4. Kurulumdan sonra servisleri kontrol et:
 
 ```bash
-sudo systemctl reload caddy
+sudo systemctl status caddy
 sudo systemctl status delux-vpn-manager
 sudo systemctl status wg-quick@wg0
 ```
 
-Caddy, alan adı ve TCP 80/443 erişimi doğruysa HTTPS sertifikasını otomatik alır. Yönetim API'si yalnızca `127.0.0.1:8765` üzerinde dinler; bu portu internete açma.
+Caddy, alan adı DNS kaydı ve TCP 80/443 erişimi doğruysa HTTPS sertifikasını otomatik alır. Yönetim API'si yalnızca `127.0.0.1:8765` üzerinde dinler; bu portu internete açma.
 
 5. Render Dashboard'da `deluxhacktools-api` servisine şu iki ortam değişkenini ekle:
    - `DELUX_VPN_MANAGER_URL` = `https://vpn-manager.senin-ucretsiz-alan-adin.example`
