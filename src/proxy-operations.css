@@ -128,3 +128,173 @@
 .proxy-summary-footer{font-size:8px}
 @media(max-width:760px){.proxy-protocol-summary-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:480px){.proxy-protocol-summary-grid{grid-template-columns:1fr;padding:12px}.proxy-protocol-summary-card{padding:13px}}
+
+
+/* DELUX ORANGE NEON ATMOSPHERE */
+.proxy-page{
+  --proxy-orange:#ff8b2b;
+  --proxy-gold:#ffd09a;
+  --proxy-hot:#ff5a1f;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:12px 10px 24px;
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse at 8% 12%,#ff70151a 0,transparent 34%),
+    radial-gradient(ellipse at 93% 48%,#ff8b2917 0,transparent 38%),
+    linear-gradient(145deg,#090d12 0%,#0c1118 48%,#100d0b 100%);
+}
+.proxy-page:before,
+.proxy-page:after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  inset:-35%;
+  border-radius:50%;
+}
+.proxy-page:before{
+  background:
+    radial-gradient(ellipse at 22% 34%,#ff6a1b35 0,transparent 17%),
+    radial-gradient(ellipse at 76% 25%,#ff9d3330 0,transparent 19%),
+    radial-gradient(ellipse at 66% 78%,#ff4b1628 0,transparent 21%),
+    radial-gradient(ellipse at 12% 84%,#ff9e3b20 0,transparent 16%);
+  filter:blur(34px);
+  animation:proxy-orange-drift 16s ease-in-out infinite alternate;
+}
+.proxy-page:after{
+  inset:-10%;
+  border-radius:0;
+  opacity:.23;
+  background:
+    linear-gradient(115deg,transparent 0 18%,#ff8b2b12 18.2%,transparent 18.7% 49%,#ff6a1b10 49.2%,transparent 49.7%),
+    repeating-linear-gradient(0deg,transparent 0 52px,#ff9a3410 53px,transparent 54px),
+    repeating-linear-gradient(90deg,transparent 0 52px,#ff9a340c 53px,transparent 54px);
+  mask-image:linear-gradient(180deg,#000,transparent 90%);
+  animation:proxy-grid-glide 28s linear infinite;
+}
+.proxy-ambient-one{
+  width:340px;height:300px;right:-40px;top:90px;
+  background:#ff721d;opacity:.22;filter:blur(70px);
+  animation:proxy-orb-one 12s ease-in-out infinite alternate;
+}
+.proxy-ambient-two{
+  width:380px;height:300px;left:-80px;top:520px;
+  background:#ff4f18;opacity:.15;filter:blur(76px);
+  animation:proxy-orb-two 15s ease-in-out infinite alternate;
+}
+.proxy-heading h1{
+  text-shadow:0 0 12px #ff8b2b30,0 0 34px #ff641b20;
+}
+.proxy-heading h1 em{
+  color:#ffad64;
+  text-shadow:0 0 8px #ff8b2b88,0 0 25px #ff5b1f66,0 0 48px #ff5b1f29;
+}
+.proxy-eyebrow{color:#ffc18a}
+.proxy-hero{
+  border-color:#ff9a494f;
+  background:
+    radial-gradient(ellipse at 84% 0%,#ff6b253b,transparent 48%),
+    radial-gradient(ellipse at 7% 100%,#ff9a2919,transparent 40%),
+    linear-gradient(115deg,#24140e,#17130f 54%,#0d151d);
+  box-shadow:inset 0 1px #ffffff18,0 12px 36px #0006,0 0 26px #ff74151a;
+}
+.proxy-hero:after{
+  content:"";
+  position:absolute;
+  top:0;left:-45%;
+  width:35%;height:1px;
+  background:linear-gradient(90deg,transparent,#ffb46d,transparent);
+  box-shadow:0 0 22px 4px #ff762b77;
+  animation:proxy-light-sweep 7s ease-in-out infinite;
+}
+.proxy-hero-grid{
+  opacity:.24;
+  background-image:linear-gradient(#ffae5c18 1px,transparent 1px),linear-gradient(90deg,#ffae5c18 1px,transparent 1px);
+}
+.proxy-hero h2 em{color:#ffb36b;text-shadow:0 0 17px #ff7a2c55}
+.proxy-hero-kicker,.proxy-hero-kicker svg{color:#ffb36b}
+.proxy-refresh{
+  border-color:#ff9b4e88;
+  background:linear-gradient(135deg,#71350e,#351b0d 65%,#21150f);
+  color:#ffe0bc;
+  box-shadow:inset 0 1px #ffffff25,0 6px 22px #0005,0 0 18px #ff782d2d;
+}
+.proxy-refresh:hover:not(:disabled){
+  border-color:#ffc17f;
+  background:linear-gradient(135deg,#8e450f,#45220d 65%,#28170d);
+  box-shadow:0 0 28px #ff7c2d55,0 8px 25px #0005;
+}
+.proxy-summary article{
+  border-color:#ff9b4e25;
+  background:linear-gradient(145deg,#211a15,#10151b 72%);
+  box-shadow:inset 0 1px #ffffff10,0 8px 22px #0003,0 0 16px #ff782d0a;
+}
+.proxy-summary article:after{background:linear-gradient(180deg,#ffd08a,#ff6c24);box-shadow:0 0 12px #ff762c66}
+.proxy-summary article>svg{color:#ffb36d;filter:drop-shadow(0 0 6px #ff8b2b45)}
+.proxy-summary-latency:after{background:#ffad5c!important}
+.proxy-summary-latency>svg{color:#ffc17d!important}
+.proxy-integrity-note{
+  border-color:#ff98433f;
+  background:linear-gradient(100deg,#5a2b111e,#17130f 65%,#121a21);
+  color:#ffc18a;
+  box-shadow:inset 0 0 20px #ff792c08;
+}
+.proxy-integrity-note>svg,.proxy-integrity-note b{color:#ffc18a}
+.proxy-integrity-note p{color:#b7a18d}
+.proxy-search{border-color:#714b30;background:#100f0e;color:#ffb36d}
+.proxy-search:focus-within{border-color:#ffad63;box-shadow:0 0 0 3px #ff8b2b20,0 0 18px #ff762d16}
+.proxy-search input{color:#fff3e6}
+.proxy-filter select{border-color:#65452f;background:#100f0e}
+.proxy-filter select:focus{border-color:#ffad63;box-shadow:0 0 0 3px #ff8b2b20}
+.proxy-result-count{color:#ffb36d}
+.proxy-list-panel{
+  border-color:#ff9b4e3d;
+  background:linear-gradient(145deg,#17130f,#10151b 70%);
+  box-shadow:0 14px 36px #0005,inset 0 1px #ffffff0c,0 0 25px #ff792d0d;
+}
+.proxy-list-head{
+  border-bottom-color:#ff9a3926;
+  background:linear-gradient(90deg,#ff8b2b1d,transparent 74%);
+}
+.proxy-list-head>div>span{color:#ffb36d}
+.proxy-page-count{border-color:#ff9b4e55;color:#ffc18a;background:#ff82200d}
+.proxy-table th{color:#c0a084;background:#ff85200a}
+.proxy-table tbody tr:hover{background:#ff8c2b10}
+.proxy-state{color:#ffb36d}
+.proxy-state button{border-color:#ff9d4e88;background:linear-gradient(135deg,#70330e,#32180b);color:#ffdbb3;box-shadow:0 0 16px #ff782d20}
+.proxy-state button:hover{border-color:#ffc17f;box-shadow:0 0 20px #ff782d42}
+.proxy-protocol-summary-card{
+  border-color:#ff98402c;
+  background:linear-gradient(145deg,#241a13,#11171e 78%);
+  box-shadow:inset 0 1px #ffffff10,0 8px 22px #0003;
+}
+.proxy-protocol-summary-top{color:#c6a17f}
+.proxy-protocol-summary-card>b{color:#fff0df}
+.proxy-protocol-summary-latency{color:#8fe7b7}
+.proxy-protocol-summary-track{background:#40332a}
+.proxy-protocol-summary-track i{background:linear-gradient(90deg,#ff6b22,#ffbd70);box-shadow:0 0 12px #ff8b2b66}
+.proxy-pagination{border-top-color:#ff9a3924}
+.proxy-pagination button{border-color:#66462f;background:#17130f;color:#f0d4b8}
+.proxy-pagination button:hover:not(:disabled){border-color:#ffad63;color:#ffd3a2;box-shadow:0 0 14px #ff782d20}
+.proxy-footer{color:#a48c76}
+.proxy-footer i{background:#67e8a6;box-shadow:0 0 9px #58e5a1}
+.proxy-refresh-limit{border-color:#ffab5b5a;background:#6a35131e;color:#ffd09a}
+.proxy-error{box-shadow:0 0 14px #ff454514}
+@keyframes proxy-orange-drift{
+  0%{transform:translate3d(-2%,0,0) rotate(0deg) scale(1)}
+  50%{transform:translate3d(2%,3%,0) rotate(8deg) scale(1.08)}
+  100%{transform:translate3d(-1%,5%,0) rotate(-5deg) scale(.96)}
+}
+@keyframes proxy-grid-glide{from{transform:translate3d(0,0,0)}to{transform:translate3d(52px,52px,0)}}
+@keyframes proxy-orb-one{from{transform:translate3d(0,0,0) scale(.9);opacity:.14}to{transform:translate3d(-55px,65px,0) scale(1.18);opacity:.25}}
+@keyframes proxy-orb-two{from{transform:translate3d(0,0,0) scale(1);opacity:.11}to{transform:translate3d(75px,-45px,0) scale(1.2);opacity:.21}}
+@keyframes proxy-light-sweep{0%,10%{left:-45%;opacity:0}30%{opacity:1}65%,100%{left:115%;opacity:0}}
+@media(max-width:650px){
+  .proxy-page{padding:8px 0 18px;border-radius:12px}
+  .proxy-hero:after{animation-duration:9s}
+}
+@media(prefers-reduced-motion:reduce){
+  .proxy-page:before,.proxy-page:after,.proxy-ambient-one,.proxy-ambient-two,.proxy-hero:after{animation:none!important}
+}
