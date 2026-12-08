@@ -477,10 +477,14 @@ async def _refresh_directory_snapshot() -> None:
                                 raise RuntimeError(f"Upstream HTTP {response.status}")
                             if response.content_length and response.content_length > MAX_DIRECTORY_BYTES:
                                 raise RuntimeError("Upstream snapshot exceeds the size limit")
-                            candidate_body = await response.content.read(MAX_DIRECTORY_BYTES + 1)
-                            if len(candidate_body) > MAX_DIRECTORY_BYTES:
-                                raise RuntimeError("Upstream snapshot exceeds the size limit")
-                            body = candidate_body
+                            chunks = []
+                            total_bytes = 0
+                            async for chunk in response.content.iter_chunked(128 * 1024):
+                                total_bytes += len(chunk)
+                                if total_bytes > MAX_DIRECTORY_BYTES:
+                                    raise RuntimeError("Upstream snapshot exceeds the size limit")
+                                chunks.append(chunk)
+                            body = b"".join(chunks)
                             break
                     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as upstream_error:
                         last_upstream_error = upstream_error
@@ -524,6 +528,8 @@ async def _get_directory_snapshot() -> dict:
             not bool(_DIRECTORY_CACHE.get("refresh_attempted", False))
             or age >= DIRECTORY_CACHE_TTL_SECONDS
         )
+        if age >= DIRECTORY_CACHE_TTL_SECONDS:
+            _DIRECTORY_CACHE["stale"] = True
         if refresh_due and (
             _DIRECTORY_REFRESH_TASK is None or _DIRECTORY_REFRESH_TASK.done()
         ):
