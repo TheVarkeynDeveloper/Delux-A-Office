@@ -5365,21 +5365,14 @@ html[data-theme="light"] .footer{
 }
 html[data-theme="light"] .footer i{color:#7c3aed!important}
 
-/* Shared surfaces: cards, editors, panels, results, lists and forms */
+/* Light mode: target actual cards only; do not flatten panels, rows, previews or full-page content. */
 html[data-theme="light"] :is(
-  [class*="-card"],[class*="-panel"],[class*="-shell"],[class*="-preview"],
-  [class*="-form"],[class*="-list"],[class*="-table"],[class*="-row"],
-  [class*="-item"],[class*="-tile"],[class*="-box"],[class*="-workspace"],
-  [class*="-section"],[class*="-content"],[class*="-result"],[class*="-stat"],
-  [class*="-metric"],[class*="-info"],[class*="-file"],[class*="-thread"],
-  [class*="-message"],[class*="-notice"],[class*="-warning"],[class*="-storage"],
-  [class*="-feature"],[class*="-ticket"],[class*="-notification"],[class*="-compose"]
-){
+  [class*="-card"]:not([class*="game-"]):not([class*="anon-"])
+) {
   color:#293548!important;
-  background-color:#ffffff!important;
-  background-image:none!important;
+  background:#ffffff!important;
   border-color:#e2e8f0!important;
-  box-shadow:0 5px 20px rgba(31,41,55,.045)!important;
+  box-shadow:0 5px 18px rgba(31,41,55,.045)!important;
 }
 html[data-theme="light"] :is(h1,h2,h3,h4,h5,b,strong,label,th){
   color:#202b3c!important;
@@ -5785,4 +5778,306 @@ html[data-theme="light"] .topbar .theme-toggle:hover{
   .topbar .api-indicator{display:none}
   .topbar .theme-toggle-label:after{content:""}
   .topbar .theme-toggle{padding:5px 7px}
+}
+
+
+/* DELUX LIGHT MODE REFINEMENT — consistent surfaces and warm brand accent */
+html[data-theme="light"] {
+  color-scheme:light;
+  --green:#e87924;
+  --violet:#e87924;
+  --muted:#687487;
+  --line:#e5e8ee;
+  --panel:#ffffff;
+  --panel2:#fff8f1;
+  background:#f7f8fa;
+}
+html[data-theme="light"] body,
+html[data-theme="light"] #root {
+  color:#263244!important;
+  background:
+    radial-gradient(ellipse at 88% 0%,rgba(249,115,22,.055),transparent 34%),
+    radial-gradient(ellipse at 4% 74%,rgba(249,115,22,.025),transparent 32%),
+    #f7f8fa!important;
+}
+html[data-theme="light"] .sidebar {
+  background:linear-gradient(180deg,#ffffff 0%,#fffaf5 100%)!important;
+  border-color:#e7e9ee!important;
+}
+html[data-theme="light"] .brand em,
+html[data-theme="light"] .hero-copy h1 i,
+html[data-theme="light"] .page-heading h1 i,
+html[data-theme="light"] .mini-shield,
+html[data-theme="light"] .side-version span,
+html[data-theme="light"] .footer i {
+  color:#e87924!important;
+}
+html[data-theme="light"] .nav-link:hover,
+html[data-theme="light"] .nav-link.nav-active {
+  color:#b95713!important;
+  background:#fff1e5!important;
+  box-shadow:inset 3px 0 #f28a3a!important;
+}
+html[data-theme="light"] .nav-link.nav-game-create,
+html[data-theme="light"] .nav-link.nav-game-create:hover,
+html[data-theme="light"] .nav-link.nav-game-create.nav-active {
+  color:#087f8c!important;
+  background:#e8fbfd!important;
+  box-shadow:inset 3px 0 #22c5d5!important;
+}
+html[data-theme="light"] .hero-panel,
+html[data-theme="light"] .home-hero,
+html[data-theme="light"] .ip-address-hero,
+html[data-theme="light"] .python-analyzer-hero,
+html[data-theme="light"] .username-hero {
+  background:linear-gradient(118deg,#ffffff 0%,#fffaf5 60%,#fff3e8 100%)!important;
+  border-color:#f0dfcf!important;
+}
+html[data-theme="light"] .hero-core,
+html[data-theme="light"] .hero-chip,
+html[data-theme="light"] .tool-icon,
+html[data-theme="light"] .work-icon,
+html[data-theme="light"] .site-audit-emblem,
+html[data-theme="light"] .ip-lookup-emblem,
+html[data-theme="light"] .python-analyzer-orb,
+html[data-theme="light"] .username-hero-orb,
+html[data-theme="light"] .home-nav-icon,
+html[data-theme="light"] .home-status-card {
+  color:#c7651b!important;
+  background:#fff1e5!important;
+  border-color:#f2d5bd!important;
+}
+html[data-theme="light"] .orbit,
+html[data-theme="light"] .orbit-two {
+  border-color:#f0c7a4!important;
+}
+html[data-theme="light"] .metric-label svg,
+html[data-theme="light"] .link-btn,
+html[data-theme="light"] .open-label,
+html[data-theme="light"] .about-status {
+  color:#c7651b!important;
+}
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .auth-submit,
+html[data-theme="light"] .entry-login-submit,
+html[data-theme="light"] .session-retry {
+  color:#ffffff!important;
+  background:linear-gradient(105deg,#f28a35,#e56719)!important;
+  border-color:#e67c2e!important;
+  box-shadow:0 5px 16px rgba(220,106,30,.18)!important;
+}
+html[data-theme="light"] input:focus,
+html[data-theme="light"] textarea:focus,
+html[data-theme="light"] select:focus {
+  outline-color:#f0a365!important;
+  border-color:#e99a5a!important;
+}
+
+/* GAME CREATE: convert its editor panels to light surfaces, keep the playable viewport dark. */
+html[data-theme="light"] .game-lab {
+  color:#273449!important;
+}
+html[data-theme="light"] .game-boot-screen {
+  color:#243044!important;
+  background:radial-gradient(ellipse at 50% 40%,#fff1e5,#f7f8fb 68%)!important;
+}
+html[data-theme="light"] .game-boot-screen h1 {
+  color:#1f2937!important;
+  text-shadow:none!important;
+}
+html[data-theme="light"] .game-boot-screen h1 em,
+html[data-theme="light"] .game-boot-kicker,
+html[data-theme="light"] .game-boot-percent small {
+  color:#0897a7!important;
+  text-shadow:none!important;
+}
+html[data-theme="light"] .game-boot-screen p,
+html[data-theme="light"] .game-boot-footer {
+  color:#69778a!important;
+}
+html[data-theme="light"] .game-boot-track {
+  background:#e5eaf0!important;
+}
+html[data-theme="light"] .game-lab-hero {
+  background:radial-gradient(ellipse at 82% 40%,rgba(8,151,167,.07),transparent 38%),linear-gradient(112deg,#ffffff,#f7fbfc 65%,#fff8f1)!important;
+  border-color:#dce8eb!important;
+  box-shadow:0 12px 32px rgba(25,54,64,.07)!important;
+}
+html[data-theme="light"] .game-lab-hero h1 {
+  color:#1f2937!important;
+  text-shadow:none!important;
+}
+html[data-theme="light"] .game-lab-hero h1 em,
+html[data-theme="light"] .game-lab-eyebrow,
+html[data-theme="light"] .game-lab-hero-tags svg,
+html[data-theme="light"] .game-lab-hero-emblem span {
+  color:#078c9b!important;
+  text-shadow:none!important;
+}
+html[data-theme="light"] .game-lab-hero p,
+html[data-theme="light"] .game-lab-toolbar-left,
+html[data-theme="light"] .game-lab-toolbar-version {
+  color:#68778a!important;
+}
+html[data-theme="light"] .game-lab-hero-tags span {
+  color:#475569!important;
+  background:#ffffff!important;
+  border-color:#e1e8ee!important;
+}
+html[data-theme="light"] .game-lab-hero-emblem div,
+html[data-theme="light"] .game-panel-icon,
+html[data-theme="light"] .game-project-mini {
+  color:#078c9b!important;
+  background:#e8f8fa!important;
+  border-color:#bfe7eb!important;
+  box-shadow:none!important;
+}
+html[data-theme="light"] .game-builder-panel,
+html[data-theme="light"] .game-stage-panel {
+  color:#273449!important;
+  background:#ffffff!important;
+  border-color:#e2e8ef!important;
+  box-shadow:0 8px 24px rgba(31,41,55,.05)!important;
+}
+html[data-theme="light"] .game-panel-title {
+  border-color:#e5eaf0!important;
+}
+html[data-theme="light"] .game-panel-title b,
+html[data-theme="light"] .game-field-label,
+html[data-theme="light"] .game-template-card b {
+  color:#263449!important;
+}
+html[data-theme="light"] .game-panel-title small,
+html[data-theme="light"] .game-panel-step,
+html[data-theme="light"] .game-field-label span,
+html[data-theme="light"] .game-template-number,
+html[data-theme="light"] .game-template-card small,
+html[data-theme="light"] .game-project-empty small,
+html[data-theme="light"] .game-project-open small {
+  color:#718096!important;
+}
+html[data-theme="light"] .game-prompt-input {
+  color:#263449!important;
+  background:#fbfcfe!important;
+  border-color:#d9e1e9!important;
+}
+html[data-theme="light"] .game-prompt-input::placeholder {
+  color:#8a96a7!important;
+}
+html[data-theme="light"] .game-template-card,
+html[data-theme="light"] .game-project-row {
+  color:#263449!important;
+  background:linear-gradient(145deg,#ffffff,#f8fafc)!important;
+  border-color:#e1e7ee!important;
+}
+html[data-theme="light"] .game-template-card:hover {
+  border-color:#8bd2d8!important;
+  box-shadow:0 7px 18px rgba(8,151,167,.09)!important;
+}
+html[data-theme="light"] .game-template-card i,
+html[data-theme="light"] .game-template-platformer i,
+html[data-theme="light"] .game-template-topdown i,
+html[data-theme="light"] .game-template-breakout i {
+  color:#078c9b!important;
+}
+html[data-theme="light"] .game-divider {
+  color:#758196!important;
+}
+html[data-theme="light"] .game-divider:before,
+html[data-theme="light"] .game-divider:after {
+  background:#e4e9ef!important;
+}
+html[data-theme="light"] .game-project-drawer {
+  background:linear-gradient(145deg,#ffffff,#f8fafc)!important;
+  border-color:#dce7ed!important;
+  box-shadow:0 10px 28px rgba(31,41,55,.06)!important;
+}
+html[data-theme="light"] .game-project-drawer-head b {
+  color:#078c9b!important;
+}
+html[data-theme="light"] .game-project-open {
+  color:#263449!important;
+}
+html[data-theme="light"] .game-project-delete,
+html[data-theme="light"] .game-lab-ghost-btn {
+  color:#526174!important;
+  background:#f8fafc!important;
+  border-color:#dce4ec!important;
+}
+html[data-theme="light"] .game-lab-ghost-btn svg {
+  color:#078c9b!important;
+}
+html[data-theme="light"] .game-ai-status-card {
+  background:#f8fafc!important;
+  border-color:#e2e8ef!important;
+}
+html[data-theme="light"] .game-ai-status-card b {
+  color:#334155!important;
+}
+html[data-theme="light"] .game-ai-status-card small,
+html[data-theme="light"] .game-builder-foot {
+  color:#718096!important;
+}
+html[data-theme="light"] .game-builder-foot {
+  border-color:#e5eaf0!important;
+}
+html[data-theme="light"] .game-empty-stage,
+html[data-theme="light"] .game-generation-screen {
+  color:#263449!important;
+  background:radial-gradient(ellipse at 50% 45%,rgba(8,151,167,.07),transparent 55%),linear-gradient(145deg,#ffffff,#f6f8fb)!important;
+}
+html[data-theme="light"] .game-empty-stage h2,
+html[data-theme="light"] .game-generation-screen h2,
+html[data-theme="light"] .game-empty-mark,
+html[data-theme="light"] .game-generation-kicker {
+  color:#253449!important;
+  text-shadow:none!important;
+}
+html[data-theme="light"] .game-empty-stage p,
+html[data-theme="light"] .game-generation-screen p,
+html[data-theme="light"] .game-empty-bottom,
+html[data-theme="light"] .game-generation-progress-label {
+  color:#68778a!important;
+}
+html[data-theme="light"] .game-empty-kicker,
+html[data-theme="light"] .game-generation-kicker,
+html[data-theme="light"] .game-stage-overline {
+  color:#078c9b!important;
+}
+html[data-theme="light"] .game-empty-backdrop {
+  opacity:.13!important;
+}
+html[data-theme="light"] .game-empty-feature-row {
+  color:#526174!important;
+  background:#ffffff!important;
+  border-color:#e2e8ef!important;
+}
+html[data-theme="light"] .game-generation-track {
+  background:#e4eaf0!important;
+}
+html[data-theme="light"] .game-generation-steps {
+  color:#718096!important;
+}
+html[data-theme="light"] .game-stage-header,
+html[data-theme="light"] .game-stage-footer,
+html[data-theme="light"] .game-canvas-topline {
+  color:#536277!important;
+  background:#ffffff!important;
+  border-color:#e5eaf0!important;
+}
+/* Preserve the deliberately dark game viewport and its in-game overlays. */
+html[data-theme="light"] .game-canvas-wrap,
+html[data-theme="light"] .game-canvas,
+html[data-theme="light"] .game-generated-frame,
+html[data-theme="light"] .game-result-overlay,
+html[data-theme="light"] .game-pause-overlay {
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="light"] body,
+  html[data-theme="light"] .sidebar,
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .page-content {
+    transition:background-color .18s ease,color .18s ease,border-color .18s ease;
+  }
 }
