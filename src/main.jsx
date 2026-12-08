@@ -55,12 +55,9 @@ function readAppRoute() {
   const params = new URLSearchParams(rawQuery);
   const requestedTool = page === "tools" ? params.get("tool") || "" : "";
   const selected = TOOLS.some(tool => tool.id === requestedTool) ? requestedTool : "";
-  const simplePages = new Set([
-    "home", "anonymous-chat", "game-create", "tools", "telegram-bots", "vpn",
-    "local", "database", "about", "admin", "developer"
-  ]);
-  const workspacePage = Object.prototype.hasOwnProperty.call(WORKSPACE_SECTIONS, page) || page.startsWith("vip-");
-  if (!simplePages.has(page) && !workspacePage) return { page: "home", selected: "" };
+  // Keep valid section slugs routeable so newly added workspace pages
+  // inherit refresh/back/forward support without editing a central whitelist.
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(page)) return { page: "home", selected: "" };
   return { page, selected };
 }
 
