@@ -196,7 +196,7 @@ export default function ProxyOperations() {
                   <span><small>OKUNAN</small><strong>{Number(source.fetched_count || 0).toLocaleString("tr-TR")}</strong></span>
                   <span><small>EŞLEŞEN</small><strong>{Number(source.accepted_count || 0).toLocaleString("tr-TR")}</strong></span>
                 </div>
-                <small className="proxy-source-updated">YAYIN BİLGİSİ · {formatTime(source.published_at)}</small>
+                <small className="proxy-source-updated">VERİ ALIMI · {formatTime(source.published_at || snapshot?.generated_at)}</small>
               </article>
             ))}
           </div>
@@ -276,7 +276,7 @@ export default function ProxyOperations() {
                     </div></td>
                     <td><span className={"proxy-node-state " + (node.status === "source_checked" ? "up" : "down")}><i/>{statusLabel(node.status)}</span></td>
                     <td><b className={"proxy-node-ms " + (node.latency_ms != null ? "up" : "down")}>{formatLatency(node.latency_ms)}</b></td>
-                    <td><span className="proxy-node-time">{formatTime(node.checked_at || snapshot?.generated_at)}</span></td>
+                    <td><span className="proxy-node-time">{formatTime(node.checked_at)}</span></td>
                   </tr>
                 ))}
               </tbody>
