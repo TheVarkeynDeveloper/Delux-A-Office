@@ -214,6 +214,17 @@ async def init_auth() -> None:
                 updated_by varchar(24) NOT NULL, updated_at timestamptz NOT NULL DEFAULT now()
             )
         """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.admin_audit_log (
+                id bigserial PRIMARY KEY,
+                actor varchar(24) NOT NULL,
+                action varchar(64) NOT NULL,
+                target_username varchar(24),
+                details jsonb NOT NULL DEFAULT '{}'::jsonb,
+                created_at timestamptz NOT NULL DEFAULT now()
+            )
+        """)
+        await conn.execute("CREATE INDEX IF NOT EXISTS admin_audit_created_idx ON delux_auth.admin_audit_log(created_at DESC)")
         await conn.execute("ALTER TABLE delux_auth.auth_attempts ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT 'login'")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_created_idx ON delux_auth.auth_attempts(created_at)")
         await conn.execute("CREATE INDEX IF NOT EXISTS auth_attempts_username_idx ON delux_auth.auth_attempts(username, created_at)")
@@ -355,6 +366,7 @@ async def update_user_role(
            RETURNING id, username, role""",
         parsed_id, body.role,
     )
+    await _audit(user["username"], "user.role_changed", updated["username"], {"role": updated["role"]})
     return {
         "ok": True,
         "user": {
@@ -368,6 +380,14 @@ async def update_user_role(
 def _require_owner(user: asyncpg.Record) -> None:
     if not user or user["role"] != "admin" or user["username"] != "owner":
         raise HTTPException(status_code=403, detail="Bu işlem yalnızca Owner hesabına açıktır.")
+
+
+async def _audit(actor: str, action: str, target: str | None = None, details: dict | None = None) -> None:
+    await _db().execute(
+        """INSERT INTO delux_auth.admin_audit_log(actor, action, target_username, details)
+           VALUES($1,$2,$3,$4::jsonb)""",
+        actor, action, target, json.dumps(details or {}),
+    )
 
 
 @router.get("/admin/overview")
@@ -418,6 +438,7 @@ async def update_user_status(target_id: str, request: Request,
     if target["username"] == "owner" or parsed_id == user["id"]:
         raise HTTPException(status_code=403, detail="Owner hesabı devre dışı bırakılamaz.")
     await _db().execute("UPDATE delux_auth.users SET is_active=$2 WHERE id=$1", parsed_id, active)
+    await _audit(user["username"], "user.status_changed", target["username"], {"is_active": active})
     return {"ok": True, "user": {"id": str(parsed_id), "is_active": active}}
 
 
@@ -445,6 +466,7 @@ async def create_admin_announcement(request: Request, user: asyncpg.Record = Dep
         INSERT INTO delux_auth.admin_announcements(title, body, created_by)
         VALUES($1,$2,$3) RETURNING id, title, body, created_by, created_at
     """, title, message, user["username"])
+    await _audit(user["username"], "announcement.created", None, {"announcement_id": row["id"], "title": title})
     return {"ok": True, "item": {"id": row["id"], "title": row["title"],
         "body": row["body"], "created_by": row["created_by"],
         "created_at": row["created_at"].isoformat()}}
@@ -458,6 +480,7 @@ async def delete_admin_announcement(announcement_id: int, request: Request,
     result = await _db().execute("DELETE FROM delux_auth.admin_announcements WHERE id=$1", announcement_id)
     if result.endswith("0"):
         raise HTTPException(status_code=404, detail="Duyuru bulunamadı.")
+    await _audit(user["username"], "announcement.deleted", None, {"announcement_id": announcement_id})
     return {"ok": True}
 
 
@@ -485,7 +508,64 @@ async def set_maintenance(request: Request, user: asyncpg.Record = Depends(curre
         ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,
         updated_by=EXCLUDED.updated_by, updated_at=now()
     """, json.dumps({"enabled": enabled}), user["username"])
+    await _audit(user["username"], "maintenance.changed", None, {"enabled": enabled})
     return {"ok": True, "maintenance": enabled}
+
+
+@router.get("/admin/users/{target_id}/details")
+async def admin_user_details(target_id: str, user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    try:
+        parsed_id = UUID(target_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Geçersiz kullanıcı kimliği.") from None
+    target = await _db().fetchrow(
+        """SELECT id, username, email, role, created_at, is_active, totp_enabled
+           FROM delux_auth.users WHERE id=$1""", parsed_id
+    )
+    if not target:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı.")
+    events = await _db().fetch(
+        """SELECT action, success, ip_hash, created_at
+           FROM delux_auth.auth_attempts
+           WHERE username=$1 ORDER BY created_at DESC LIMIT 25""",
+        target["username"],
+    )
+    last_login = await _db().fetchval(
+        """SELECT max(created_at) FROM delux_auth.auth_attempts
+           WHERE username=$1 AND action='login' AND success=true""",
+        target["username"],
+    )
+    return {
+        "user": {
+            "id": str(target["id"]), "username": target["username"],
+            "email": target["email"], "role": target["role"],
+            "created_at": target["created_at"].isoformat(),
+            "is_active": target["is_active"], "two_factor_enabled": target["totp_enabled"],
+            "last_login": last_login.isoformat() if last_login else None,
+        },
+        "security_events": [{
+            "action": event["action"], "success": event["success"],
+            "ip_fingerprint": event["ip_hash"][:16],
+            "created_at": event["created_at"].isoformat(),
+        } for event in events],
+        "ip_note": "IP adresi ham olarak saklanmaz. Gösterilen değer, güvenlik ve kötüye kullanım önleme amacıyla tutulan HMAC parmak izidir; gerçek IP'ye çevrilemez.",
+    }
+
+
+@router.get("/admin/audit")
+async def admin_audit(user: asyncpg.Record = Depends(current_user)):
+    _require_owner(user)
+    rows = await _db().fetch(
+        """SELECT actor, action, target_username, details, created_at
+           FROM delux_auth.admin_audit_log ORDER BY created_at DESC LIMIT 200"""
+    )
+    return {"items": [{
+        "actor": row["actor"], "action": row["action"],
+        "target_username": row["target_username"],
+        "details": row["details"] if isinstance(row["details"], dict) else json.loads(row["details"] or "{}"),
+        "created_at": row["created_at"].isoformat(),
+    } for row in rows]}
 
 
 @router.post("/logout")
