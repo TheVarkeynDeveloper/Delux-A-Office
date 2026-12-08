@@ -161,3 +161,17 @@
 .vpn-endpoint-info span{display:flex;gap:7px;align-items:center}
 .vpn-endpoint-info b{color:#9ad9e6;font-weight:500}
 @media(max-width:520px){.vpn-hero-connect{padding:9px 11px;font-size:8px}.vpn-endpoint-info{gap:8px;flex-direction:column}}
+
+
+/* Free personal-network alternative */
+.vpn-free-alt{display:flex;align-items:center;justify-content:space-between;gap:22px;margin:0 0 15px;padding:17px 19px;border:1px solid #3bdcff4a;border-radius:13px;background:radial-gradient(ellipse at 12% 0%,#0a8cb528,transparent 55%),linear-gradient(110deg,#071b2a,#081524);box-shadow:inset 0 1px #ffffff08,0 10px 30px #0002}
+.vpn-free-copy{min-width:0;max-width:760px}
+.vpn-free-copy>span{font:8px 'DM Mono',monospace;letter-spacing:1.8px;color:#51dff8}
+.vpn-free-copy h3{margin:7px 0;color:#defaff;font:12px 'DM Mono',monospace;letter-spacing:1px}
+.vpn-free-copy p{margin:0;color:#8eabb9;font-size:10px;line-height:1.7}
+.vpn-free-copy small{display:block;margin-top:7px;color:#e6c28a;font-size:9px;line-height:1.5}
+.vpn-free-actions{display:grid;gap:7px;min-width:205px}
+.vpn-free-actions a{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 11px;border:1px solid #45dfff61;border-radius:8px;background:#087da51c;color:#8ceeff;text-decoration:none;font:8px 'DM Mono',monospace;letter-spacing:.4px;white-space:nowrap}
+.vpn-free-actions a:hover{border-color:#7cf0ff;background:#0ba7d52b;box-shadow:0 0 17px #00c8ff1c}
+@media(max-width:720px){.vpn-free-alt{align-items:stretch;flex-direction:column;gap:13px}.vpn-free-actions{grid-template-columns:1fr 1fr;min-width:0}}
+@media(max-width:480px){.vpn-free-actions{grid-template-columns:1fr}.vpn-free-actions a{white-space:normal}}
