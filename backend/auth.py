@@ -22,6 +22,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["authentication"])
 password_hasher = PasswordHash.recommended()
 pool: asyncpg.Pool | None = None
 GEO_CACHE: dict[str, tuple[datetime, dict]] = {}
+retention_task: asyncio.Task | None = None
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com")
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 JWT_ALGORITHM = "HS256"
@@ -252,8 +253,28 @@ async def current_user(request: Request) -> asyncpg.Record:
     return user
 
 
+async def _auth_retention_loop() -> None:
+    while True:
+        await asyncio.sleep(3600)
+        if pool is None:
+            continue
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute("DELETE FROM delux_auth.auth_attempts WHERE created_at < now() - interval '30 days'")
+                await conn.execute("DELETE FROM delux_auth.auth_sessions WHERE started_at < now() - interval '30 days'")
+        except (asyncpg.PostgresError, asyncio.TimeoutError):
+            continue
+
+
 async def close_auth() -> None:
-    global pool
+    global pool, retention_task
+    if retention_task is not None:
+        retention_task.cancel()
+        try:
+            await retention_task
+        except asyncio.CancelledError:
+            pass
+        retention_task = None
     if pool is not None:
         await pool.close()
         pool = None
@@ -372,6 +393,9 @@ async def init_auth() -> None:
                         "INSERT INTO delux_auth.users(username,password_hash,role) VALUES($1,$2,$3)",
                         username, password_hasher.hash(password), role,
                     )
+    global retention_task
+    if retention_task is None or retention_task.done():
+        retention_task = asyncio.create_task(_auth_retention_loop())
 
 @router.get("/config")
 async def auth_config():
