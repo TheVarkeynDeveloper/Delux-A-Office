@@ -162,8 +162,8 @@ async def _ordered_available_providers(providers: list[AIProvider]) -> list[AIPr
 
 async def _mark_provider_unavailable(provider: AIProvider, status_code: int) -> None:
     # Quota/credit exhaustion is not expected to clear immediately. Pause that slot
-    # for an hour, then test it again; transient upstream errors get a shorter pause.
-    cooldown = 3600 if status_code in {401, 402, 403, 404, 429} else 45
+    # for several hours, then test it again; transient upstream errors get a shorter pause.
+    cooldown = 43200 if status_code in {402, 429} else (86400 if status_code in {401, 403, 404} else 45)
     async with _PROVIDER_LOCK:
         _PROVIDER_COOLDOWN_UNTIL[provider.name] = time.monotonic() + cooldown
 
