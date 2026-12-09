@@ -11,6 +11,7 @@ import os
 import re
 import time
 from collections import defaultdict, deque
+from dataclasses import dataclass
 from typing import Literal
 
 import aiohttp
@@ -92,16 +93,84 @@ async def _enforce_user_rate_limit(user_id: str) -> None:
                     _RATE_BUCKETS.pop(key, None)
 
 
-def _provider_settings() -> tuple[str, str, str]:
-    api_key = os.getenv("GAME_AI_API_KEY", "").strip()
-    base_url = os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
-    model = os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip()
-    if not api_key:
-        raise HTTPException(status_code=503, detail="AI sağlayıcısı sunucuda yapılandırılmamış.")
-    if not base_url.startswith("https://") or not model:
-        raise HTTPException(status_code=503, detail="AI sağlayıcı yapılandırması geçersiz.")
-    return api_key, base_url, model
+@dataclass(frozen=True)
+class AIProvider:
+    name: str
+    api_key: str
+    base_url: str
+    model: str
 
+
+_PROVIDER_COOLDOWN_UNTIL: dict[str, float] = {}
+_PROVIDER_CURSOR = 0
+_PROVIDER_LOCK = asyncio.Lock()
+
+
+def _provider_settings() -> list[AIProvider]:
+    """Load only provider slots explicitly marked as free by the site owner."""
+    providers: list[AIProvider] = []
+    slots = [
+        (
+            "primary",
+            os.getenv("GAME_AI_API_KEY", "").strip(),
+            os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
+            os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip(),
+            os.getenv("DELUX_AI_PRIMARY_IS_FREE", "").strip().lower() == "true",
+        )
+    ]
+    for index in range(2, 6):
+        prefix = f"DELUX_AI_PROVIDER_{index}"
+        slots.append((
+            f"provider-{index}",
+            os.getenv(f"{prefix}_API_KEY", "").strip(),
+            os.getenv(f"{prefix}_BASE_URL", "").strip().rstrip("/"),
+            os.getenv(f"{prefix}_MODEL", "").strip(),
+            os.getenv(f"{prefix}_IS_FREE", "").strip().lower() == "true",
+        ))
+
+    for name, api_key, base_url, model, explicitly_free in slots:
+        if not api_key and not base_url and not model:
+            continue
+        if not explicitly_free:
+            continue
+        if not api_key or not base_url.startswith("https://") or not model:
+            continue
+        providers.append(AIProvider(name, api_key, base_url, model))
+
+    if not providers:
+        raise HTTPException(
+            status_code=503,
+            detail="Ücretsiz AI sağlayıcısı yapılandırılmamış. Render ortam değişkenlerinde en az bir ücretsiz sağlayıcıyı eksiksiz tanımla.",
+        )
+    return providers
+
+
+async def _ordered_available_providers(providers: list[AIProvider]) -> list[AIProvider]:
+    global _PROVIDER_CURSOR
+    now = time.monotonic()
+    async with _PROVIDER_LOCK:
+        available = [
+            provider for provider in providers
+            if _PROVIDER_COOLDOWN_UNTIL.get(provider.name, 0) <= now
+        ]
+        if not available:
+            return []
+        offset = _PROVIDER_CURSOR % len(available)
+        _PROVIDER_CURSOR += 1
+        return available[offset:] + available[:offset]
+
+
+async def _mark_provider_unavailable(provider: AIProvider, status_code: int) -> None:
+    # Quota/credit exhaustion is not expected to clear immediately. Pause that slot
+    # for an hour, then test it again; transient upstream errors get a shorter pause.
+    cooldown = 3600 if status_code in {402, 429} else 45
+    async with _PROVIDER_LOCK:
+        _PROVIDER_COOLDOWN_UNTIL[provider.name] = time.monotonic() + cooldown
+
+
+async def _provider_error(provider: AIProvider, exc: HTTPException) -> None:
+    if exc.status_code in {402, 429, 502, 503, 504}:
+        await _mark_provider_unavailable(provider, exc.status_code)
 
 def _parse_json_object(raw: str) -> dict | None:
     text = raw.strip()
@@ -125,7 +194,7 @@ def _parse_json_object(raw: str) -> dict | None:
                 return None
     return None
 
-async def _provider_complete(
+async def _provider_complete_one(
     *,
     api_key: str,
     base_url: str,
@@ -165,7 +234,67 @@ async def _provider_complete(
     return content.strip()
 
 
+async def _provider_complete(
+    *,
+    providers: list[AIProvider],
+    system_prompt: str,
+    messages: list[dict[str, str]],
+    max_tokens: int = 1200,
+) -> str:
+    candidates = await _ordered_available_providers(providers)
+    if not candidates:
+        raise HTTPException(status_code=503, detail="Tüm ücretsiz AI sağlayıcıları şu anda kota veya geçici erişim sınırında.")
+    errors = []
+    for provider in candidates:
+        try:
+            return await _provider_complete_one(
+                api_key=provider.api_key, base_url=provider.base_url,
+                model=provider.model, system_prompt=system_prompt,
+                messages=messages, max_tokens=max_tokens,
+            )
+        except HTTPException as exc:
+            await _provider_error(provider, exc)
+            errors.append(exc.status_code)
+        except Exception:
+            await _mark_provider_unavailable(provider, 502)
+            errors.append(502)
+    raise HTTPException(
+        status_code=503,
+        detail=f"Ücretsiz AI sağlayıcılarının hiçbiri yanıt veremedi. Denenen sağlayıcı: {len(candidates)}.",
+        headers={"Retry-After": "60"},
+    )
+
+
 async def _provider_stream(
+    *,
+    providers: list[AIProvider],
+    system_prompt: str,
+    messages: list[dict[str, str]],
+):
+    candidates = await _ordered_available_providers(providers)
+    if not candidates:
+        raise HTTPException(status_code=503, detail="Tüm ücretsiz AI sağlayıcıları şu anda kota veya geçici erişim sınırında.")
+    for provider in candidates:
+        try:
+            async for piece in _provider_stream_one(
+                api_key=provider.api_key, base_url=provider.base_url,
+                model=provider.model, system_prompt=system_prompt,
+                messages=messages,
+            ):
+                yield piece
+            return
+        except HTTPException as exc:
+            await _provider_error(provider, exc)
+        except Exception:
+            await _mark_provider_unavailable(provider, 502)
+    raise HTTPException(
+        status_code=503,
+        detail="Ücretsiz AI sağlayıcılarının hiçbiri yanıt akışını tamamlayamadı. Biraz sonra tekrar dene.",
+        headers={"Retry-After": "60"},
+    )
+
+
+async def _provider_stream_one(
     *,
     api_key: str,
     base_url: str,
@@ -262,7 +391,7 @@ async def assistant_chat(
             headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"},
         )
 
-    api_key, base_url, model = _provider_settings()
+    providers = _provider_settings()
 
     analyst_prompt = (
         "You are DELUX Analyst, the first specialist role in a Turkish-first coding assistant. "
@@ -301,7 +430,7 @@ async def assistant_chat(
         try:
             yield _event({"type": "stage", "stage": "analyst", "status": "started", "label": "Kod ve soru analiz ediliyor"})
             analyst_raw = await _provider_complete(
-                api_key=api_key, base_url=base_url, model=model,
+                providers=providers,
                 system_prompt=analyst_prompt, messages=messages, max_tokens=1000,
             )
             analyst = _parse_json_object(analyst_raw)
@@ -325,7 +454,7 @@ async def assistant_chat(
                 {"role": "assistant", "content": "ANALYST SUMMARY:\n" + analyst_summary + "\nPLAN:\n" + analyst_plan},
             ]
             review_raw = await _provider_complete(
-                api_key=api_key, base_url=base_url, model=model,
+                providers=providers,
                 system_prompt=review_prompt, messages=reviewer_input, max_tokens=900,
             )
             review = _parse_json_object(review_raw)
@@ -351,7 +480,7 @@ async def assistant_chat(
             ]
             draft_parts = []
             async for piece in _provider_stream(
-                api_key=api_key, base_url=base_url, model=model,
+                providers=providers,
                 system_prompt=final_prompt, messages=synthesis_input,
             ):
                 draft_parts.append(piece)
@@ -376,7 +505,7 @@ async def assistant_chat(
                 {"role": "assistant", "content": "DRAFT ANSWER TO AUDIT:\\n" + draft},
             ]
             guardian_raw = await _provider_complete(
-                api_key=api_key, base_url=base_url, model=model,
+                providers=providers,
                 system_prompt=guardian_prompt, messages=guardian_input, max_tokens=700,
             )
             guardian = _parse_json_object(guardian_raw)
