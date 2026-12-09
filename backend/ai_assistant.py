@@ -163,13 +163,13 @@ async def _ordered_available_providers(providers: list[AIProvider]) -> list[AIPr
 async def _mark_provider_unavailable(provider: AIProvider, status_code: int) -> None:
     # Quota/credit exhaustion is not expected to clear immediately. Pause that slot
     # for an hour, then test it again; transient upstream errors get a shorter pause.
-    cooldown = 3600 if status_code in {402, 429} else 45
+    cooldown = 3600 if status_code in {401, 402, 403, 404, 429} else 45
     async with _PROVIDER_LOCK:
         _PROVIDER_COOLDOWN_UNTIL[provider.name] = time.monotonic() + cooldown
 
 
 async def _provider_error(provider: AIProvider, exc: HTTPException) -> None:
-    if exc.status_code in {402, 429, 502, 503, 504}:
+    if exc.status_code in {401, 402, 403, 404, 429, 502, 503, 504}:
         await _mark_provider_unavailable(provider, exc.status_code)
 
 def _parse_json_object(raw: str) -> dict | None:
@@ -216,7 +216,7 @@ async def _provider_complete_one(
         async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
             async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
                 if response.status >= 400:
-                    raise HTTPException(status_code=502, detail="AI sağlayıcısı isteği reddetti.")
+                    raise HTTPException(status_code=response.status if response.status in {401, 402, 403, 404, 429, 500, 502, 503, 504} else 502, detail="AI sağlayıcısı isteği reddetti.")
                 packet = await response.json(content_type=None)
     except HTTPException:
         raise
@@ -276,11 +276,19 @@ async def _provider_stream(
         raise HTTPException(status_code=503, detail="Tüm ücretsiz AI sağlayıcıları şu anda kota veya geçici erişim sınırında.")
     for provider in candidates:
         try:
+            # Buffer each provider attempt so a mid-stream failure cannot leak a
+            # partial answer and then append a second provider's answer to it.
+            provider_parts = []
             async for piece in _provider_stream_one(
                 api_key=provider.api_key, base_url=provider.base_url,
                 model=provider.model, system_prompt=system_prompt,
                 messages=messages,
             ):
+                provider_parts.append(piece)
+            if not provider_parts:
+                await _mark_provider_unavailable(provider, 502)
+                continue
+            for piece in provider_parts:
                 yield piece
             return
         except HTTPException as exc:
@@ -315,7 +323,7 @@ async def _provider_stream_one(
         async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
             async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
                 if response.status >= 400:
-                    raise HTTPException(status_code=502, detail="AI sağlayıcısı son yanıtı üretemedi.")
+                    raise HTTPException(status_code=response.status if response.status in {401, 402, 403, 404, 429, 500, 502, 503, 504} else 502, detail="AI sağlayıcısı son yanıtı üretemedi.")
                 if "text/event-stream" not in response.headers.get("Content-Type", "").lower():
                     packet = await response.json(content_type=None)
                     choices = packet.get("choices", []) if isinstance(packet, dict) else []
