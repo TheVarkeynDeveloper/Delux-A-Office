@@ -11,7 +11,7 @@ const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://127.0.0.1:8000" : "")).replace(/\/+$/, "");
 const STORAGE = {
   notes: "dht.network.notes.v1",
   mods: "dht.mods.v1",
