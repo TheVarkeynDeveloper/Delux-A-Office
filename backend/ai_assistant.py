@@ -106,8 +106,12 @@ def _provider_settings() -> tuple[str, str, str]:
 def _parse_json_object(raw: str) -> dict | None:
     text = raw.strip()
     if text.startswith("```"):
-        text = re.sub(r"^\```(?:json)?\s*", "", text, flags=re.I)
-        text = re.sub(r"\s*\```$", "", text)
+        lines = text.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
     try:
         value = json.loads(text)
         return value if isinstance(value, dict) else None
@@ -120,7 +124,6 @@ def _parse_json_object(raw: str) -> dict | None:
             except json.JSONDecodeError:
                 return None
     return None
-
 
 async def _provider_complete(
     *,
