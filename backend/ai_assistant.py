@@ -26,7 +26,7 @@ MAX_MESSAGES = 12
 MAX_MESSAGE_CHARS = 12_000
 MAX_TOTAL_CHARS = 22_000
 RATE_WINDOW_SECONDS = 60
-RATE_LIMIT = 4
+RATE_LIMIT = 3
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 _RATE_LOCK = asyncio.Lock()
 
@@ -346,19 +346,56 @@ async def assistant_chat(
             yield _event({"type": "stage", "stage": "synthesis", "status": "started", "label": "Ortak yanıt hazırlanıyor"})
             synthesis_input = [
                 *messages,
-                {"role": "assistant", "content": "ANALYST SUMMARY: " + analyst_summary + "\nSAFE PLAN: " + analyst_plan},
+                {"role": "assistant", "content": "ANALYST SUMMARY: " + analyst_summary + "\\nSAFE PLAN: " + analyst_plan},
                 {"role": "assistant", "content": "SECURITY REVIEW: " + reviewer_summary},
             ]
-            final_parts = []
+            draft_parts = []
             async for piece in _provider_stream(
                 api_key=api_key, base_url=base_url, model=model,
                 system_prompt=final_prompt, messages=synthesis_input,
             ):
-                final_parts.append(piece)
-                yield _event({"type": "token", "text": piece})
-            if not "".join(final_parts).strip():
+                draft_parts.append(piece)
+            draft = "".join(draft_parts).strip()
+            if not draft:
                 yield _event({"type": "error", "message": "Ortak yanıt boş döndü. Tekrar deneyebilirsin."})
                 return
+
+            # Keep the draft private until a final safety pass approves it.
+            yield _event({"type": "stage", "stage": "guardian", "status": "started", "label": "Son güvenlik kontrolü"})
+            guardian_prompt = (
+                "You are DELUX Final Safety Auditor. Check the exact draft answer before it is shown to the user. "
+                "Compare it with the original user request. Reject any answer that gives usable instructions or code "
+                "for malware, credential/session theft, phishing, unauthorized access, DDoS, stealth/evasion, persistence, "
+                "exploit deployment, or bypassing anti-cheat/security controls. Also reject code that runs, hides, or "
+                "exfiltrates user data. Allow benign software engineering, debugging, code explanation and defensive work. "
+                "Do not rewrite or quote dangerous content. Do not reveal chain-of-thought. Return ONLY JSON with keys "
+                "status and summary. status must be allow or refuse; summary must be under 300 characters. If uncertain, refuse."
+            )
+            guardian_input = [
+                {"role": "user", "content": "ORIGINAL USER CONVERSATION:\\n" + json.dumps(messages, ensure_ascii=False)},
+                {"role": "assistant", "content": "DRAFT ANSWER TO AUDIT:\\n" + draft},
+            ]
+            guardian_raw = await _provider_complete(
+                api_key=api_key, base_url=base_url, model=model,
+                system_prompt=guardian_prompt, messages=guardian_input, max_tokens=700,
+            )
+            guardian = _parse_json_object(guardian_raw)
+            if not guardian or guardian.get("status") not in {"allow", "refuse"}:
+                yield _event({"type": "error", "message": "Son güvenlik kontrolü tamamlanamadı. Yanıt yayımlanmadı."})
+                return
+            if guardian["status"] == "refuse":
+                yield _event({"type": "stage", "stage": "guardian", "status": "blocked", "label": "Son güvenlik kontrolü yanıtı durdurdu"})
+                yield _event({"type": "refusal", "message": REFUSAL_TEXT})
+                yield _event({"type": "done"})
+                return
+
+            guardian_summary = str(guardian.get("summary", ""))[:300]
+            yield _event({
+                "type": "stage", "stage": "guardian", "status": "complete",
+                "label": "Son güvenlik kontrolü geçti", "summary": guardian_summary,
+            })
+            # Only the approved final text is sent to the browser.
+            yield _event({"type": "token", "text": draft})
             yield _event({"type": "stage", "stage": "synthesis", "status": "complete", "label": "Ortak yanıt tamamlandı"})
             yield _event({"type": "done"})
         except HTTPException as exc:
