@@ -37,17 +37,18 @@ export default function DeluxAssistant({ user, apiBase, notify }) {
     }
 
     const history = items
-      .filter(item => item.role === "user" || (item.role === "assistant" && item.final))
+      .filter(item => item.role === "user" || (item.role === "assistant" && item.final && !item.error && !item.refused))
       .slice(-10)
       .map(item => ({ role: item.role, content: item.text }));
     const nextHistory = [...history, { role: "user", content }];
-    setItems(current => [...current, { role: "user", text: content }, ...(active ? [] : [])]);
+    setItems(current => [...current, { role: "user", text: content }]);
     setInput("");
     setBusy(true);
     setActive({ stages: [], text: "" });
     const controller = new AbortController();
     abortRef.current = controller;
 
+    let seenStages = [];
     try {
       const response = await fetch(apiBase + "/api/v1/assistant/chat", {
         method: "POST",
@@ -77,6 +78,7 @@ export default function DeluxAssistant({ user, apiBase, notify }) {
         try { payload = JSON.parse(dataLine.slice(5).trim()); }
         catch { return; }
         if (payload.type === "stage") {
+          seenStages.push(payload);
           setActive(current => ({
             ...(current || { text: "" }),
             stages: [...(current?.stages || []), payload]
@@ -111,12 +113,12 @@ export default function DeluxAssistant({ user, apiBase, notify }) {
       if (!answer) throw new Error("Asistan tamamlandı ancak yanıt metni alınamadı.");
       setItems(current => [...current, {
         role: "assistant", text: answer, final: true,
-        refused: wasRefused, stages: active?.stages || []
+        refused: wasRefused, stages: seenStages
       }]);
       setActive(null);
     } catch (error) {
       const message = error?.name === "AbortError" ? "Yanıt durduruldu." : (error?.message || "Beklenmeyen bağlantı hatası.");
-      setItems(current => [...current, { role: "assistant", text: message, final: true, error: true, stages: active?.stages || [] }]);
+      setItems(current => [...current, { role: "assistant", text: message, final: true, error: true, stages: seenStages }]);
       setActive(null);
     } finally {
       setBusy(false);
