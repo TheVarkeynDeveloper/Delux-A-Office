@@ -3,7 +3,6 @@ import unittest
 from pydantic import ValidationError
 
 from backend.ai_assistant import (
-    AIProvider,
     AssistantChatRequest,
     AssistantMessage,
     _provider_settings,
