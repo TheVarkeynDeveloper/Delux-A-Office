@@ -71,15 +71,6 @@ def _token(payload: dict, minutes: int) -> str:
 
 
 
-def _mark_partitioned_cookie(response: Response) -> None:
-    """Keep the API session cookie available in this site's cross-site context."""
-    if not COOKIE_SECURE:
-        return
-    cookie_header = response.headers.get("set-cookie")
-    if cookie_header and "partitioned" not in cookie_header.lower():
-        response.headers["set-cookie"] = f"{cookie_header}; Partitioned"
-
-
 def _decode(token: str, purpose: str) -> dict:
     try:
         data = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
@@ -93,16 +84,14 @@ def _decode(token: str, purpose: str) -> dict:
 def _set_cookie(response: Response, name: str, value: str, minutes: int) -> None:
     response.set_cookie(
         key=name, value=value, max_age=minutes * 60, httponly=True,
-        secure=COOKIE_SECURE, samesite="none", path="/"
+        secure=COOKIE_SECURE, samesite="lax", path="/"
     )
-    _mark_partitioned_cookie(response)
 
 
 def _clear_auth_cookies(response: Response) -> None:
     for name in (SESSION_COOKIE,):
-        response.delete_cookie(name, path="/", secure=COOKIE_SECURE, httponly=True, samesite="none")
-        _mark_partitioned_cookie(response)
-
+        response.delete_cookie(name, path="/", secure=COOKIE_SECURE, httponly=True, samesite="lax")
+    
 
 def _check_origin(request: Request) -> None:
     origin = request.headers.get("origin")
