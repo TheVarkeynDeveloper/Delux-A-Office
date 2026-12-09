@@ -156,7 +156,7 @@ export default function DeluxAssistant({ user, apiBase, notify }) {
             <div className="delux-ai-brand-icon"><Sparkles size={19}/></div>
             <div className="delux-ai-head-copy">
               <b>DELUX <em>AI</em></b>
-              <small><i/> 3 UZMAN ROL · TEK AI MODELİ</small>
+              <small><i/> 3 UZMAN ROL · SON GÜVENLİK KONTROLÜ</small>
             </div>
             <button type="button" className="delux-ai-close" onClick={() => setOpen(false)} aria-label="Kapat"><X size={18}/></button>
           </header>
