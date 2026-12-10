@@ -7,6 +7,7 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
+import DeluxAssistant from "./DeluxAssistant.jsx";
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
@@ -539,6 +540,7 @@ function App() {
 
       <footer className="footer"><span>© 2026 DELUX HACK TOOLS</span><span>READ-ONLY SECURITY CHECKS <i>·</i> LOCAL-FIRST UTILITIES</span></footer>
     </main>
+    <DeluxAssistant user={user} apiBase={API_BASE} notify={setToast}/>
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
 }
