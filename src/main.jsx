@@ -1187,7 +1187,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
 
 
 function OwnerFeatureDeck({users,activity,audit,stats,onRefresh}) {
- const [now,setNow]=useState(new Date()),[auto,setAuto]=useState(true),[notice,setNotice]=useState("");
+ const [now,setNow]=useState(new Date()),[auto,setAuto]=useState(false),[notice,setNotice]=useState("");
  useEffect(()=>{const t=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(t);},[]);
  useEffect(()=>{if(!auto)return;const t=setInterval(onRefresh,10000);return()=>clearInterval(t);},[auto,onRefresh]);
  const count=role=>users.filter(u=>u.role===role).length;
@@ -1225,8 +1225,8 @@ function OwnerFeatureDeck({users,activity,audit,stats,onRefresh}) {
 function AdminPage({user}) {
  const [tab,T]=useState("overview"),[data,D]=useState({users:[],activity:[],announcements:[],audit:[]}),[stats,S]=useState(null),[maintenance,M]=useState(false),[title,H]=useState(""),[body,B]=useState(""),[error,E]=useState(""),[busy,Q]=useState(false),[selected,U]=useState(null),[details,V]=useState(null),[query,F]=useState("");
  const api=async(p,o={})=>{const r=await fetch(API_BASE+p,{credentials:"include",cache:"no-store",...o,headers:{"Accept":"application/json",...(o.body?{"Content-Type":"application/json"}:{})}});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||"İşlem başarısız");return j;};
- const load=async()=>{Q(true);E("");try{const [u,v,a,n,g,z]=await Promise.all(["/users","/overview","/activity","/announcements","/settings","/audit"].map(x=>api("/api/v1/auth/admin"+x)));D({users:u.users||[],activity:a.items||[],announcements:n.items||[],audit:z.items||[]});S(v);M(g.maintenance);}catch(x){E(x.message);}finally{Q(false);}};
- useEffect(()=>{load();const timer=window.setInterval(()=>{load();},15000);return()=>window.clearInterval(timer);},[]);
+ const load=async(silent=false)=>{if(!silent)Q(true);E("");try{const [u,v,a,n,g,z]=await Promise.all(["/users","/overview","/activity","/announcements","/settings","/audit"].map(x=>api("/api/v1/auth/admin"+x)));D({users:u.users||[],activity:a.items||[],announcements:n.items||[],audit:z.items||[]});S(v);M(g.maintenance);}catch(x){E(x.message);}finally{if(!silent)Q(false);}};
+ useEffect(()=>{load();const timer=window.setInterval(()=>{load(true);},15000);return()=>window.clearInterval(timer);},[]);
  const showDetails=async x=>{U(x);V(null);try{V(await api("/api/v1/auth/admin/users/"+x.id+"/details"));}catch(e){E(e.message);}};
  const changeRole=async(x,role)=>{try{await api("/api/v1/auth/admin/users/"+x.id+"/role",{method:"PATCH",body:JSON.stringify({role})});await load();}catch(e){E(e.message);}};
  const toggleUser=async x=>{try{await api("/api/v1/auth/admin/users/"+x.id+"/status",{method:"PATCH",body:JSON.stringify({is_active:!x.is_active})});await load();}catch(e){E(e.message);}};
@@ -1242,7 +1242,7 @@ function AdminPage({user}) {
  {tab==="users"&&<section className="admin-table-wrap"><div className="admin-table-head"><b>KULLANICI / ROL / ERİŞİM</b><span>{filtered.length} / {data.users.length}</span></div><input value={query} onChange={e=>F(e.target.value)} placeholder="Kullanıcı adı ara…" style={{width:"100%",margin:"10px 0",padding:"12px",borderRadius:10}}/>{filtered.map(x=><div className="admin-user-row" key={x.id}><div className="admin-user-info"><span className="admin-user-icon">◉</span><div><b>{x.username}</b><small>{x.is_active===false?"ASKIDA":"AKTİF"} · {new Date(x.created_at).toLocaleDateString("tr-TR")}</small></div></div><div className="admin-role-actions"><select value={x.role} disabled={x.username==="owner"} onChange={ev=>changeRole(x,ev.target.value)}><option value="member">Üye</option><option value="vip">VIP</option><option value="admin">Admin</option><option value="developer">Developer</option></select><button onClick={()=>showDetails(x)}>DETAY</button><button disabled={x.username==="owner"} onClick={()=>toggleUser(x)}>{x.is_active===false?"ETKİNLEŞTİR":"ASKIYA AL"}</button></div></div>)}
  {selected&&<div className="admin-module-card" style={{marginTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><b>HESAP DETAYI · {selected.username}</b><button onClick={()=>{U(null);V(null);}}>KAPAT</button></div>{!details?<p>Güvenlik kayıtları yükleniyor…</p>:<><div className="admin-module-grid">
  <article className="admin-module-card"><small>HESAP / ROL</small><b>{details.user.role.toUpperCase()}</b><span>{details.user.is_active?"AKTİF":"ASKIDA"} · {new Date(details.user.created_at).toLocaleString("tr-TR")}</span></article>
- <article className="admin-module-card"><small>E-POSTA</small><b>{details.user.email||"KAYITLI DEĞİL"}</b><span>Doğrulama durumu API alanına eklendiğinde burada gösterilecek.</span></article>
+ <article className="admin-module-card"><small>E-POSTA</small><b>{details.user.email||"KAYITLI DEĞİL"}</b><span>Hesapta kayıtlı e-posta adresi.</span></article>
  <article className="admin-module-card"><small>SON BAŞARILI GİRİŞ</small><b>{details.user.last_login?new Date(details.user.last_login).toLocaleString("tr-TR"):"KAYIT YOK"}</b></article>
  <article className="admin-module-card"><small>BAŞARISIZ GİRİŞ / 30 GÜN</small><b>{details.user.failed_login_attempts_30d??0}</b></article>
  <article className="admin-module-card"><small>GİZLİLİK BİLGİLENDİRMESİ</small><b>{details.user.privacy_notice_version||"ESKİ HESAP / KAYIT YOK"}</b><span>{details.user.privacy_accepted_at?new Date(details.user.privacy_accepted_at).toLocaleString("tr-TR"):"Onay zamanı kaydedilmemiş"}</span></article>
