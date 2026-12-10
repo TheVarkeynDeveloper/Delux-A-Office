@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.ai_assistant import (
@@ -11,12 +13,23 @@ from backend.ai_assistant import (
 
 
 class AssistantRequestTests(unittest.TestCase):
-    def test_accepts_normal_code_review_question(self):
-        request = AssistantChatRequest(messages=[
+    def test_accepts_standard_and_vip_modes(self):
+        standard = AssistantChatRequest(messages=[
             AssistantMessage(role="user", content="Bu Python fonksiyonundaki hata nedir?"),
         ])
-        self.assertEqual(request.messages[-1].role, "user")
-        self.assertIsNone(quick_block_reason(request.messages))
+        vip = AssistantChatRequest(mode="delux_vip_ai", messages=[
+            AssistantMessage(role="user", content="Bu Python fonksiyonundaki hata nedir?"),
+        ])
+        self.assertEqual(standard.mode, "delux_ai")
+        self.assertEqual(vip.mode, "delux_vip_ai")
+        self.assertIsNone(quick_block_reason(standard.messages))
+
+    def test_rejects_invalid_mode(self):
+        with self.assertRaises(ValidationError):
+            AssistantChatRequest.model_validate({
+                "mode": "paid_model",
+                "messages": [{"role": "user", "content": "Merhaba"}],
+            })
 
     def test_rejects_extra_fields(self):
         with self.assertRaises(ValidationError):
@@ -38,43 +51,50 @@ class AssistantRequestTests(unittest.TestCase):
         ]
         self.assertIsNotNone(quick_block_reason(messages))
 
-
-    def test_provider_pool_uses_only_slots_explicitly_marked_free(self):
-        from unittest.mock import patch
-        env = {
-            "GAME_AI_API_KEY": "primary-secret",
-            "GAME_AI_BASE_URL": "https://primary.example/v1",
-            "GAME_AI_MODEL": "model-primary",
-            "DELUX_AI_PRIMARY_IS_FREE": "false",
-            "DELUX_AI_PROVIDER_2_API_KEY": "free-secret",
-            "DELUX_AI_PROVIDER_2_BASE_URL": "https://free.example/v1",
-            "DELUX_AI_PROVIDER_2_MODEL": "model-free",
-            "DELUX_AI_PROVIDER_2_IS_FREE": "true",
-            "DELUX_AI_PROVIDER_3_API_KEY": "paid-secret",
-            "DELUX_AI_PROVIDER_3_BASE_URL": "https://paid.example/v1",
-            "DELUX_AI_PROVIDER_3_MODEL": "model-paid",
-            "DELUX_AI_PROVIDER_3_IS_FREE": "false",
-        }
-        with patch.dict("os.environ", env, clear=True):
-            providers = _provider_settings()
-        self.assertEqual([item.name for item in providers], ["provider-2"])
-        self.assertEqual(providers[0].model, "model-free")
-
-    def test_provider_pool_requires_complete_free_slot(self):
-        from unittest.mock import patch
-        env = {
-            "DELUX_AI_PROVIDER_2_API_KEY": "key",
-            "DELUX_AI_PROVIDER_2_IS_FREE": "true",
-        }
-        with patch.dict("os.environ", env, clear=True):
-            with self.assertRaises(Exception):
-                _provider_settings()
-
     def test_does_not_block_benign_security_explanation(self):
         messages = [
             AssistantMessage(role="user", content="Keylogger nedir ve bilgisayarımı nasıl korurum?"),
         ]
         self.assertIsNone(quick_block_reason(messages))
+
+
+class FreeProviderTests(unittest.TestCase):
+    def test_standard_and_vip_use_different_free_models(self):
+        env = {"DELUX_AI_API_KEY": "test-key"}
+        with patch.dict("os.environ", env, clear=True):
+            standard = _provider_settings("delux_ai")[0]
+            vip = _provider_settings("delux_vip_ai")[0]
+        self.assertNotEqual(standard.model, vip.model)
+        self.assertTrue(standard.model.endswith(":free"))
+        self.assertTrue(vip.model.endswith(":free"))
+        self.assertEqual(standard.base_url, "https://openrouter.ai/api/v1")
+        self.assertEqual(vip.base_url, "https://openrouter.ai/api/v1")
+
+    def test_requires_server_side_api_key(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(HTTPException) as error:
+                _provider_settings("delux_ai")
+        self.assertEqual(error.exception.status_code, 503)
+
+    def test_rejects_paid_model_id(self):
+        env = {
+            "DELUX_AI_API_KEY": "test-key",
+            "DELUX_AI_MODEL": "some/provider-paid-model",
+        }
+        with patch.dict("os.environ", env, clear=True):
+            with self.assertRaises(HTTPException) as error:
+                _provider_settings("delux_ai")
+        self.assertEqual(error.exception.status_code, 503)
+
+    def test_rejects_non_openrouter_endpoint(self):
+        env = {
+            "DELUX_AI_API_KEY": "test-key",
+            "DELUX_AI_BASE_URL": "https://some-other-provider.example/v1",
+        }
+        with patch.dict("os.environ", env, clear=True):
+            with self.assertRaises(HTTPException) as error:
+                _provider_settings("delux_ai")
+        self.assertEqual(error.exception.status_code, 503)
 
 
 if __name__ == "__main__":
