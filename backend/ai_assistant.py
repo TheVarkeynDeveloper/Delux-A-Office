@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import aiohttp
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,6 +59,7 @@ class AssistantMessage(BaseModel):
 
 class AssistantChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    mode: Literal["delux_ai", "delux_vip_ai"] = "delux_ai"
     messages: list[AssistantMessage] = Field(min_length=1, max_length=MAX_MESSAGES)
 
 
@@ -106,43 +107,63 @@ _PROVIDER_CURSOR = 0
 _PROVIDER_LOCK = asyncio.Lock()
 
 
-def _provider_settings() -> list[AIProvider]:
-    """Load only provider slots explicitly marked as free by the site owner."""
-    providers: list[AIProvider] = []
-    slots = [
-        (
-            "primary",
-            os.getenv("GAME_AI_API_KEY", "").strip(),
-            os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
-            os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip(),
-            os.getenv("DELUX_AI_PRIMARY_IS_FREE", "").strip().lower() == "true",
-        )
-    ]
-    for index in range(2, 6):
-        prefix = f"DELUX_AI_PROVIDER_{index}"
-        slots.append((
-            f"provider-{index}",
-            os.getenv(f"{prefix}_API_KEY", "").strip(),
-            os.getenv(f"{prefix}_BASE_URL", "").strip().rstrip("/"),
-            os.getenv(f"{prefix}_MODEL", "").strip(),
-            os.getenv(f"{prefix}_IS_FREE", "").strip().lower() == "true",
-        ))
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_MODELS = {
+    "delux_ai": "recursive/flint-v1.1:free",
+    "delux_vip_ai": "nvidia/nemotron-3-ultra-550b-a55b:free",
+}
 
-    for name, api_key, base_url, model, explicitly_free in slots:
-        if not api_key and not base_url and not model:
-            continue
-        if not explicitly_free:
-            continue
-        if not api_key or not base_url.startswith("https://") or not model:
-            continue
-        providers.append(AIProvider(name, api_key, base_url, model))
 
-    if not providers:
+def _provider_settings(mode: str) -> list[AIProvider]:
+    """Use only OpenRouter model IDs explicitly marked as free."""
+    if mode not in DEFAULT_MODELS:
+        raise HTTPException(status_code=422, detail="Geçersiz AI modu.")
+    api_key = os.getenv("DELUX_AI_API_KEY", "").strip()
+    base_url = os.getenv("DELUX_AI_BASE_URL", OPENROUTER_BASE_URL).strip().rstrip("/")
+    model_env = "DELUX_AI_MODEL" if mode == "delux_ai" else "DELUX_VIP_AI_MODEL"
+    model = os.getenv(model_env, DEFAULT_MODELS[mode]).strip()
+
+    if not api_key:
         raise HTTPException(
             status_code=503,
-            detail="Ücretsiz AI sağlayıcısı yapılandırılmamış. Render ortam değişkenlerinde en az bir ücretsiz sağlayıcıyı eksiksiz tanımla.",
+            detail="Ücretsiz AI henüz bağlanmadı. Site sahibi OpenRouter anahtarını Render ortamına eklemeli.",
         )
-    return providers
+    if base_url != OPENROUTER_BASE_URL:
+        raise HTTPException(
+            status_code=503,
+            detail="Ücretsiz mod yalnızca doğrulanmış OpenRouter uç noktasını kabul ediyor.",
+        )
+    if not model.endswith(":free"):
+        raise HTTPException(
+            status_code=503,
+            detail="Ücret koruması etkin: model kimliği :free ile bitmeli. Ücretli modele geçiş kapalı.",
+        )
+    return [AIProvider(f"openrouter-{mode}", api_key, base_url, model)]
+
+
+@router.get("/status")
+async def assistant_status(
+    mode: Literal["delux_ai", "delux_vip_ai"] = Query(default="delux_ai"),
+    user=Depends(current_user),
+):
+    try:
+        provider = _provider_settings(mode)[0]
+        return {
+            "configured": True,
+            "mode": mode,
+            "model": provider.model,
+            "provider": "OpenRouter ücretsiz model",
+            "is_free_model": True,
+            "live_web_search": False,
+        }
+    except HTTPException as exc:
+        return {
+            "configured": False,
+            "mode": mode,
+            "message": str(exc.detail),
+            "is_free_model": True,
+            "live_web_search": False,
+        }
 
 
 async def _ordered_available_providers(providers: list[AIProvider]) -> list[AIProvider]:
@@ -399,7 +420,7 @@ async def assistant_chat(
             headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"},
         )
 
-    providers = _provider_settings()
+    providers = _provider_settings(body.mode)
 
     analyst_prompt = (
         "You are DELUX Analyst, the first specialist role in a Turkish-first coding assistant. "
@@ -440,6 +461,14 @@ async def assistant_chat(
                 "type": "stage", "stage": "analyst", "status": "started",
                 "label": "Üç uzman rol tek ücretsiz çağrıda değerlendiriyor",
             })
+            if body.mode == "delux_vip_ai":
+                single_pass_prompt += (
+                    "This is DELUX VIP AI. Provide a more comprehensive code review: pinpoint likely root causes, "
+                    "identify correctness and security risks, explain important edge cases, and provide complete "
+                    "corrected code when safe. Add practical test cases and compatibility notes. For general questions, "
+                    "provide more context and separate verified facts from assumptions. Never claim 100% accuracy, "
+                    "live web access, or tests that were not run. "
+                )
             single_pass_prompt = (
                 "You are DELUX AI, a Turkish-first coding assistant. Complete three distinct review roles "
                 "inside this single response: (1) Analyst: understand the user's question and code; "
@@ -465,7 +494,7 @@ async def assistant_chat(
                 providers=providers,
                 system_prompt=single_pass_prompt,
                 messages=messages,
-                max_tokens=3800,
+                max_tokens=7000 if body.mode == "delux_vip_ai" else 3000,
             )
             result = _parse_json_object(result_raw)
             if not result or result.get("status") not in {"allow", "refuse"}:
