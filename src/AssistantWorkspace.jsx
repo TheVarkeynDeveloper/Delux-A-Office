@@ -6,7 +6,7 @@ import {
 import "./assistant-workspace.css";
 
 const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
-const MODEL_LABEL = "Qwen 2.5 · 0.5B · Yerel";
+const ENGINE_LABEL = "DELUX CORE";
 let sharedEngine = null;
 let sharedEnginePromise = null;
 
@@ -20,7 +20,7 @@ async function getLocalEngine(onProgress) {
           const progress = Math.max(0, Math.min(100, Math.round((report?.progress || 0) * 100)));
           onProgress?.({
             progress,
-            text: report?.text || "Yerel model hazırlanıyor..."
+            text: "Delux Core indiriliyor ve hazırlanıyor..."
           });
         }
       });
@@ -41,8 +41,8 @@ const MODES = {
     badge: "STANDART / ÜCRETSİZ",
     tagline: "Cihazında çalışır. API anahtarı istemez.",
     description: "Günlük sorular, temel kod incelemesi, hata ayıklama ve açıklamalar için yerel AI.",
-    model: MODEL_LABEL,
-    modelDetail: "Qwen 2.5 0.5B Instruct · tarayıcı GPU'su üzerinde",
+    engineTitle: ENGINE_LABEL,
+    engineDetail: "Tarayıcı GPU'su üzerinde cihaz içinde çalışır.",
     tierNote: "İlk kullanımda model dosyaları indirilir. Sonraki açılışlarda tarayıcı önbelleği kullanılır. Yanıt kalitesi cihaz ve küçük model sınırlarıyla kısıtlıdır.",
     icon: Bot
   },
@@ -51,17 +51,17 @@ const MODES = {
     eyebrow: "LOCAL ADVANCED PROFILE",
     badge: "GELİŞMİŞ / ÜCRETSİZ",
     tagline: "Daha kapsamlı yönerge. Daha ayrıntılı inceleme.",
-    description: "Aynı yerel modelin daha geniş analiz, kök neden, kenar durumları ve test senaryoları odaklı profili.",
-    model: MODEL_LABEL,
-    modelDetail: "Aynı cihaz içi model · genişletilmiş VIP analiz profili",
-    tierNote: "VIP modu ayrı veya daha büyük bir model değildir; aynı ücretsiz model daha ayrıntılı bir yönerge ve daha yüksek yanıt sınırıyla çalışır.",
+    description: "Daha geniş analiz, kök neden, kenar durumları ve test senaryoları odaklı gelişmiş profil.",
+    engineTitle: "DELUX VIP CORE",
+    engineDetail: "VIP analiz ayarlarıyla cihaz içinde çalışır.",
+    tierNote: "VIP profili daha ayrıntılı yönerge ve daha yüksek yanıt sınırı kullanır. Performans cihazın GPU gücüne bağlıdır.",
     icon: BrainCircuit
   }
 };
 
 const STARTER = {
   role: "assistant",
-  text: "Merhaba! Delux AI artık tarayıcında yerel çalışacak şekilde hazırlandı. İlk mesajında model cihazına indirilir; sonraki kullanımlarda önbellekten açılır. Sorunu veya kodunu paylaşabilirsin.",
+  text: "Merhaba! Delux AI tarayıcında yerel çalışır. İlk kullanımda gerekli bileşenler indirilir; sonraki kullanımlarda önbellekten açılabilir. Sorunu veya kodunu paylaşabilirsin.",
   stages: []
 };
 
@@ -102,7 +102,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
     modelLoaded: Boolean(sharedEngine),
     initializing: false,
     progress: 0,
-    message: "Tarayıcı GPU desteği kontrol ediliyor..."
+    message: "Cihaz uyumluluğu kontrol ediliyor..."
   });
   const [items, setItems] = useState([STARTER]);
   const [input, setInput] = useState("");
@@ -133,7 +133,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
             modelLoaded: Boolean(sharedEngine),
             initializing: false,
             progress: sharedEngine ? 100 : 0,
-            message: sharedEngine ? "Model cihazında hazır." : "GPU uygun. Model ilk mesaj gönderildiğinde indirilecek."
+            message: sharedEngine ? "Delux Core hazır." : "Cihaz uygun. Delux Core ilk mesajda hazırlanacak."
           });
         }
       } catch (error) {
@@ -199,7 +199,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
         initializing: false,
         modelLoaded: true,
         progress: 100,
-        message: "Model cihazında hazır."
+        message: "Delux Core hazır."
       });
 
       const history = items
@@ -251,7 +251,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
       }]);
       setActive(null);
     } catch (error) {
-      const message = error?.message || "Yerel AI başlatılamadı. Tarayıcı GPU ve bellek desteğini kontrol et.";
+      const message = "Delux Core başlatılamadı. Sayfayı yenileyip tekrar dene; WebGPU ve GPU belleğini kontrol et.";
       setItems(current => [...current, {
         role: "assistant", text: message, final: true, error: true, stages: []
       }]);
@@ -259,7 +259,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
       setStatus(current => ({
         ...current,
         initializing: false,
-        message: "Model yüklenemedi: " + message
+        message: "Delux Core başlatılamadı. WebGPU ve GPU belleğini kontrol edip tekrar dene."
       }));
     } finally {
       setBusy(false);
@@ -283,14 +283,14 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
 
   const ready = !status.loading && status.supported;
   const statusTitle = status.loading
-    ? "GPU DESTEĞİ KONTROL EDİLİYOR"
+    ? "CİHAZ UYUMLULUĞU KONTROL EDİLİYOR"
     : !status.supported
       ? "BU CİHAZDA KULLANILAMIYOR"
       : status.initializing
-        ? "MODEL İNDİRİLİYOR / HAZIRLANIYOR"
+        ? "DELUX CORE HAZIRLANIYOR"
         : status.modelLoaded
-          ? "YEREL MODEL HAZIR"
-          : "GPU UYGUN · MODEL BEKLİYOR";
+          ? "DELUX CORE HAZIR"
+          : "CİHAZ UYGUN · BAŞLATILMAYI BEKLİYOR";
 
   return (
     <section className={"ai-workspace ai-workspace--" + mode}>
@@ -322,14 +322,14 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
             <small>{status.message}</small>
           </div>
         </div>
-        <div className="ai-provider-chip"><Wifi size={14}/> LOCAL GPU · API KEY YOK</div>
+        <div className="ai-provider-chip"><Wifi size={14}/> DELUX CORE · CİHAZ İÇİ</div>
       </div>
 
       {status.initializing && (
         <div className="ai-setup-notice">
           <Activity size={19}/>
           <div style={{ flex: 1 }}>
-            <b>Yerel model indiriliyor ve hazırlanıyor · {status.progress}%</b>
+            <b>Delux Core hazırlanıyor · {status.progress}%</b>
             <p>{status.message}</p>
             <div style={{ height: 5, marginTop: 9, borderRadius: 6, background: "rgba(130,170,210,.18)", overflow: "hidden" }}>
               <div style={{ height: "100%", width: status.progress + "%", background: "var(--ai-accent)", transition: "width .2s ease" }}/>
@@ -350,16 +350,16 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
 
       <div className="ai-spec-grid">
         <article className="ai-spec-card">
-          <span className="ai-spec-icon"><Cpu size={17}/></span>
-          <div><small>MODEL</small><b>{config.model}</b><p>{config.modelDetail}</p></div>
+          <span className="ai-spec-icon ai-spec-icon--text" aria-hidden="true">AI</span>
+          <div><small>ÇALIŞMA MOTORU</small><b>{config.engineTitle}</b><p>{config.engineDetail}</p></div>
         </article>
         <article className="ai-spec-card">
-          <span className="ai-spec-icon"><Code2 size={17}/></span>
-          <div><small>ANALİZ PROFİLİ</small><b>{mode === "delux_vip_ai" ? "Genişletilmiş VIP yönergesi" : "Standart kod inceleme"}</b><p>{mode === "delux_vip_ai" ? "Kök neden, kenar durumları ve daha uzun yanıt." : "Günlük sorular ve temel hata ayıklama."}</p></div>
+          <span className="ai-spec-icon ai-spec-icon--text" aria-hidden="true">VIP</span>
+          <div><small>ANALİZ PROFİLİ</small><b>{mode === "delux_vip_ai" ? "DELUX VIP ANALİZ" : "DELUX STANDART ANALİZ"}</b><p>{mode === "delux_vip_ai" ? "Kök neden, kenar durumları ve kapsamlı test önerileri." : "Günlük sorular, kod açıklamaları ve temel hata ayıklama."}</p></div>
         </article>
         <article className="ai-spec-card">
-          <span className="ai-spec-icon"><LockKeyhole size={17}/></span>
-          <div><small>GİZLİLİK / MALİYET</small><b>API anahtarı ve sunucu ücreti yok</b><p>Model ve sohbet bu özellikte tarayıcı cihazında işlenir. İlk model indirmesi dışında harici AI API çağrısı yapılmaz.</p></div>
+          <span className="ai-spec-icon ai-spec-icon--text" aria-hidden="true">OK</span>
+          <div><small>GİZLİLİK</small><b>Cihaz içi işlem</b><p>Sohbet ve kod bu panel tarafından sunucuya gönderilmez. Yalnızca ilk kurulumda gerekli dosyalar indirilir.</p></div>
         </article>
       </div>
 
@@ -367,7 +367,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
 
       <div className="ai-chat-frame">
         <header className="ai-chat-header">
-          <div className="ai-chat-brand"><span><BrandIcon size={18}/></span><div><b>{config.title} / CHAT</b><small><Activity size={11}/> {status.modelLoaded ? "YEREL MODEL BAĞLI" : ready ? "MODEL İLK MESAJDA YÜKLENECEK" : "GPU DESTEĞİ GEREKİYOR"}</small></div></div>
+          <div className="ai-chat-brand"><span><BrandIcon size={18}/></span><div><b>{config.title} / CHAT</b><small><Activity size={11}/> {status.modelLoaded ? "DELUX CORE HAZIR" : ready ? "İLK KULLANIMDA HAZIRLANACAK" : "WEBGPU DESTEĞİ GEREKİYOR"}</small></div></div>
           <span className="ai-chat-session">CİHAZ İÇİ OTURUM</span>
         </header>
         <div className="ai-chat-messages" ref={scrollRef} aria-live="polite">
@@ -403,7 +403,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           <textarea
             value={input}
             onChange={event => setInput(event.target.value)}
-            placeholder={ready ? "Sorunu yaz veya kodunu buraya yapıştır..." : "Bu cihazda WebGPU kullanılabilir olduğunda yazabilirsin..."}
+            placeholder={ready ? "Sorunu yaz veya kodunu buraya yapıştır..." : "Cihaz uyumluluğu sağlandığında burada yazabilirsin..."}
             rows={3}
             maxLength={8000}
             disabled={busy || !ready}
