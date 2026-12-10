@@ -461,14 +461,6 @@ async def assistant_chat(
                 "type": "stage", "stage": "analyst", "status": "started",
                 "label": "Üç uzman rol tek ücretsiz çağrıda değerlendiriyor",
             })
-            if body.mode == "delux_vip_ai":
-                single_pass_prompt += (
-                    "This is DELUX VIP AI. Provide a more comprehensive code review: pinpoint likely root causes, "
-                    "identify correctness and security risks, explain important edge cases, and provide complete "
-                    "corrected code when safe. Add practical test cases and compatibility notes. For general questions, "
-                    "provide more context and separate verified facts from assumptions. Never claim 100% accuracy, "
-                    "live web access, or tests that were not run. "
-                )
             single_pass_prompt = (
                 "You are DELUX AI, a Turkish-first coding assistant. Complete three distinct review roles "
                 "inside this single response: (1) Analyst: understand the user's question and code; "
@@ -490,6 +482,12 @@ async def assistant_chat(
                 "If allowed, answer the user's actual question in Turkish unless they use another language; "
                 "include complete corrected code only when safe. Escape JSON strings correctly."
             )
+            if body.mode == "delux_vip_ai":
+                single_pass_prompt += (
+                    " This is DELUX VIP AI. Provide a more comprehensive answer with root causes, important edge cases, "
+                    "complete safe corrections, practical tests, and compatibility notes. Never claim tests were run "
+                    "when they were not, and never claim live web access."
+                )
             result_raw = await _provider_complete(
                 providers=providers,
                 system_prompt=single_pass_prompt,
