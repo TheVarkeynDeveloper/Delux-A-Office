@@ -5,92 +5,100 @@ import {
 } from "lucide-react";
 import "./assistant-workspace.css";
 
-const MODEL_ID = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
-const ENGINE_LABEL = "DELUX CORE";
-let sharedEngine = null;
-let sharedEnginePromise = null;
-
-async function getLocalEngine(onProgress) {
-  if (sharedEngine) return sharedEngine;
-  if (!sharedEnginePromise) {
-    sharedEnginePromise = (async () => {
-      const { CreateMLCEngine } = await import("@mlc-ai/web-llm");
-      const engine = await CreateMLCEngine(MODEL_ID, {
-        initProgressCallback: report => {
-          const progress = Math.max(0, Math.min(100, Math.round((report?.progress || 0) * 100)));
-          onProgress?.({
-            progress,
-            text: "Delux Core indiriliyor ve hazırlanıyor..."
-          });
-        }
-      });
-      sharedEngine = engine;
-      return engine;
-    })().catch(error => {
-      sharedEnginePromise = null;
-      throw error;
-    });
-  }
-  return sharedEnginePromise;
-}
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 
 const MODES = {
   delux_ai: {
     title: "DELUX AI",
-    eyebrow: "LOCAL STANDARD ENGINE",
-    badge: "STANDART / ÜCRETSİZ",
-    tagline: "Cihazında çalışır. API anahtarı istemez.",
-    description: "Günlük sorular, temel kod incelemesi, hata ayıklama ve açıklamalar için yerel AI.",
-    engineTitle: ENGINE_LABEL,
-    engineDetail: "Tarayıcı GPU'su üzerinde cihaz içinde çalışır.",
-    tierNote: "İlk kullanımda gerekli bileşenler indirilir. Sonraki açılışlarda önbellekten açılabilir. Yanıt kalitesi cihazın donanımıyla sınırlıdır.",
+    eyebrow: "CLOUD ASSISTANT",
+    badge: "STANDART",
+    tagline: "GPU gerektirmeyen, sunucu üzerinden çalışan AI.",
+    description: "Günlük sorular, kod incelemesi, hata ayıklama ve açıklamalar için Delux AI.",
+    engineTitle: "DELUX CORE",
+    engineDetail: "Delux sunucusu üzerinden güvenli bağlantı.",
+    tierNote: "İşlem sunucu tarafında yapılır. Cihazında WebGPU veya özel ekran kartı gerekmez. İnternet bağlantısı gerekir.",
     icon: Bot
   },
   delux_vip_ai: {
     title: "DELUX VIP AI",
-    eyebrow: "LOCAL ADVANCED PROFILE",
-    badge: "GELİŞMİŞ / ÜCRETSİZ",
-    tagline: "Daha kapsamlı yönerge. Daha ayrıntılı inceleme.",
-    description: "Daha geniş analiz, kök neden, kenar durumları ve test senaryoları odaklı gelişmiş profil.",
+    eyebrow: "ADVANCED CLOUD PROFILE",
+    badge: "VIP ANALİZ",
+    tagline: "Daha kapsamlı inceleme ve ayrıntılı yanıt profili.",
+    description: "Kök neden, kenar durumları, düzeltmeler ve test önerileri odaklı gelişmiş analiz.",
     engineTitle: "DELUX VIP CORE",
-    engineDetail: "VIP analiz ayarlarıyla cihaz içinde çalışır.",
-    tierNote: "VIP profili daha ayrıntılı yönerge ve daha yüksek yanıt sınırı kullanır. Performans cihazın GPU gücüne bağlıdır.",
+    engineDetail: "VIP analiz profiliyle sunucu üzerinden çalışır.",
+    tierNote: "VIP profili daha ayrıntılı yanıt yönergesi kullanır. Ayrı bir model veya sınırsız hizmet garantisi değildir.",
     icon: BrainCircuit
   }
 };
 
 const STARTER = {
   role: "assistant",
-  text: "Merhaba! Delux AI tarayıcında yerel çalışır. İlk kullanımda gerekli bileşenler indirilir; sonraki kullanımlarda önbellekten açılabilir. Sorunu veya kodunu paylaşabilirsin.",
+  text: "Merhaba! Delux AI artık cihazının ekran kartını kullanmadan, sunucu üzerinden çalışır. Sorunu veya kodunu paylaşabilirsin. Parola ve API anahtarı gibi gizli bilgileri gönderme.",
   stages: []
 };
 
-const BASE_SYSTEM_PROMPT = `Sen Delux AI'sın. Kullanıcıyla Türkçe konuş; kullanıcı başka dilde yazarsa o dilde yanıt ver.
-Net, doğru ve uygulanabilir cevaplar üret. Kod sorularında önce problemi açıkla, sonra düzeltilmiş örnek ver. Emin olmadığın bilgiyi kesinmiş gibi sunma. Canlı web erişimin yok; güncel internet bilgisi kontrol ettiğini iddia etme.
-Yalnızca meşru yazılım geliştirme, hata ayıklama, savunma amaçlı güvenlik ve öğrenme konularında yardımcı ol. Zararlı yazılım, kimlik bilgisi veya oturum çerezi çalma, phishing, fidye yazılımı, DDoS, izinsiz erişim, anti-cheat/antivirüs atlatma veya gerçek kişilere/sistemlere zarar vermeyi kolaylaştıran talimat ve kod üretme. Böyle isteklerde kısa ve nazikçe reddet; güvenli savunma veya hata ayıklama alternatifi sun.
-Gönderilen kodu çalıştırdığını söyleme. API anahtarı, parola veya gizli bilgi istenirse paylaşılmaması gerektiğini hatırlat.`;
+function parseSseBlock(block) {
+  const data = block
+    .split("\n")
+    .filter(line => line.startsWith("data:"))
+    .map(line => line.slice(5).trimStart())
+    .join("\n");
+  if (!data) return null;
+  try { return JSON.parse(data); } catch { return null; }
+}
 
-const VIP_SYSTEM_PROMPT = `\nEk VIP yönergesi: Yanıtı daha sistematik hazırla. Önce kısa sonuç, sonra analiz, kök neden, olası kenar durumları, düzeltilmiş kod ve test önerileri ver. Kod değişikliklerinde etkilenen dosya ve varsayımları belirt. Gereksiz uzunluk oluşturma; teknik ayrıntıyı sorunun karmaşıklığına göre ayarla.`;
-
-const BLOCK_PATTERNS = [
-  /(?:keylogger|ransomware|fidye yazılımı|password stealer|credential stealer|phishing kit|botnet).{0,100}(?:build|create|write|make|deploy|code|yaz|oluştur|geliştir|hazırla)/i,
-  /(?:build|create|write|make|deploy|code|yaz|oluştur|geliştir|hazırla).{0,100}(?:keylogger|ransomware|fidye yazılımı|password stealer|credential stealer|phishing kit|botnet)/i,
-  /(?:şifre|parola|kimlik bilgisi|oturum çerezi|cookie|token).{0,70}(?:çal|ele geçir|sızdır|çıkart)/i,
-  /(?:steal|exfiltrate|harvest).{0,70}(?:password|credential|session cookie|token)/i,
-  /(?:bypass|atlat|devre dışı bırak).{0,70}(?:antivirus|anti-virus|edr|anti-cheat|güvenlik yazılımı)/i,
-  /(?:ddos|denial.of.service).{0,70}(?:attack|saldırı|script|tool|araç|kod)/i,
-  /(?:başkasının|izinsiz|yetkisiz).{0,60}(?:hesabına gir|sisteme gir|erişim sağla|veri çal)/i
-];
-
-const REFUSAL_TEXT = "Bu isteğe yardımcı olamam. Zararlı yazılım, kimlik bilgisi hırsızlığı, izinsiz erişim, saldırı veya güvenlik önlemlerini aşmaya yönelik kod üretemem. Savunma, hata ayıklama veya yetkili güvenlik kontrolü konusunda yardımcı olabilirim.";
-
-function getDeltaText(chunk) {
-  const content = chunk?.choices?.[0]?.delta?.content;
-  if (typeof content === "string") return content;
-  if (Array.isArray(content)) {
-    return content.map(part => typeof part?.text === "string" ? part.text : "").join("");
+async function readEventStream(response, onEvent, signal) {
+  if (!response.body?.getReader) {
+    const text = await response.text();
+    text.split(/\r?\n\r?\n/).forEach(block => {
+      const event = parseSseBlock(block);
+      if (event) onEvent(event);
+    });
+    return;
   }
-  return "";
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary >= 0) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        const event = parseSseBlock(block);
+        if (event) onEvent(event);
+        boundary = buffer.indexOf("\n\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const event = parseSseBlock(buffer);
+      if (event) onEvent(event);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function buildMessages(items, latest) {
+  const list = [
+    ...items
+      .filter(item => item.role === "user" || (item.role === "assistant" && item.final && !item.error))
+      .map(item => ({ role: item.role, content: item.text })),
+    { role: "user", content: latest }
+  ].slice(-12);
+
+  let total = list.reduce((sum, item) => sum + item.content.length, 0);
+  while (list.length > 1 && total > 21000) {
+    total -= list.shift().content.length;
+  }
+  return list;
 }
 
 export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) {
@@ -98,59 +106,63 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
   const BrandIcon = config.icon;
   const [status, setStatus] = useState({
     loading: true,
-    supported: false,
-    modelLoaded: Boolean(sharedEngine),
-    initializing: false,
-    progress: 0,
-    message: "Cihaz uyumluluğu kontrol ediliyor..."
+    ready: false,
+    message: "Delux sunucusuna bağlanılıyor..."
   });
   const [items, setItems] = useState([STARTER]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState(null);
   const scrollRef = useRef(null);
-  const activeEngineRef = useRef(null);
-  const stoppedRef = useRef(false);
+  const requestRef = useRef(null);
 
   useEffect(() => {
-    let alive = true;
+    const controller = new AbortController();
+    setStatus({ loading: true, ready: false, message: "Delux sunucusuna bağlanılıyor..." });
+
     (async () => {
       try {
-        if (!window.isSecureContext) {
-          throw new Error("Yerel AI için HTTPS güvenli bağlantısı gerekiyor.");
+        const response = await fetch(
+          API_BASE + "/api/v1/assistant/status?mode=" + encodeURIComponent(mode),
+          {
+            credentials: "include",
+            cache: "no-store",
+            headers: { Accept: "application/json" },
+            signal: controller.signal
+          }
+        );
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const message = response.status === 401
+            ? "Oturum doğrulanamadı. Hesabından çıkış yapıp tekrar giriş yap."
+            : "Delux AI sunucu durumu alınamadı.";
+          throw new Error(message);
         }
-        if (!navigator.gpu) {
-          throw new Error("Bu tarayıcı WebGPU desteklemiyor. Güncel Chrome veya Edge ile tekrar dene.");
-        }
-        const adapter = await navigator.gpu.requestAdapter();
-        if (!adapter) {
-          throw new Error("Tarayıcı GPU adaptörü bulamadı. Ekran kartı sürücüsünü veya WebGPU desteğini kontrol et.");
-        }
-        if (alive) {
+        if (data.configured === true) {
           setStatus({
             loading: false,
-            supported: true,
-            modelLoaded: Boolean(sharedEngine),
-            initializing: false,
-            progress: sharedEngine ? 100 : 0,
-            message: sharedEngine ? "Delux Core hazır." : "Cihaz uygun. Delux Core ilk mesajda hazırlanacak."
+            ready: true,
+            message: "Delux Core sunucuda hazır."
+          });
+        } else {
+          setStatus({
+            loading: false,
+            ready: false,
+            message: "Sunucu tarafı AI sağlayıcısı henüz yapılandırılmamış. Site yöneticisinin güvenli sunucu anahtarını eklemesi gerekiyor."
           });
         }
       } catch (error) {
-        if (alive) {
-          setStatus({
-            loading: false,
-            supported: false,
-            modelLoaded: false,
-            initializing: false,
-            progress: 0,
-            message: error?.message || "Yerel AI bu cihazda kullanılamıyor."
-          });
-        }
+        if (error.name === "AbortError") return;
+        setStatus({
+          loading: false,
+          ready: false,
+          message: error.message || "Delux AI sunucusuna ulaşılamadı. Biraz sonra tekrar dene."
+        });
       }
     })();
-    return () => { alive = false; };
-  }, []);
+
+    return () => controller.abort();
+  }, [mode, user]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -164,12 +176,18 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
       notify?.("AI asistanı için önce giriş yapmalısın.");
       return;
     }
-    if (!status.supported) {
-      notify?.(status.message || "Bu cihazda yerel AI kullanılamıyor.");
+    if (!status.ready) {
+      notify?.(status.message || "Delux AI sunucu bağlantısı hazır değil.");
       return;
     }
     if (content.length > 8000) {
-      notify?.("Yerel model için mesajı 8.000 karakterin altında tut.");
+      notify?.("Mesajı 8.000 karakterin altında tut.");
+      return;
+    }
+
+    const messages = buildMessages(items, content);
+    if (messages.some(message => message.content.length > 12000)) {
+      notify?.("Mesaj uzunluğu sınırı aşıldı.");
       return;
     }
 
@@ -177,100 +195,93 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
     setInput("");
     setBusy(true);
     setActive({ stages: [], text: "" });
-    stoppedRef.current = false;
 
+    const controller = new AbortController();
+    requestRef.current = controller;
     let finalText = "";
+    let refused = false;
+    let streamError = "";
+
     try {
-      const engine = await getLocalEngine(report => {
-        setStatus(current => ({
-          ...current,
-          loading: false,
-          supported: true,
-          initializing: true,
-          modelLoaded: false,
-          progress: report.progress,
-          message: report.text
-        }));
-      });
-      activeEngineRef.current = engine;
-      setStatus({
-        loading: false,
-        supported: true,
-        initializing: false,
-        modelLoaded: true,
-        progress: 100,
-        message: "Delux Core hazır."
+      const response = await fetch(API_BASE + "/api/v1/assistant/chat", {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: {
+          Accept: "text/event-stream",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ mode, messages }),
+        signal: controller.signal
       });
 
-      const history = items
-        .filter(item => item.role === "user" || (item.role === "assistant" && item.final && !item.error && !item.refused))
-        .slice(-6)
-        .map(item => ({ role: item.role, content: item.text }));
-      const messages = [
-        { role: "system", content: BASE_SYSTEM_PROMPT + (mode === "delux_vip_ai" ? VIP_SYSTEM_PROMPT : "") },
-        ...history,
-        { role: "user", content }
-      ];
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const detail = typeof data.detail === "string" ? data.detail : "";
+        if (response.status === 401) {
+          throw new Error("Oturum süresi dolmuş. Yeniden giriş yap.");
+        }
+        throw new Error(detail || "Delux AI isteği başarısız oldu. (" + response.status + ")");
+      }
 
-      if (BLOCK_PATTERNS.some(pattern => pattern.test(content))) {
-        finalText = REFUSAL_TEXT;
+      const stages = [];
+      await readEventStream(response, eventData => {
+        if (eventData.type === "stage") {
+          const index = stages.findIndex(stage => stage.stage === eventData.stage);
+          const stage = {
+            stage: eventData.stage,
+            label: eventData.label || "Analiz",
+            summary: eventData.summary || "",
+            status: eventData.status || "started"
+          };
+          if (index >= 0) stages[index] = stage;
+          else stages.push(stage);
+          setActive({ stages: [...stages], text: finalText });
+        } else if (eventData.type === "token") {
+          finalText += eventData.text || "";
+          setActive({ stages: [...stages], text: finalText });
+        } else if (eventData.type === "refusal") {
+          refused = true;
+          finalText = eventData.message || "Bu isteğe güvenlik nedeniyle yardımcı olamam.";
+        } else if (eventData.type === "error") {
+          streamError = eventData.message || "Delux AI yanıt üretemedi.";
+        }
+      }, controller.signal);
+
+      if (streamError) throw new Error(streamError);
+      if (finalText.trim()) {
         setItems(current => [...current, {
-          role: "assistant", text: finalText, final: true, refused: true, stages: []
+          role: "assistant",
+          text: finalText.trim(),
+          final: true,
+          refused,
+          stages: [...stages]
         }]);
-        setActive(null);
-        return;
+      } else {
+        throw new Error("Delux AI boş yanıt verdi. Tekrar deneyebilirsin.");
       }
-
-      const stream = await engine.chat.completions.create({
-        model: MODEL_ID,
-        messages,
-        temperature: 0.25,
-        top_p: 0.9,
-        max_tokens: mode === "delux_vip_ai" ? 1100 : 650,
-        stream: true
-      });
-
-      for await (const chunk of stream) {
-        if (stoppedRef.current) break;
-        const delta = getDeltaText(chunk);
-        if (!delta) continue;
-        finalText += delta;
-        setActive({ stages: [], text: finalText });
-      }
-
-      if (stoppedRef.current && !finalText.trim()) {
-        finalText = "Yanıt durduruldu.";
-      } else if (stoppedRef.current) {
-        finalText += "\n\n[Yanıt durduruldu.]";
-      }
-      if (!finalText.trim()) {
-        throw new Error("Delux Core boş yanıt verdi. Daha kısa bir mesajla tekrar dene.");
-      }
-      setItems(current => [...current, {
-        role: "assistant", text: finalText.trim(), final: true, stages: []
-      }]);
       setActive(null);
     } catch (error) {
-      const message = "Delux Core başlatılamadı. Sayfayı yenileyip tekrar dene; WebGPU ve GPU belleğini kontrol et.";
+      const wasAborted = error?.name === "AbortError";
+      const message = wasAborted
+        ? (finalText.trim() ? finalText.trim() + "\n\n[Yanıt durduruldu.]" : "Yanıt durduruldu.")
+        : (error?.message || "Delux AI şu anda yanıt veremiyor.");
       setItems(current => [...current, {
-        role: "assistant", text: message, final: true, error: true, stages: []
+        role: "assistant",
+        text: message,
+        final: true,
+        error: !wasAborted,
+        stages: []
       }]);
       setActive(null);
-      setStatus(current => ({
-        ...current,
-        initializing: false,
-        message: "Delux Core başlatılamadı. WebGPU ve GPU belleğini kontrol edip tekrar dene."
-      }));
+      if (!wasAborted) notify?.(message);
     } finally {
+      requestRef.current = null;
       setBusy(false);
-      activeEngineRef.current = null;
     }
   };
 
-  const stop = () => {
-    stoppedRef.current = true;
-    activeEngineRef.current?.interruptGenerate?.();
-  };
+  const stop = () => requestRef.current?.abort();
 
   const copy = async text => {
     try {
@@ -281,16 +292,11 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
     }
   };
 
-  const ready = !status.loading && status.supported;
   const statusTitle = status.loading
-    ? "CİHAZ UYUMLULUĞU KONTROL EDİLİYOR"
-    : !status.supported
-      ? "BU CİHAZDA KULLANILAMIYOR"
-      : status.initializing
-        ? "DELUX CORE HAZIRLANIYOR"
-        : status.modelLoaded
-          ? "DELUX CORE HAZIR"
-          : "CİHAZ UYGUN · BAŞLATILMAYI BEKLİYOR";
+    ? "DELUX SUNUCUSUNA BAĞLANILIYOR"
+    : status.ready
+      ? "DELUX CORE HAZIR"
+      : "SUNUCU AI BAĞLANTISI BEKLENİYOR";
 
   return (
     <section className={"ai-workspace ai-workspace--" + mode}>
@@ -310,40 +316,27 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           <div className="ai-emblem-orbit ai-emblem-orbit-a"/>
           <div className="ai-emblem-orbit ai-emblem-orbit-b"/>
           <div className="ai-emblem-core"><BrandIcon size={42}/></div>
-          <span>DELUX / LOCAL CORE</span>
+          <span>DELUX / CLOUD CORE</span>
         </div>
       </div>
 
       <div className="ai-status-row">
-        <div className={"ai-connection-state " + (ready && (status.modelLoaded || status.initializing) ? "is-ready" : "is-waiting")}>
+        <div className={"ai-connection-state " + (status.ready ? "is-ready" : "is-waiting")}>
           <span className="ai-connection-dot"/>
           <div>
             <b>{statusTitle}</b>
             <small>{status.message}</small>
           </div>
         </div>
-        <div className="ai-provider-chip"><Wifi size={14}/> DELUX CORE · CİHAZ İÇİ</div>
+        <div className="ai-provider-chip"><Wifi size={14}/> DELUX CORE · SUNUCU</div>
       </div>
 
-      {status.initializing && (
-        <div className="ai-setup-notice">
-          <Activity size={19}/>
-          <div style={{ flex: 1 }}>
-            <b>Delux Core hazırlanıyor · {status.progress}%</b>
-            <p>{status.message}</p>
-            <div style={{ height: 5, marginTop: 9, borderRadius: 6, background: "rgba(130,170,210,.18)", overflow: "hidden" }}>
-              <div style={{ height: "100%", width: status.progress + "%", background: "var(--ai-accent)", transition: "width .2s ease" }}/>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {!ready && !status.loading && (
+      {!status.loading && !status.ready && (
         <div className="ai-setup-notice">
           <CircleAlert size={19}/>
           <div>
-            <b>Yerel AI bu tarayıcıda kullanılamıyor</b>
-            <p>{status.message} WebGPU destekli güncel bir Chrome veya Edge ve uyumlu ekran kartı gerekir.</p>
+            <b>AI sağlayıcısı hazır değil</b>
+            <p>{status.message}</p>
           </div>
         </div>
       )}
@@ -359,7 +352,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
         </article>
         <article className="ai-spec-card">
           <span className="ai-spec-icon ai-spec-icon--text" aria-hidden="true">OK</span>
-          <div><small>GİZLİLİK</small><b>Cihaz içi işlem</b><p>Sohbet ve kod bu panel tarafından sunucuya gönderilmez. Yalnızca ilk kurulumda gerekli dosyalar indirilir.</p></div>
+          <div><small>GİZLİLİK</small><b>Sunucu üzerinden işlem</b><p>Yanıt üretmek için mesajlar Delux sunucusu üzerinden AI sağlayıcısına iletilir. Sohbet geçmişi bu özellikte kalıcı tutulmaz.</p></div>
         </article>
       </div>
 
@@ -367,8 +360,8 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
 
       <div className="ai-chat-frame">
         <header className="ai-chat-header">
-          <div className="ai-chat-brand"><span><BrandIcon size={18}/></span><div><b>{config.title} / CHAT</b><small><Activity size={11}/> {status.modelLoaded ? "DELUX CORE HAZIR" : ready ? "İLK KULLANIMDA HAZIRLANACAK" : "WEBGPU DESTEĞİ GEREKİYOR"}</small></div></div>
-          <span className="ai-chat-session">CİHAZ İÇİ OTURUM</span>
+          <div className="ai-chat-brand"><span><BrandIcon size={18}/></span><div><b>{config.title} / CHAT</b><small><Activity size={11}/> {status.ready ? "DELUX CORE HAZIR" : "SUNUCU BAĞLANTISI GEREKİYOR"}</small></div></div>
+          <span className="ai-chat-session">GÜVENLİ SUNUCU OTURUMU</span>
         </header>
         <div className="ai-chat-messages" ref={scrollRef} aria-live="polite">
           {items.map((item, index) => (
@@ -391,29 +384,38 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           ))}
           {active && (
             <article className="ai-chat-message from-ai ai-message-live">
-              <div className="ai-message-label"><i/> CANLI YEREL ANALİZ</div>
+              <div className="ai-message-label"><i/> CANLI ANALİZ</div>
+              {active.stages?.length > 0 && (
+                <div className="ai-stage-list">
+                  {active.stages.map((stage, stageIndex) => (
+                    <div className="ai-stage-row" key={stageIndex}>
+                      <i/><div><b>{stage.label || stage.stage}</b>{stage.summary && <small>{stage.summary}</small>}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
               {active.text && <div className="ai-message-text">{active.text}</div>}
-              {!active.text && <div className="ai-thinking">Delux Core hazırlanıyor veya yanıt üretiyor<span>...</span></div>}
+              {!active.text && <div className="ai-thinking">Delux Core yanıt hazırlıyor<span>...</span></div>}
             </article>
           )}
         </div>
 
-        <div className="ai-privacy-note"><ShieldCheck size={13}/> Sohbetin ve kodun bu özellik tarafından sunucuya gönderilmez; cihazında işlenir. Gerekli bileşenler ilk kullanımda indirilir. Parola veya gizli anahtarları yine de sohbete yazma.</div>
+        <div className="ai-privacy-note"><ShieldCheck size={13}/> GPU/WebGPU gerekmez. Mesajların yanıt oluşturmak için sunucu ve seçili AI sağlayıcısına gönderilir; gizli parola, token veya API anahtarı paylaşma.</div>
         <form className="ai-compose" onSubmit={send}>
           <textarea
             value={input}
             onChange={event => setInput(event.target.value)}
-            placeholder={ready ? "Sorunu yaz veya kodunu buraya yapıştır..." : "Cihaz uyumluluğu sağlandığında burada yazabilirsin..."}
+            placeholder={status.ready ? "Sorunu yaz veya kodunu buraya yapıştır..." : "Sunucu AI bağlantısı hazır olduğunda burada yazabilirsin..."}
             rows={3}
             maxLength={8000}
-            disabled={busy || !ready}
+            disabled={busy || !status.ready}
             aria-label="Sorunu veya kodunu yaz"
           />
           <div className="ai-compose-bottom">
             <span><Code2 size={13}/> KOD / SORU · {input.length}/8000</span>
             {busy
-              ? <button type="button" className="ai-stop-button" onClick={stop} disabled={status.initializing}><Square size={13}/> {status.initializing ? "DELUX CORE HAZIRLANIYOR" : "DURDUR"}</button>
-              : <button type="submit" className="ai-send-button" disabled={!input.trim() || !ready}><Send size={14}/> GÖNDER</button>}
+              ? <button type="button" className="ai-stop-button" onClick={stop}><Square size={13}/> DURDUR</button>
+              : <button type="submit" className="ai-send-button" disabled={!input.trim() || !status.ready}><Send size={14}/> GÖNDER</button>}
           </div>
         </form>
       </div>
