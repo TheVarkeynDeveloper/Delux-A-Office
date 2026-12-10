@@ -1,31 +1,38 @@
-# DELUX AI ve DELUX VIP AI — Yerel ücretsiz motor
+# DELUX AI ve DELUX VIP AI — Sunucu tabanlı çalışma
 
-İki AI paneli artık OpenRouter veya başka bir bulut API'sine bağlanmaz. Model, kullanıcının kendi tarayıcısında WebGPU üzerinden çalışır.
+Delux AI, kullanıcının cihazında model çalıştırmaz. Modern tarayıcılarda GPU/WebGPU gerektirmeden, Delux API üzerinden yanıt üretir.
 
-## Nasıl çalışır?
+## Çalışma şekli
 
-- Kütüphane: `@mlc-ai/web-llm` (WebLLM).
-- Model: `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`.
-- İlk mesaj gönderildiğinde model dosyaları indirilip tarayıcıda hazırlanır.
-- WebLLM model verilerini tarayıcı önbelleğinde tutar; sonraki ziyaretlerde yeniden indirme gerekmeyebilir.
-- Sohbet isteği üçüncü taraf AI API'sine veya Delux API sunucusuna gönderilmez. İşlem ziyaretçinin cihazında yapılır.
-- Herhangi bir API anahtarı, OpenRouter hesabı, Render gizli değişkeni veya ücretli yedek gerekmez.
+- Ön yüz, deluxhacktools-api sunucusunun /api/v1/assistant uç noktasını kullanır.
+- Kullanıcının mevcut Delux oturumu korunur; istekler kimlik doğrulama çereziyle gönderilir.
+- Sohbet mesajları yanıt oluşturmak için Delux API ve yapılandırılmış AI sağlayıcısına iletilir.
+- Sohbet geçmişi AI asistanı tarafından veritabanına kaydedilmez.
+- Tarayıcıda model indirilmez; WebGPU, ekran kartı veya özel sürücü gerekmez.
+- İnternet bağlantısı ve Delux hesabında açık oturum gerekir.
 
-## Gereksinimler ve sınırlar
+## Sunucu yapılandırması
 
-- Site HTTPS üzerinde açılmalıdır.
-- Tarayıcı WebGPU ve uyumlu bir GPU adaptörü sunmalıdır. Güncel Chrome veya Edge önerilir.
-- İlk model indirmesi internet bağlantısı ve cihazda yeterli depolama/GPU belleği gerektirir.
-- WebGPU bulunamazsa panel açık bir uyumluluk mesajı gösterir; bulut sağlayıcıya otomatik geçiş yapılmaz.
-- Delux AI ve Delux VIP AI aynı yerel model ağırlıklarını kullanır. VIP modu daha ayrıntılı analiz yönergesi ve daha yüksek yanıt sınırı uygular; ayrı veya daha büyük bir model değildir.
-- Küçük yerel model, büyük bulut modellerinden daha zayıf olabilir. Yanıtlar test edilmelidir; doğruluk garantisi yoktur.
-- Canlı web araması ve kod çalıştırma bu sürümde yoktur.
-- Sohbetler bu bileşende kalıcı olarak kaydedilmez. Tarayıcı sayfası yenilenince mevcut sohbet geçmişi sıfırlanır.
+Render'daki deluxhacktools-api servisine şu gizli değişken eklenmelidir:
+
+- DELUX_AI_API_KEY: OpenRouter anahtarı. Bu değer yalnızca API servisinin sunucu ortamında tutulur; hiçbir zaman ön yüze gönderilmez.
+
+Asistan varsayılan olarak :free ile biten ücretsiz model kimliklerini kullanır:
+
+- Standart: recursive/flint-v1.1:free
+- VIP: nvidia/nemotron-3-ultra-550b-a55b:free
+
+İsteğe bağlı model değişkenleri: DELUX_AI_MODEL ve DELUX_VIP_AI_MODEL. Ücretli modele geçiş kod tarafından engellenir. Ücretsiz modellerin kullanılabilirliği, sağlayıcı kotası ve hız sınırları zamanla değişebilir; kesintisiz hizmet garantisi yoktur.
+
+Önemli: Kullanıcının mesajları harici AI sağlayıcısına gönderilir. Parola, oturum çerezi, API anahtarı veya kişisel gizli bilgi gönderilmemelidir. Sunucu anahtarı GitHub'a veya tarayıcı koduna yazılmamalıdır.
+
+## Sınırlar
+
+- AI sağlayıcısı ücretsiz kota veya hız sınırına ulaşırsa istek geçici olarak başarısız olabilir.
+- Canlı web araması ve kullanıcı kodunu çalıştırma bu sürümde yoktur.
+- VIP profili daha kapsamlı yanıt yönergesi ve daha yüksek çıktı sınırı kullanır; ayrı bir model olduğu anlamına gelmez.
+- Kodlar çalıştırılmış gibi sunulmaz. Cevaplar doğrulanmalıdır.
 
 ## Dağıtım
 
-Ön yüz bağımlılığı `package.json` içindeki `@mlc-ai/web-llm` paketidir. GitHub'daki `hfm-foundation` dalına yapılan değişiklikler Render statik site dağıtımını otomatik başlatır. API servisine AI ortam değişkeni eklenmesi gerekmez.
-
-## Güvenlik
-
-Asistan zararlı yazılım, kimlik bilgisi hırsızlığı, izinsiz erişim, saldırı veya güvenlik önlemlerini aşmaya yönelik istekleri reddetmelidir. Kullanıcılar parola, API anahtarı veya başka gizli bilgileri sohbete yazmamalıdır.
+Ön yüz hfm-foundation dalında Render statik site servisine, API ise aynı dalın backend/ kodundan Render web servisine dağıtılır. AI sağlayıcı anahtarı yalnızca deluxhacktools-api servisinin ortam değişkenlerinde yapılandırılır.
