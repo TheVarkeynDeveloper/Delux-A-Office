@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity, Bot, BrainCircuit, CircleAlert, ClipboardCopy,
-  Code2, Cpu, LockKeyhole, Send, ShieldCheck, Sparkles, Square, Wifi
+  Code2, Send, ShieldCheck, Sparkles, Square, Wifi
 } from "lucide-react";
 import "./assistant-workspace.css";
 
@@ -43,7 +43,7 @@ const MODES = {
     description: "Günlük sorular, temel kod incelemesi, hata ayıklama ve açıklamalar için yerel AI.",
     engineTitle: ENGINE_LABEL,
     engineDetail: "Tarayıcı GPU'su üzerinde cihaz içinde çalışır.",
-    tierNote: "İlk kullanımda model dosyaları indirilir. Sonraki açılışlarda tarayıcı önbelleği kullanılır. Yanıt kalitesi cihaz ve küçük model sınırlarıyla kısıtlıdır.",
+    tierNote: "İlk kullanımda gerekli bileşenler indirilir. Sonraki açılışlarda önbellekten açılabilir. Yanıt kalitesi cihazın donanımıyla sınırlıdır.",
     icon: Bot
   },
   delux_vip_ai: {
@@ -244,7 +244,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
         finalText += "\n\n[Yanıt durduruldu.]";
       }
       if (!finalText.trim()) {
-        throw new Error("Model boş yanıt verdi. Daha kısa bir mesajla tekrar dene.");
+        throw new Error("Delux Core boş yanıt verdi. Daha kısa bir mesajla tekrar dene.");
       }
       setItems(current => [...current, {
         role: "assistant", text: finalText.trim(), final: true, stages: []
@@ -393,12 +393,12 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
             <article className="ai-chat-message from-ai ai-message-live">
               <div className="ai-message-label"><i/> CANLI YEREL ANALİZ</div>
               {active.text && <div className="ai-message-text">{active.text}</div>}
-              {!active.text && <div className="ai-thinking">Yerel model hazırlanıyor veya yanıt üretiyor<span>...</span></div>}
+              {!active.text && <div className="ai-thinking">Delux Core hazırlanıyor veya yanıt üretiyor<span>...</span></div>}
             </article>
           )}
         </div>
 
-        <div className="ai-privacy-note"><ShieldCheck size={13}/> Sohbetin ve kodun bu AI özelliği tarafından sunucuya gönderilmez; cihazında işlenir. Model dosyaları ilk kullanımda indirilir. Parola veya gizli anahtarları yine de sohbete yazma.</div>
+        <div className="ai-privacy-note"><ShieldCheck size={13}/> Sohbetin ve kodun bu özellik tarafından sunucuya gönderilmez; cihazında işlenir. Gerekli bileşenler ilk kullanımda indirilir. Parola veya gizli anahtarları yine de sohbete yazma.</div>
         <form className="ai-compose" onSubmit={send}>
           <textarea
             value={input}
@@ -412,7 +412,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           <div className="ai-compose-bottom">
             <span><Code2 size={13}/> KOD / SORU · {input.length}/8000</span>
             {busy
-              ? <button type="button" className="ai-stop-button" onClick={stop} disabled={status.initializing}><Square size={13}/> {status.initializing ? "MODEL HAZIRLANIYOR" : "DURDUR"}</button>
+              ? <button type="button" className="ai-stop-button" onClick={stop} disabled={status.initializing}><Square size={13}/> {status.initializing ? "DELUX CORE HAZIRLANIYOR" : "DURDUR"}</button>
               : <button type="submit" className="ai-send-button" disabled={!input.trim() || !ready}><Send size={14}/> GÖNDER</button>}
           </div>
         </form>
