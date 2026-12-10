@@ -1,43 +1,46 @@
-# DELUX AI Provider Rotation
+# DELUX AI — Ücretsiz sağlayıcı yapılandırması
 
-The assistant uses an OpenAI-compatible chat-completions API from the FastAPI backend. API keys are server-side only and must never be placed in frontend code or committed to Git.
+Asistan, FastAPI arka ucundan OpenAI uyumlu sohbet API'si kullanır. API anahtarları yalnızca Render sunucu ortam değişkenlerinde tutulur; tarayıcıya veya Git deposuna konmaz.
 
-## Free-provider slots
+## Sıfır ücret ilkesi
 
-The assistant only loads a provider slot when its `IS_FREE` variable is explicitly set to `true`. This is an owner attestation, not an automatic price checker: confirm the provider and selected model are genuinely free before setting it.
+- Asistan yalnızca `IS_FREE=true` olarak açıkça işaretlenmiş sağlayıcıları kullanır.
+- İşaretlenmemiş sağlayıcılar, ücretli modeller ve ücretli yedekler otomatik olarak devreye girmez.
+- Bu işaret bir fiyat doğrulayıcısı değildir. Sağlayıcının/modelin ücretsiz katmanında olduğunun hesap sahibi tarafından doğrulanması gerekir.
+- Her başarılı kullanıcı mesajı tek bir model çağrısıyla üç inceleme rolünü (analiz, güvenlik/kalite, yanıt sentezi) yürütür. Bir sağlayıcı hatası olursa ücretsiz olarak işaretlenmiş diğer sağlayıcılar denenebilir; bu başarısız denemeler de sağlayıcı kotasına sayılabilir.
+- Ücretsiz kotalar sınırlıdır; sistem kota yenileyemez veya sınırsız kullanım vaat edemez.
 
-Primary slot (shares the existing Game Arena provider settings):
+## Sağlayıcı yuvaları
+
+Birincil yuva mevcut Game Arena API ayarlarını kullanır:
 
 - `GAME_AI_API_KEY`
 - `GAME_AI_BASE_URL`
 - `GAME_AI_MODEL`
 - `DELUX_AI_PRIMARY_IS_FREE=true`
 
-Additional slots (2 through 5):
+Ek yuvalar 2–5 için her birinde şu dört değer gerekir:
 
 - `DELUX_AI_PROVIDER_2_API_KEY`
 - `DELUX_AI_PROVIDER_2_BASE_URL`
 - `DELUX_AI_PROVIDER_2_MODEL`
 - `DELUX_AI_PROVIDER_2_IS_FREE=true`
 
-Repeat the same four variables for provider slots 3, 4, and 5. Use each provider's own API key, HTTPS base URL, and free model identifier. Do not reuse one provider's key while pretending it is another provider.
+2 yerine 3, 4 ve 5 kullanarak aynı yapıyı tekrarla. Her anahtar, kendi sağlayıcısının HTTPS adresi ve ücretsiz model kimliğiyle eşleşmelidir. Aynı anahtarı farklı sağlayıcı gibi göstermeyin.
 
-Set these in the Render **deluxhacktools-api** service environment settings. Values are secrets; do not paste keys into GitHub, website code, screenshots, or chat.
+Değerleri Render **deluxhacktools-api** servisinin Environment bölümüne gir. API anahtarlarını sohbete, GitHub'a, web koduna veya ekran görüntülerine koyma. Bu değişkenler eklenmeden sunucu tarafında AI çalışmaz.
 
-## Automatic failover behavior
+## Kota ve hata davranışı
 
-- The system rotates through configured, explicitly free slots.
-- HTTP 402/429 quota responses temporarily pause that provider for 12 hours; invalid credentials/model responses pause for 24 hours; transient upstream failures pause for 45 seconds.
-- The next available provider is tried automatically.
-- If every configured free provider is unavailable, the API returns a clear temporary-unavailable error. It does not switch to an unmarked or paid provider.
-- Provider quota replenishment is controlled by each provider. This system cannot refill tokens, speed up resets, or guarantee unlimited free use.
+- Sistem yalnızca açıkça ücretsiz olarak işaretlenmiş sağlayıcılar arasında döner.
+- Kota/ödeme sınırı yanıtları (402/429) ilgili yuvayı 12 saat beklemeye alır; kimlik/model hataları 24 saat, geçici bağlantı hataları 45 saniye bekletilir.
+- Tüm ücretsiz yuvalar kullanılamıyorsa kullanıcıya geçici erişilememe hatası döner. Ücretli sağlayıcıya geçiş yapılmaz.
+- Sağlayıcıların ücretsiz kotası ve yenilenme zamanı kendi politikalarına bağlıdır.
 
-One assistant turn uses up to four model requests: analysis, safety review, answer synthesis, and final-output safety review. Daily free quotas therefore count down faster than one request per question.
+## Barındırma
 
-## Availability
+Render API servisi mevcut Free planındadır; boşta 15 dakika sonra uykuya geçebilir ve sonraki istekte uyanır. Sürekli açık kalma garantisi yoktur. Ücretli plana yükseltme yapılmamıştır.
 
-The current Render API service uses the Free compute plan. Free Render web services spin down after 15 minutes without inbound traffic and wake on the next request. Keeping the API continuously awake requires a paid Render compute plan; the code cannot override the hosting plan's sleep behavior.
+## Güvenlik ve sınırlar
 
-## Safety
-
-User code is treated as untrusted input and is never executed by this assistant. The model stages are review roles using one configured model/provider pool; they are not separate independently trained AI systems. The final drafted answer is held until a separate safety review approves it.
+Kullanıcı kodu çalıştırılmaz ve bu özellik tarafından kalıcı olarak saklanmaz. Üç inceleme rolü aynı seçili model içinde simüle edilir; bunlar ayrı, bağımsız eğitilmiş yapay zekâlar değildir. Zararlı veya izinsiz işlemleri kolaylaştıran istekler reddedilir.
