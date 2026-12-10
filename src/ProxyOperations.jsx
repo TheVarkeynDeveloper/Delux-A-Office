@@ -27,7 +27,7 @@ const SNAPSHOT_SOURCES = [
     timeoutMs: 15000
   }
 ];
-const AUTO_REFRESH_MS = 120000;
+const AUTO_REFRESH_MS = 300000;
 const PAGE_SIZE = 50;
 const PROTOCOLS = [
   ["http", "HTTP", "Web"],
@@ -96,9 +96,9 @@ export default function ProxyOperations() {
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), source.timeoutMs);
         try {
-          const response = await fetch(source.url + "?v=" + Date.now(), {
+          const response = await fetch(source.url, {
             method: "GET",
-            cache: "no-store",
+            cache: "default",
             headers: { Accept: "application/json" },
             signal: controller.signal
           });
