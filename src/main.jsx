@@ -7,7 +7,7 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
-import AssistantWorkspace from "./AssistantWorkspace.jsx";
+const AssistantWorkspace = React.lazy(() => import("./AssistantWorkspace.jsx"));
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
@@ -206,14 +206,14 @@ function App() {
     let finishTimer;
     const timer = window.setInterval(() => {
       setWorkspaceProgress(current => {
-        const next = Math.min(100, current + (current < 35 ? 3 : current < 75 ? 2 : 1));
+        const next = Math.min(100, current + (current < 35 ? 9 : current < 75 ? 6 : 3));
         if (next >= 100) {
           window.clearInterval(timer);
           finishTimer = window.setTimeout(() => setWorkspaceLoading(false), 260);
         }
         return next;
       });
-    }, 32);
+    }, 100);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(finishTimer);
@@ -279,8 +279,8 @@ function App() {
   useEffect(() => {
     if (authState === "restoring") {
       const timer = window.setInterval(() => {
-        setBootProgress(current => current >= 88 ? 88 : Math.min(88, current + Math.max(1, Math.ceil((88 - current) * 0.075))));
-      }, 80);
+        setBootProgress(current => current >= 88 ? 88 : Math.min(88, current + Math.max(1, Math.ceil((88 - current) * 0.18))));
+      }, 200);
       return () => window.clearInterval(timer);
     }
     setBootProgress(100);
@@ -531,8 +531,8 @@ function App() {
       <section className={"page-content" + (page === "store" ? " page-content-store" : "")} aria-busy={workspaceLoading}>
         {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
-        {page === "delux-ai" && <AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/>}
-        {page === "delux-vip-ai" && <AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/>} 
+        {page === "delux-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "delux-vip-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>} 
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
