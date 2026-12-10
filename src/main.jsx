@@ -7,7 +7,7 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
-import DeluxAssistant from "./DeluxAssistant.jsx";
+import AssistantWorkspace from "./AssistantWorkspace.jsx";
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
@@ -98,6 +98,8 @@ const PAGE_LOADING_META = {
   "tools-platform": { label: "TOOL MERKEZİ", title: "TOOL MERKEZİ AÇILIYOR", description: "Araç listesi ve çalışma panelleri hazırlanıyor.", tone: "green" },
   "termux-tools": { label: "TERMUX ARAÇLARI", title: "TERMUX ARAÇLARI HAZIRLANIYOR", description: "Termux araçları ve çalışma alanı hazırlanıyor.", tone: "green" },
   "python-tools": { label: "PYTHON ARAÇLARI", title: "PYTHON ARAÇLARI HAZIRLANIYOR", description: "Python araçları ve kod çalışma alanı hazırlanıyor.", tone: "turquoise" },
+  "delux-ai": { label: "DELUX AI", title: "DELUX AI AÇILIYOR", description: "Standart ücretsiz kod analiz motoru hazırlanıyor.", tone: "blue" },
+  "delux-vip-ai": { label: "DELUX VIP AI", title: "DELUX VIP AI AÇILIYOR", description: "Gelişmiş ücretsiz kod analiz motoru hazırlanıyor.", tone: "violet" },
   "mc-server": { label: "MC SERVER", title: "MC SERVER ALANI AÇILIYOR", description: "Minecraft sunucu yönetimi için gerekli alan hazırlanıyor.", tone: "green" },
   "mc-server-cheats": { label: "MC SERVER ARAÇLARI", title: "MC SERVER ARAÇLARI YÜKLENİYOR", description: "Minecraft sunucu araçları hazırlanıyor.", tone: "green" },
   "steam-games": { label: "STEAM GAMES", title: "STEAM GAMES ALANI AÇILIYOR", description: "Steam oyun içerikleri ve araçları hazırlanıyor.", tone: "blue" },
@@ -427,6 +429,8 @@ function App() {
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
+    ["delux-ai", "DELUX AI", Bot],
+    ["delux-vip-ai", "DELUX VIP AI", Crown],
     ["telegram-bots", "TG BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
     ["mc-server", "MC SERVER", Gamepad2],
@@ -481,6 +485,8 @@ function App() {
           "anonymous-chat": "nav-anonymous-orange ",
           "game-create": "nav-game-create ",
           "proxy-operations": "nav-proxy-operations ",
+          "delux-ai": "nav-delux-ai ",
+          "delux-vip-ai": "nav-delux-vip-ai ",
           vpn: "nav-vpn ",
           "telegram-bots": "nav-tg-bots ",
           "vip-features": "nav-vip-hub ",
@@ -525,6 +531,8 @@ function App() {
       <section className={"page-content" + (page === "store" ? " page-content-store" : "")} aria-busy={workspaceLoading}>
         {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
+        {page === "delux-ai" && <AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/>}
+        {page === "delux-vip-ai" && <AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/>} 
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
@@ -540,7 +548,7 @@ function App() {
 
       <footer className="footer"><span>© 2026 DELUX HACK TOOLS</span><span>READ-ONLY SECURITY CHECKS <i>·</i> LOCAL-FIRST UTILITIES</span></footer>
     </main>
-    <DeluxAssistant user={user} apiBase={API_BASE} notify={setToast}/>
+
     {toast && <div className="toast"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
 }
