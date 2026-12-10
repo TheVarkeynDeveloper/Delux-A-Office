@@ -994,13 +994,13 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
   useEffect(() => {
     let value = 1;
     const timer = window.setInterval(() => {
-      value = Math.min(100, value + 1);
+      value = Math.min(100, value + 4);
       setIntroProgress(value);
       if (value >= 100) {
         window.clearInterval(timer);
         window.setTimeout(() => setIntroDone(true), 420);
       }
-    }, 22);
+    }, 80);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -1025,7 +1025,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       }
     };
     measure();
-    const timer = window.setInterval(measure, 15000);
+    const timer = window.setInterval(measure, 60000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
