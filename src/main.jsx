@@ -1056,8 +1056,24 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || `Sunucu isteği reddetti (${response.status}).`);
-      if (data.user) onAuthenticated(data.user);
-      else throw new Error("Giriş yanıtı geçersiz.");
+      if (!data.user) throw new Error("Giriş yanıtı geçersiz.");
+
+      // Verify the browser stored and sends the HttpOnly session cookie before
+      // opening the dashboard; otherwise F5 can immediately return to login.
+      const sessionResponse = await fetch(API_BASE + "/api/v1/auth/me", {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        headers: {"Accept": "application/json"}
+      });
+      const sessionData = await sessionResponse.json().catch(() => ({}));
+      if (!sessionResponse.ok || sessionData?.authenticated !== true || !sessionData?.user) {
+        if (sessionResponse.status === 401) {
+          throw new Error("Giriş kabul edildi ancak oturum çerezi tarayıcıda doğrulanamadı. Çerez ayarlarını kontrol edip tekrar dene.");
+        }
+        throw new Error(sessionData.detail || `Oturum doğrulanamadı (${sessionResponse.status}). Tekrar dene.`);
+      }
+      onAuthenticated(sessionData.user);
     } catch (e) {
       setError(e.message);
     } finally { setBusy(false); }
