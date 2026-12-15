@@ -105,18 +105,29 @@ async def _limit_generation(user_id: str) -> None:
         bucket.append(now)
 
 
-async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
-    api_key = os.getenv("GAME_AI_API_KEY", "").strip()
-    if not api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Gerçek oyun üretimi için sunucuda GAME_AI_API_KEY yapılandırılmalı. Hazır şablonla sahte üretim yapılmadı.",
-        )
-
+async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie: str | None = None) -> dict:
+    auth_mode = os.getenv("GAME_AI_AUTH_MODE", "bearer").strip().lower()
     base_url = os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
     model = os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip()
     if not base_url.startswith("https://") or not model:
         raise HTTPException(status_code=503, detail="Game Lab AI servis yapılandırması geçersiz.")
+
+    if auth_mode == "session-cookie":
+        if not session_cookie:
+            raise HTTPException(status_code=401, detail="Oyun üretimi için geçerli Delux oturumu gerekiyor.")
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Cookie": session_cookie,
+        }
+    else:
+        api_key = os.getenv("GAME_AI_API_KEY", "").strip()
+        if not api_key:
+            raise HTTPException(
+                status_code=503,
+                detail="Gerçek oyun üretimi için AI sağlayıcı API anahtarı yapılandırılmalı.",
+            )
+        headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json", "Accept": "application/json"}
 
     async def report(percent: int, stage: str, code_chunk: str | None = None) -> None:
         if progress_callback:
@@ -153,7 +164,6 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
         "script. Before returning, inspect syntax and controls. Do not claim unimplemented features."
     )
     timeout = aiohttp.ClientTimeout(total=240, connect=12, sock_read=210)
-    headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
     payload = {
         "model": model,
         "temperature": 0.55,
@@ -284,7 +294,7 @@ def _project_row(row) -> dict:
 
 
 @router.post("/generate")
-async def generate_game(body: GenerateBody, user=Depends(current_user)):
+async def generate_game(body: GenerateBody, request: Request, user=Depends(current_user)):
     prompt = " ".join(body.prompt.split()).strip()
     if len(prompt) < 12:
         raise HTTPException(status_code=422, detail="Oyun fikrini biraz daha ayrıntılı yaz.")
@@ -305,7 +315,7 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
         async def build() -> None:
             try:
                 await report(4, "PROMPT ANALİZ EDİLİYOR")
-                spec = await _generate_with_ai(prompt, report)
+                spec = await _generate_with_ai(prompt, report, session_cookie=request.headers.get("cookie", ""))
                 await report(96, "2D OYUN ÖNİZLEME İÇİN HAZIRLANIYOR")
                 await queue.put({
                     "type": "result",
