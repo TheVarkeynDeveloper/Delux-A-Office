@@ -333,7 +333,7 @@ export default function GameCreate({ apiBase, notify }) {
         <p>OYUN GELİŞTİRME STÜDYOSU BAŞLATILIYOR</p>
         <div className="game-boot-percent">{boot}<small>%</small></div>
         <div className="game-boot-track"><span style={{ width: boot + "%" }}/></div>
-        <div className="game-boot-footer"><span>PHASER 2D ENGINE</span><span>PROJECT VAULT</span><span>AI PIPELINE</span></div>
+        <div className="game-boot-footer"><span>NATIVE CANVAS 2D</span><span>PROJECT VAULT</span><span>AI PIPELINE</span></div>
       </section>
     );
   }
@@ -355,7 +355,7 @@ export default function GameCreate({ apiBase, notify }) {
         <div className="game-lab-toolbar-left"><span className="game-lab-live-dot"/><b>STUDIO ONLINE</b><i/> <span>PROJE ALANI</span></div>
         <div className="game-lab-toolbar-actions">
           <button className="game-lab-ghost-btn" onClick={() => setShowProjects(value => !value)}><FolderOpen size={15}/> PROJELERİM <b>{projects.length}</b></button>
-          <span className="game-lab-toolbar-version">2D GAME ENGINE / PHASER</span>
+          <span className="game-lab-toolbar-version">2D GAME ENGINE / CANVAS</span>
         </div>
       </div>
 
@@ -419,7 +419,7 @@ export default function GameCreate({ apiBase, notify }) {
                 </div>
                 <div className="game-terminal-footer">
                   <span><i/> GERÇEK AI KAYNAK KODU</span>
-                  <span>2D CANVAS / PHASER</span>
+                  <span>NATIVE 2D CANVAS</span>
                   <span>{terminalCode.length.toLocaleString("tr-TR")} KARAKTER</span>
                 </div>
               </div>
