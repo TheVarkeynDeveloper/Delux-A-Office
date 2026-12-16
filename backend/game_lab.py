@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.auth import current_user, _db, _check_origin
+from backend.auth import current_user, _db, _check_origin, SESSION_COOKIE
 from backend.game_runtime import ensure_phaser_runtime, normalize_generated_html
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
@@ -105,27 +105,33 @@ async def _limit_generation(user_id: str) -> None:
         bucket.append(now)
 
 
-def _provider_headers() -> dict[str, str]:
-    """Authenticate with a server-side provider key; never forward a user's session cookie."""
+def _provider_headers(session_cookie: str | None = None) -> dict[str, str]:
+    """Send the server key and only the Delux session cookie to the first-party game Worker."""
     api_key = os.getenv("GAME_AI_API_KEY", "").strip()
     if not api_key:
         raise HTTPException(
             status_code=503,
             detail="Gerçek oyun üretimi için sunucuda GAME_AI_API_KEY yapılandırılmalı.",
         )
+    if not session_cookie or len(session_cookie) > 4096:
+        raise HTTPException(
+            status_code=401,
+            detail="Oyun üretimi için geçerli Delux oturumu gerekiyor.",
+        )
     return {
         "Authorization": "Bearer " + api_key,
+        "Cookie": f"{SESSION_COOKIE}={session_cookie}",
         "Content-Type": "application/json",
         "Accept": "application/json",
     }
 
 
-async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
+async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie: str | None = None) -> dict:
     base_url = os.getenv("GAME_AI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
     model = os.getenv("GAME_AI_MODEL", "gpt-4o-mini").strip()
     if not base_url.startswith("https://") or not model:
         raise HTTPException(status_code=503, detail="Game Lab AI servis yapılandırması geçersiz.")
-    headers = _provider_headers()
+    headers = _provider_headers(session_cookie)
 
     async def report(percent: int, stage: str, code_chunk: str | None = None) -> None:
         if progress_callback:
@@ -296,7 +302,7 @@ def _project_row(row) -> dict:
 
 
 @router.post("/generate")
-async def generate_game(body: GenerateBody, user=Depends(current_user)):
+async def generate_game(body: GenerateBody, request: Request, user=Depends(current_user)):
     prompt = " ".join(body.prompt.split()).strip()
     if len(prompt) < 12:
         raise HTTPException(status_code=422, detail="Oyun fikrini biraz daha ayrıntılı yaz.")
@@ -317,7 +323,7 @@ async def generate_game(body: GenerateBody, user=Depends(current_user)):
         async def build() -> None:
             try:
                 await report(4, "PROMPT ANALİZ EDİLİYOR")
-                spec = await _generate_with_ai(prompt, report)
+                spec = await _generate_with_ai(prompt, report, request.cookies.get(SESSION_COOKIE))
                 await report(96, "2D OYUN ÖNİZLEME İÇİN HAZIRLANIYOR")
                 await queue.put({
                     "type": "result",
