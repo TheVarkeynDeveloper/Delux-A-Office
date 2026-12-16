@@ -161,6 +161,8 @@ export default function GameCreate({ apiBase, notify }) {
     setBusy(true);
     setProgress(1);
     setStage("İSTEK ANALİZ EDİLİYOR");
+    setAiStatus("checking");
+    setAiMessage("İlk üretim isteği gönderildi; AI sağlayıcısının yanıtı bekleniyor.");
     setTerminalCode("");
     setGameResult("");
     setShowSource(false);
@@ -412,7 +414,7 @@ export default function GameCreate({ apiBase, notify }) {
 
           <div className="game-ai-status-card">
             <span className={"game-ai-status-light " + (aiStatus === "connected" ? "is-connected" : ["not_configured", "credits_required"].includes(aiStatus) ? "is-limited" : "")}/>
-            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "credits_required" ? "AI SAĞLAYICI PLANI / KREDİ ENGELİ" : aiStatus === "not_configured" ? "AI API AYARI GEREKLİ" : aiStatus === "saved" ? "KAYITLI PROJE" : aiStatus === "error" ? "AI MOTORU HATA VERDİ" : "AI MOTORU BEKLEMEDE"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
+            <div><b>{aiStatus === "connected" ? "AI MOTORU BAĞLI" : aiStatus === "credits_required" ? "AI SAĞLAYICI PLANI / KREDİ ENGELİ" : aiStatus === "not_configured" ? "AI API AYARI GEREKLİ" : aiStatus === "saved" ? "KAYITLI PROJE" : aiStatus === "error" ? "AI MOTORU HATA VERDİ" : aiStatus === "checking" ? "AI MOTORU KONTROL EDİLİYOR" : "İLK İSTEK BEKLENİYOR"}</b><small>{aiMessage || "Üretim servisi durum bilgisi ilk oyun isteğinde gösterilir."}</small></div>
           </div>
 
           {gameResult && <div className="game-error-banner"><AlertCircle size={15}/>{gameResult}</div>}
