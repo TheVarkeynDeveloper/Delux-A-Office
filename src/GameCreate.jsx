@@ -465,7 +465,7 @@ export default function GameCreate({ apiBase, notify }) {
                 <div><div className="game-stage-overline"><span/> LIVE GAME PREVIEW / {spec.runtime === "generated" ? (spec.engine || "AI CUSTOM BUILD").toUpperCase() : (KIND_NAMES[spec.kind] || "GAME")}</div><h2>{spec.title}</h2><p>{spec.subtitle}</p></div>
                 <div className="game-stage-actions">
                   <button title="Yeniden başlat" onClick={restart}><RefreshCw size={16}/></button>
-                  <button title={playing ? "Duraklat" : "Oyna"} onClick={togglePlayback}>{playing ? <Pause size={16}/> : <Play size={16}/></button>
+                  <button title={playing ? "Duraklat" : "Oyna"} onClick={togglePlayback}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>
                   <button title="Gerçek kaynak kodlarını ZIP olarak indir" onClick={exportProject}><Download size={16}/></button>
                   <button title={showSource ? "Kaynak kodunu gizle" : "Kaynak kodunu göster"} onClick={() => setShowSource(value => !value)}><Code2 size={16}/></button>
                   <button title="Tam ekran" onClick={toggleFullscreen}><Maximize2 size={16}/></button>
