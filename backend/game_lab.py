@@ -151,7 +151,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "Implement the user's actual game request as a complete, playable 2D game. "
         "Output ONLY one complete standalone HTML document, with no markdown fences, "
         "no explanations, and no JSON wrapper. The HTML must include a canvas, all required "
-        CSS, and the actual JavaScript game source. Keep the implementation compact and optimized: target roughly 5,000-8,000 output tokens, avoid unused systems and long comments, and prioritize working gameplay over decorative code. Prefer the native HTML5 2D Canvas API and implement 
+        "CSS, and the actual JavaScript game source. Keep the implementation compact and optimized: target roughly 5,000-8,000 output tokens, avoid unused systems and long comments, and prioritize working gameplay over decorative code. Prefer the native HTML5 2D Canvas API and implement "
         "the complete game loop yourself. You MAY use Phaser 3.90 for a richer 2D game, but ONLY by "
         "including exactly this synchronous script before every inline game script: "
         "<script src='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'></script>. "
@@ -165,7 +165,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "the user described. Use procedural 2D art (Canvas shapes, gradients, particles, "
         "sprite-like drawings) rather than placeholder rectangles when possible. "
         "The game must have a real update/render loop, collisions, responsive scaling, "
-        keyboard and touch controls, visible instructions, start/restart, pause/resume, a visible semantic HTML start button with a real click and touch handler, and reliable game-start state changes. Expose window.DELUX_GAME_CONTROL(action) for start, pause, resume, restart; start/resume must set the game running and hide the start overlay, and restart must reset and start the game. 
+        "keyboard and touch controls, visible instructions, start/restart, pause/resume, a visible semantic HTML start button with a real click and touch handler, and reliable game-start state changes. Expose window.DELUX_GAME_CONTROL(action) for start, pause, resume, restart; start/resume must set the game running and hide the start overlay, and restart must reset and start the game. "
         "score/objective feedback, and a meaningful win or game-over condition. "
         
         "Send score updates using parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
