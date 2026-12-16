@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 
-from backend.game_runtime import normalize_generated_html
+from backend.game_runtime import ensure_phaser_runtime, normalize_generated_html
 from backend.game_lab import _normalize_spec, _generate_with_ai
 
 
@@ -25,6 +25,21 @@ def phaser_game(script="const gameEngine = Phaser.CANVAS; window.DELUX_GAME_CONT
 
 
 class GameRuntimeTests(unittest.TestCase):
+    def test_missing_phaser_runtime_is_added_before_game_code(self):
+        source = phaser_game().replace(
+            '<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>',
+            "",
+        )
+        repaired = ensure_phaser_runtime(source)
+        runtime_tag = '<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>'
+        self.assertIn(runtime_tag, repaired)
+        self.assertLess(repaired.index(runtime_tag), repaired.index("const gameEngine"))
+        self.assertEqual(normalize_generated_html(repaired), repaired)
+
+    def test_native_canvas_game_does_not_gain_external_runtime(self):
+        source = html_game()
+        self.assertEqual(ensure_phaser_runtime(source), source)
+
     def test_generated_2d_html_is_accepted(self):
         source = html_game()
         self.assertEqual(normalize_generated_html(source), source)
