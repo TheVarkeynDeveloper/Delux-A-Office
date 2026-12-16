@@ -4,7 +4,21 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 
-from backend.game_lab import _provider_headers
+from backend.game_lab import _provider_headers, _stream_progress
+
+
+class GameLabProgressTests(unittest.TestCase):
+    def test_stream_progress_tracks_received_source_characters(self):
+        self.assertEqual(_stream_progress(0), 18)
+        self.assertEqual(_stream_progress(300), 19)
+        self.assertEqual(_stream_progress(1500), 23)
+
+    def test_stream_progress_is_bounded_and_monotonic(self):
+        samples = [_stream_progress(value) for value in (0, 300, 900, 3000, 9000, 20400, 50000)]
+        self.assertEqual(samples, sorted(samples))
+        self.assertEqual(samples[-2], 86)
+        self.assertEqual(samples[-1], 86)
+        self.assertTrue(all(18 <= value <= 86 for value in samples))
 
 
 class GameLabProviderAuthorizationTests(unittest.TestCase):
