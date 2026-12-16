@@ -561,7 +561,16 @@ function GameCanvas({ spec, playing, gameStarted, restartToken, inputRef, onScor
     if (frameLoaded) iframeReadyRef.current = true;
     if (!iframeReadyRef.current) return;
     const restartRequested = lastRestartTokenRef.current !== restartToken;
-    const action = restartRequested ? "restart" : (!gameStarted ? "pause" : (!playing ? "pause" : (controlSentRef.current ? "resume" : "start")));
+    // Do not send "pause" into an unstarted game: many generated engines are
+    // initialized in a menu state and have not created their control loop yet.
+    const action = restartRequested
+      ? "restart"
+      : !gameStarted
+        ? null
+        : playing
+          ? (controlSentRef.current ? "resume" : "start")
+          : "pause";
+    if (!action) return;
     iframeRef.current?.contentWindow?.postMessage({ channel: "delux-game-lab", action }, "*");
     if (restartRequested) lastRestartTokenRef.current = restartToken;
     if (action !== "pause") controlSentRef.current = true;
