@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth import current_user, _db, _check_origin
-from backend.game_runtime import normalize_generated_html
+from backend.game_runtime import ensure_phaser_runtime, normalize_generated_html
 
 router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
 logger = logging.getLogger("delux.game_lab")
@@ -260,6 +260,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None) -> dict:
                 if not candidate:
                     raise ValueError("AI boş oyun kodu döndürdü.")
                 await report(92, "2D OYUN KODU DOĞRULANIYOR")
+                candidate = ensure_phaser_runtime(candidate)
                 spec = _normalize_spec({"html": candidate}, prompt)
                 logger.info("Game Arena generated valid project: model=%s chars=%s engine=%s", model, len(candidate), spec["engine"])
                 return spec
