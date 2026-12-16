@@ -30,7 +30,7 @@ const KIND_NAMES = {
 
 function createSandboxDocument(source) {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
-  const bridge = '<script>(function(){var allowed={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1," ":1,w:1,a:1,s:1,d:1,W:1,A:1,S:1,D:1,Enter:1,Escape:1};window.addEventListener("message",function(event){var data=event.data||{};if(data.channel!=="delux-game-lab")return;if(data.action==="key"){if(!allowed[data.key])return;var key=data.key;var code=key===" "?"Space":/^Arrow/.test(key)?key:/^[a-z]$/i.test(key)?"Key"+key.toUpperCase():key;document.dispatchEvent(new KeyboardEvent(data.pressed?"keydown":"keyup",{key:key,code:code,bubbles:true,cancelable:true}));return;}if(["pause","resume","restart"].indexOf(data.action)>=0&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
+  const bridge = "<script>\n(function () {\n  var allowed = {ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,\" \":1,w:1,a:1,s:1,d:1,W:1,A:1,S:1,D:1,Enter:1,Escape:1};\n  var held = Object.create(null);\n  function emitKey(key, pressed) {\n    if (!allowed[key]) return;\n    held[key] = !!pressed;\n    var code = key === \" \" ? \"Space\" : /^Arrow/.test(key) ? key : /^[a-z]$/i.test(key) ? \"Key\" + key.toUpperCase() : key;\n    var target = document.querySelector(\"canvas\") || document.activeElement || document.body;\n    target.dispatchEvent(new KeyboardEvent(pressed ? \"keydown\" : \"keyup\", {\n      key: key, code: code, bubbles: true, cancelable: true,\n      repeat: !!pressed && !!held[key]\n    }));\n  }\n  function visible(element) {\n    if (!element) return false;\n    var rect = element.getBoundingClientRect();\n    var style = window.getComputedStyle(element);\n    return rect.width > 0 && rect.height > 0 && style.display !== \"none\" && style.visibility !== \"hidden\";\n  }\n  function activateFallback(action) {\n    var selector = \"button,[role='button'],input[type='button'],input[type='submit']\";\n    var pattern = action === \"restart\" ? /(yeniden|tekrar|restart)/i : /(başla|başlat|oyna|start|play|devam|continue|resume)/i;\n    var button = Array.from(document.querySelectorAll(selector)).find(function (element) {\n      var label = [element.innerText, element.textContent, element.getAttribute(\"aria-label\"), element.getAttribute(\"title\"), element.value].filter(Boolean).join(\" \");\n      return visible(element) && pattern.test(label);\n    });\n    if (button) {\n      button.click();\n      return true;\n    }\n    if (action === \"start\" || action === \"resume\") {\n      var canvas = document.querySelector(\"canvas\");\n      if (canvas) {\n        var rect = canvas.getBoundingClientRect();\n        var init = {bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,button:0};\n        if (window.PointerEvent) {\n          canvas.dispatchEvent(new PointerEvent(\"pointerdown\", Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"}, init)));\n          canvas.dispatchEvent(new PointerEvent(\"pointerup\", Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"}, init)));\n        }\n        canvas.dispatchEvent(new MouseEvent(\"click\", init));\n        return true;\n      }\n    }\n    return false;\n  }\n  function runControl(action) {\n    var handled = false;\n    try {\n      if (typeof window.DELUX_GAME_CONTROL === \"function\") {\n        handled = window.DELUX_GAME_CONTROL(action) === true;\n      }\n    } catch (error) {\n      parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(error && error.message || error)}, \"*\");\n    }\n    if (!handled && action !== \"pause\") activateFallback(action);\n  }\n  window.addEventListener(\"message\", function (event) {\n    if (event.source !== parent) return;\n    var data = event.data || {};\n    if (data.channel !== \"delux-game-lab\") return;\n    if (data.action === \"key\") {\n      emitKey(data.key, !!data.pressed);\n      return;\n    }\n    if ([\"start\",\"pause\",\"resume\",\"restart\"].indexOf(data.action) >= 0) runControl(data.action);\n  });\n  window.addEventListener(\"blur\", function () {\n    Object.keys(held).forEach(function (key) {\n      if (held[key]) emitKey(key, false);\n    });\n  });\n  window.addEventListener(\"error\", function (event) {\n    parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(event.message || \"Oyun çalışma hatası\")}, \"*\");\n  });\n  window.addEventListener(\"unhandledrejection\", function (event) {\n    parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(event.reason && event.reason.message || event.reason || \"Oyun çalışma hatası\")}, \"*\");\n  });\n})();\n</script>";
   const html = String(source || "").trim();
   if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + policy + bridge);
   return '<!doctype html><html><head>' + policy + bridge + '</head><body>' + html + '</body></html>';
@@ -110,7 +110,8 @@ export default function GameCreate({ apiBase, notify }) {
   const [terminalCode, setTerminalCode] = useState("");
   const [aiStatus, setAiStatus] = useState("idle");
   const [aiMessage, setAiMessage] = useState("");
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [gameStarted, setGameStarted] = useState(false);
   const [restartToken, setRestartToken] = useState(0);
   const [score, setScore] = useState(0);
   const [gameResult, setGameResult] = useState("");
@@ -192,7 +193,8 @@ export default function GameCreate({ apiBase, notify }) {
       setProjectId(null);
       setScore(0);
       setRestartToken(value => value + 1);
-      setPlaying(true);
+      setPlaying(false);
+      setGameStarted(false);
       setAiStatus(data.ai_status || "unknown");
       setAiMessage(data.message || "");
       notify(data.ai_status === "connected" ? "Yapay zekâ özel oyun kodunu üretti." : "Oynanabilir oyun hazır; üretim durumunu kontrol et.");
@@ -254,7 +256,8 @@ export default function GameCreate({ apiBase, notify }) {
     setScore(0);
     setGameResult("");
     setRestartToken(value => value + 1);
-    setPlaying(true);
+    setPlaying(false);
+    setGameStarted(false);
     setShowProjects(false);
   };
 
@@ -311,11 +314,22 @@ export default function GameCreate({ apiBase, notify }) {
     }
   };
 
+  const startGame = () => {
+    setGameStarted(true);
+    setPlaying(true);
+  };
+
+  const togglePlayback = () => {
+    if (playing) setPlaying(false);
+    else startGame();
+  };
+
   const restart = () => {
     setScore(0);
     setGameResult("");
-    setRestartToken(value => value + 1);
+    setGameStarted(true);
     setPlaying(true);
+    setRestartToken(value => value + 1);
   };
 
   const toggleFullscreen = async () => {
@@ -451,7 +465,7 @@ export default function GameCreate({ apiBase, notify }) {
                 <div><div className="game-stage-overline"><span/> LIVE GAME PREVIEW / {spec.runtime === "generated" ? (spec.engine || "AI CUSTOM BUILD").toUpperCase() : (KIND_NAMES[spec.kind] || "GAME")}</div><h2>{spec.title}</h2><p>{spec.subtitle}</p></div>
                 <div className="game-stage-actions">
                   <button title="Yeniden başlat" onClick={restart}><RefreshCw size={16}/></button>
-                  <button title={playing ? "Duraklat" : "Oyna"} onClick={() => setPlaying(value => !value)}>{playing ? <Pause size={16}/> : <Play size={16}/>}</button>
+                  <button title={playing ? "Duraklat" : "Oyna"} onClick={togglePlayback}>{playing ? <Pause size={16}/> : <Play size={16}/></button>
                   <button title="Gerçek kaynak kodlarını ZIP olarak indir" onClick={exportProject}><Download size={16}/></button>
                   <button title={showSource ? "Kaynak kodunu gizle" : "Kaynak kodunu göster"} onClick={() => setShowSource(value => !value)}><Code2 size={16}/></button>
                   <button title="Tam ekran" onClick={toggleFullscreen}><Maximize2 size={16}/></button>
@@ -459,9 +473,10 @@ export default function GameCreate({ apiBase, notify }) {
               </div>
               <div className="game-canvas-wrap" ref={canvasWrap}>
                 <div className="game-canvas-topline"><span>{spec.world}</span><span><i/> {spec.runtime === "generated" ? "SANDBOX BUILD" : (playing ? "OYUN AKTİF" : "DURAKLATILDI")}</span></div>
-                <GameCanvas spec={spec} playing={playing} restartToken={restartToken} inputRef={inputRef} onScore={setScore} onGameOver={(result) => { setGameResult(result); setPlaying(false); }}/>
+                <GameCanvas spec={spec} playing={playing} gameStarted={gameStarted} restartToken={restartToken} inputRef={inputRef} onScore={setScore} onGameOver={(result) => { setGameResult(result); setPlaying(false); }}/>
                 {gameResult && !busy && <div className="game-result-overlay"><div><Trophy size={28}/><b>{gameResult}</b><small>SKORUN: {score}</small><button onClick={restart}><RefreshCw size={15}/> YENİDEN OYNA</button></div></div>}
-                {!playing && !gameResult && <div className="game-pause-overlay"><span><Pause size={22}/></span><b>OYUN DURAKLATILDI</b><button onClick={() => setPlaying(true)}><Play size={14}/> DEVAM ET</button></div>}
+                {!gameStarted && !gameResult && <div className="game-start-overlay"><div><span><Play size={24}/></span><b>OYUNA HAZIR MISIN?</b><small>OYUNU BAŞLATMAK İÇİN DÜĞMEYE BAS</small><button onClick={startGame}><Play size={15}/> OYUNA BAŞLA</button></div></div>}
+                {gameStarted && !playing && !gameResult && <div className="game-pause-overlay"><span><Pause size={22}/></span><b>OYUN DURAKLATILDI</b><button onClick={startGame}><Play size={14}/> DEVAM ET</button></div>}
               </div>
               <div className="game-touch-controls">
                 <div><span>OYUN KONTROLLERİ</span><small><Keyboard size={12}/> {spec.kind === "slicer" ? "FARE / PARMAKLA KAYDIR" : "KLAVYE / DOKUNMATİK"}</small></div>
@@ -505,15 +520,17 @@ export default function GameCreate({ apiBase, notify }) {
   );
 }
 
-function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver }) {
+function GameCanvas({ spec, playing, gameStarted, restartToken, inputRef, onScore, onGameOver }) {
   const canvasRef = useRef(null);
   const iframeRef = useRef(null);
+  const controlSentRef = useRef(false);
   const playingRef = useRef(playing);
   const onScoreRef = useRef(onScore);
   const onGameOverRef = useRef(onGameOver);
 
   useEffect(() => { playingRef.current = playing; }, [playing]);
   useEffect(() => { onScoreRef.current = onScore; onGameOverRef.current = onGameOver; }, [onScore, onGameOver]);
+  useEffect(() => { controlSentRef.current = false; }, [spec?.html]);
 
   useEffect(() => {
     if (spec?.runtime !== "generated") return undefined;
@@ -533,12 +550,14 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
     return () => window.removeEventListener("message", handleMessage);
   }, [spec?.runtime]);
 
-  useEffect(() => {
+  const sendFrameControl = () => {
     if (spec?.runtime !== "generated") return;
-    iframeRef.current?.contentWindow?.postMessage({
-      channel: "delux-game-lab", action: playing ? "resume" : "pause"
-    }, "*");
-  }, [playing, spec?.runtime, restartToken]);
+    const action = !gameStarted || !playing ? "pause" : (controlSentRef.current ? "resume" : "start");
+    iframeRef.current?.contentWindow?.postMessage({ channel: "delux-game-lab", action }, "*");
+    if (gameStarted && playing) controlSentRef.current = true;
+  };
+
+  useEffect(() => { sendFrameControl(); }, [playing, gameStarted, spec?.runtime, restartToken]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -853,9 +872,7 @@ function GameCanvas({ spec, playing, restartToken, inputRef, onScore, onGameOver
         allow="fullscreen"
         referrerPolicy="no-referrer"
         srcDoc={createSandboxDocument(spec.html)}
-        onLoad={() => iframeRef.current?.contentWindow?.postMessage({
-          channel: "delux-game-lab", action: playing ? "resume" : "pause"
-        }, "*")}
+        onLoad={sendFrameControl}
       />
     );
   }
