@@ -20,6 +20,53 @@ _NETWORK_MARKERS = re.compile(
 _EXTERNAL_RESOURCE = re.compile(r"<\s*(?:img|audio|video|source|link)\b[^>]*\b(?:src|href)\s*=\s*['\"]https?://", re.I)
 
 
+_PHASER_REFERENCE = re.compile(r"\bPhaser\s*(?:\.|\[)|\bnew\s+Phaser\b", re.I)
+_PHASER_SCRIPT = '<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>'
+
+
+def ensure_phaser_runtime(value: object) -> str:
+    """Repair a common model omission by adding the one approved Phaser runtime."""
+    if not isinstance(value, str):
+        raise ValueError("AI oyun HTML kaynak kodu üretmedi.")
+    html = value.strip()
+    if not _PHASER_REFERENCE.search(html):
+        return html
+
+    script_tags = list(_SCRIPT_TAG.finditer(html))
+    approved = []
+    for match in script_tags:
+        src_match = _SCRIPT_SRC.search(match.group(1))
+        if not src_match:
+            continue
+        parsed = urlsplit(src_match.group(1))
+        if (
+            parsed.scheme == "https"
+            and parsed.netloc.lower() == "cdn.jsdelivr.net"
+            and parsed.path == _ALLOWED_PHASER_PATH
+            and not parsed.query
+            and not parsed.fragment
+        ):
+            approved.append(match)
+
+    first_inline = next((match for match in script_tags if not _SCRIPT_SRC.search(match.group(1))), None)
+    if approved and (first_inline is None or approved[0].start() < first_inline.start()):
+        return html
+
+    # If the model placed the approved tag after game code, move it before inline scripts.
+    if approved:
+        match = approved[0]
+        html = html[:match.start()] + html[match.end():]
+        script_tags = list(_SCRIPT_TAG.finditer(html))
+        first_inline = next((item for item in script_tags if not _SCRIPT_SRC.search(item.group(1))), None)
+
+    if first_inline:
+        insert_at = first_inline.start()
+    else:
+        body_end = re.search(r"</body\s*>", html, re.I)
+        insert_at = body_end.start() if body_end else len(html)
+    return html[:insert_at] + _PHASER_SCRIPT + html[insert_at:]
+
+
 def normalize_generated_html(value: object) -> str:
     """Accept a complete, playable 2D HTML game and reject 3D/network-capable output."""
     if not isinstance(value, str) or not value.strip():
