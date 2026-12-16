@@ -24,6 +24,15 @@ router = APIRouter(prefix="/api/v1/game-lab", tags=["game-lab"])
 logger = logging.getLogger("delux.game_lab")
 RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 RATE_LOCK = asyncio.Lock()
+STREAM_PROGRESS_START = 18
+STREAM_PROGRESS_MAX = 86
+STREAM_PROGRESS_CHARS_PER_POINT = 300
+
+
+def _stream_progress(char_count: int) -> int:
+    """Report source-stream progress from bytes actually received, never elapsed time."""
+    chars = max(0, int(char_count))
+    return min(STREAM_PROGRESS_MAX, STREAM_PROGRESS_START + chars // STREAM_PROGRESS_CHARS_PER_POINT)
 
 
 async def init_game_lab() -> None:
@@ -142,7 +151,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "Implement the user's actual game request as a complete, playable 2D game. "
         "Output ONLY one complete standalone HTML document, with no markdown fences, "
         "no explanations, and no JSON wrapper. The HTML must include a canvas, all required "
-        "CSS, and the actual JavaScript game source. Prefer the native HTML5 2D Canvas API and implement "
+        CSS, and the actual JavaScript game source. Keep the implementation compact and optimized: target roughly 5,000-8,000 output tokens, avoid unused systems and long comments, and prioritize working gameplay over decorative code. Prefer the native HTML5 2D Canvas API and implement 
         "the complete game loop yourself. You MAY use Phaser 3.90 for a richer 2D game, but ONLY by "
         "including exactly this synchronous script before every inline game script: "
         "<script src='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'></script>. "
@@ -156,9 +165,9 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "the user described. Use procedural 2D art (Canvas shapes, gradients, particles, "
         "sprite-like drawings) rather than placeholder rectangles when possible. "
         "The game must have a real update/render loop, collisions, responsive scaling, "
-        "keyboard and touch controls, visible instructions, start/restart, pause/resume, "
+        keyboard and touch controls, visible instructions, start/restart, pause/resume, a visible semantic HTML start button with a real click and touch handler, and reliable game-start state changes. Expose window.DELUX_GAME_CONTROL(action) for start, pause, resume, restart; start/resume must set the game running and hide the start overlay, and restart must reset and start the game. 
         "score/objective feedback, and a meaningful win or game-over condition. "
-        "Expose window.DELUX_GAME_CONTROL(action) supporting pause, resume, restart. "
+        
         "Send score updates using parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
         "and game completion using type:'gameover' and a short Turkish message. "
         "All game UI text must be Turkish. The page must work in an isolated iframe. "
@@ -173,8 +182,8 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
     timeout = aiohttp.ClientTimeout(total=240, connect=12, sock_read=210)
     payload = {
         "model": model,
-        "temperature": 0.55,
-        "max_tokens": 24000,
+        "temperature": 0.4,
+        "max_tokens": 14000,
         "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
@@ -214,7 +223,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
                     content_parts.append(piece)
                     char_count += len(piece)
                     finish_reason = choices[0].get("finish_reason")
-                    await report(76, "AI KAYNAK KODU ALINDI", piece)
+                    await report(_stream_progress(char_count), "AI KAYNAK KODU ALINDI", piece)
                 else:
                     await report(18, "GERÇEK OYUN KAYNAK KODU ÜRETİLİYOR")
                     while True:
@@ -248,7 +257,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
                         if isinstance(piece, str) and piece:
                             content_parts.append(piece)
                             char_count += len(piece)
-                            percent = min(88, 18 + char_count // 1100)
+                            percent = _stream_progress(char_count)
                             last_reported = max(last_reported, percent)
                             await report(last_reported, "GERÇEK 2D OYUN KODU AKTARILIYOR", piece)
     
