@@ -30,7 +30,7 @@ const KIND_NAMES = {
 
 function createSandboxDocument(source) {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
-  const bridge = "<script>\n(function () {\n  var allowed = {ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,\" \":1,w:1,a:1,s:1,d:1,W:1,A:1,S:1,D:1,Enter:1,Escape:1};\n  var held = Object.create(null);\n  function emitKey(key, pressed) {\n    if (!allowed[key]) return;\n    var wasHeld = !!held[key]; held[key] = !!pressed;\n    var code = key === \" \" ? \"Space\" : /^Arrow/.test(key) ? key : /^[a-z]$/i.test(key) ? \"Key\" + key.toUpperCase() : key;\n    var target = document.querySelector(\"canvas\") || document.activeElement || document.body;\n    target.dispatchEvent(new KeyboardEvent(pressed ? \"keydown\" : \"keyup\", {\n      key: key, code: code, bubbles: true, cancelable: true,\n      repeat: !!pressed && wasHeld\n    }));\n  }\n  function visible(element) {\n    if (!element) return false;\n    var rect = element.getBoundingClientRect();\n    var style = window.getComputedStyle(element);\n    return rect.width > 0 && rect.height > 0 && style.display !== \"none\" && style.visibility !== \"hidden\";\n  }\n  function activateFallback(action) {\n    var selector = \"button,[role='button'],input[type='button'],input[type='submit']\";\n    var pattern = action === \"restart\" ? /(yeniden|tekrar|restart)/i : /(başla|başlat|oyna|start|play|devam|continue|resume)/i;\n    var button = Array.from(document.querySelectorAll(selector)).find(function (element) {\n      var label = [element.innerText, element.textContent, element.getAttribute(\"aria-label\"), element.getAttribute(\"title\"), element.value].filter(Boolean).join(\" \");\n      return visible(element) && pattern.test(label);\n    });\n    if (button) {\n      button.click();\n      return true;\n    }\n    if (action === \"start\" || action === \"resume\") {\n      var canvas = document.querySelector(\"canvas\");\n      if (canvas) {\n        var rect = canvas.getBoundingClientRect();\n        var init = {bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,button:0};\n        if (window.PointerEvent) {\n          canvas.dispatchEvent(new PointerEvent(\"pointerdown\", Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"}, init)));\n          canvas.dispatchEvent(new PointerEvent(\"pointerup\", Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"}, init)));\n        }\n        canvas.dispatchEvent(new MouseEvent(\"click\", init));\n        return true;\n      }\n    }\n    return false;\n  }\n  function runControl(action) {\n    var handled = false;\n    try {\n      if (typeof window.DELUX_GAME_CONTROL === \"function\") {\n        handled = window.DELUX_GAME_CONTROL(action) === true;\n      }\n    } catch (error) {\n      parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(error && error.message || error)}, \"*\");\n    }\n    if (!handled && action !== \"pause\") activateFallback(action);\n  }\n  window.addEventListener(\"message\", function (event) {\n    if (event.source !== parent) return;\n    var data = event.data || {};\n    if (data.channel !== \"delux-game-lab\") return;\n    if (data.action === \"key\") {\n      emitKey(data.key, !!data.pressed);\n      return;\n    }\n    if ([\"start\",\"pause\",\"resume\",\"restart\"].indexOf(data.action) >= 0) runControl(data.action);\n  });\n  window.addEventListener(\"blur\", function () {\n    Object.keys(held).forEach(function (key) {\n      if (held[key]) emitKey(key, false);\n    });\n  });\n  window.addEventListener(\"error\", function (event) {\n    parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(event.message || \"Oyun çalışma hatası\")}, \"*\");\n  });\n  window.addEventListener(\"unhandledrejection\", function (event) {\n    parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(event.reason && event.reason.message || event.reason || \"Oyun çalışma hatası\")}, \"*\");\n  });\n})();\n</script>";
+  const bridge = "<script>\n(function () {\n  var allowed = {ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,\" \":1,w:1,a:1,s:1,d:1,W:1,A:1,S:1,D:1,Enter:1,Escape:1};\n  var held = Object.create(null);\n  function emitKey(key, pressed) {\n    if (!allowed[key]) return;\n    var wasHeld = !!held[key]; held[key] = !!pressed;\n    var code = key === \" \" ? \"Space\" : /^Arrow/.test(key) ? key : /^[a-z]$/i.test(key) ? \"Key\" + key.toUpperCase() : key;\n    var target = document.querySelector(\"canvas\") || document.activeElement || document.body;\n    target.dispatchEvent(new KeyboardEvent(pressed ? \"keydown\" : \"keyup\", {key:key,code:code,bubbles:true,cancelable:true,repeat:!!pressed && wasHeld}));\n  }\n  function visible(element) {\n    if (!element) return false;\n    var rect=element.getBoundingClientRect(), style=window.getComputedStyle(element);\n    return rect.width>0 && rect.height>0 && style.display!==\"none\" && style.visibility!==\"hidden\";\n  }\n  function clickFallback(action) {\n    var patterns={start:/(başla|başlat|oyna|start|play|başlangıç)/i,resume:/(devam|continue|resume|oyna|start|play)/i,restart:/(yeniden|tekrar|restart|retry|again|baştan|sıfırla|reset)/i,pause:/(duraklat|pause)/i};\n    var pattern=patterns[action], selector=\"button,[role='button'],input[type='button'],input[type='submit']\";\n    if(!pattern)return false;\n    var button=Array.from(document.querySelectorAll(selector)).find(function(el){\n      var label=[el.innerText,el.textContent,el.getAttribute(\"aria-label\"),el.getAttribute(\"title\"),el.value].filter(Boolean).join(\" \");\n      return visible(el)&&pattern.test(label);\n    });\n    if(!button)return false;\n    button.click();return true;\n  }\n  function clickCanvas() {\n    var canvas=document.querySelector(\"canvas\");if(!canvas)return false;\n    var rect=canvas.getBoundingClientRect(), init={bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2,button:0};\n    if(window.PointerEvent){\n      canvas.dispatchEvent(new PointerEvent(\"pointerdown\",Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"},init)));\n      canvas.dispatchEvent(new PointerEvent(\"pointerup\",Object.assign({pointerId:1,isPrimary:true,pointerType:\"mouse\"},init)));\n    }\n    canvas.dispatchEvent(new MouseEvent(\"click\",init));return true;\n  }\n  function reportError(message){parent.postMessage({channel:\"delux-game-lab\",type:\"runtime-error\",message:String(message||\"Oyun kontrolü başlatılamadı.\")},\"*\");}\n  function runControl(action) {\n    var exists=typeof window.DELUX_GAME_CONTROL===\"function\", result;\n    try{if(exists)result=window.DELUX_GAME_CONTROL(action);}\n    catch(error){reportError(error&&error.message||error);return;}\n    if(result===true)return;\n    if(clickFallback(action))return;\n    if(exists&&result!==false)return;\n    if((action===\"start\"||action===\"resume\")&&!exists&&clickCanvas())return;\n    reportError(\"Oyun '\"+action+\"' komutunu desteklemiyor. DELUX_GAME_CONTROL(action) veya uygun oyun düğmesi gerekli.\");\n  }\n  window.addEventListener(\"message\",function(event){\n    if(event.source!==parent)return;\n    var data=event.data||{};if(data.channel!==\"delux-game-lab\")return;\n    if(data.action===\"key\"){emitKey(data.key,!!data.pressed);return;}\n    if([\"start\",\"pause\",\"resume\",\"restart\"].indexOf(data.action)>=0)runControl(data.action);\n  });\n  window.addEventListener(\"blur\",function(){Object.keys(held).forEach(function(key){if(held[key])emitKey(key,false);});});\n  window.addEventListener(\"error\",function(event){reportError(event.message||\"Oyun çalışma hatası\");});\n  window.addEventListener(\"unhandledrejection\",function(event){reportError(event.reason&&event.reason.message||event.reason||\"Oyun çalışma hatası\");});\n})();\n</script>";
   const html = String(source || "").trim();
   if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + policy + bridge);
   return '<!doctype html><html><head>' + policy + bridge + '</head><body>' + html + '</body></html>';
@@ -524,13 +524,19 @@ function GameCanvas({ spec, playing, gameStarted, restartToken, inputRef, onScor
   const canvasRef = useRef(null);
   const iframeRef = useRef(null);
   const controlSentRef = useRef(false);
+  const iframeReadyRef = useRef(false);
+  const lastRestartTokenRef = useRef(restartToken);
   const playingRef = useRef(playing);
   const onScoreRef = useRef(onScore);
   const onGameOverRef = useRef(onGameOver);
 
   useEffect(() => { playingRef.current = playing; }, [playing]);
   useEffect(() => { onScoreRef.current = onScore; onGameOverRef.current = onGameOver; }, [onScore, onGameOver]);
-  useEffect(() => { controlSentRef.current = false; }, [spec?.html]);
+  useEffect(() => {
+    iframeReadyRef.current = false;
+    controlSentRef.current = false;
+    lastRestartTokenRef.current = restartToken;
+  }, [spec?.html]);
 
   useEffect(() => {
     if (spec?.runtime !== "generated") return undefined;
@@ -550,14 +556,43 @@ function GameCanvas({ spec, playing, gameStarted, restartToken, inputRef, onScor
     return () => window.removeEventListener("message", handleMessage);
   }, [spec?.runtime]);
 
-  const sendFrameControl = () => {
+  const sendFrameControl = (frameLoaded = false) => {
     if (spec?.runtime !== "generated") return;
-    const action = !gameStarted || !playing ? "pause" : (controlSentRef.current ? "resume" : "start");
+    if (frameLoaded) iframeReadyRef.current = true;
+    if (!iframeReadyRef.current) return;
+    const restartRequested = lastRestartTokenRef.current !== restartToken;
+    const action = restartRequested ? "restart" : (!gameStarted ? "pause" : (!playing ? "pause" : (controlSentRef.current ? "resume" : "start")));
     iframeRef.current?.contentWindow?.postMessage({ channel: "delux-game-lab", action }, "*");
-    if (gameStarted && playing) controlSentRef.current = true;
+    if (restartRequested) lastRestartTokenRef.current = restartToken;
+    if (action !== "pause") controlSentRef.current = true;
   };
 
   useEffect(() => { sendFrameControl(); }, [playing, gameStarted, spec?.runtime, restartToken]);
+
+  useEffect(() => {
+    if (spec?.runtime !== "generated") return undefined;
+    const allowed = new Set(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," ","w","a","s","d","W","A","S","D","Enter","Escape"]);
+    const held = new Set();
+    const send = (key, pressed) => iframeRef.current?.contentWindow?.postMessage({channel:"delux-game-lab",action:"key",key,pressed},"*");
+    const editable = target => !!target && (["INPUT","TEXTAREA","SELECT"].includes(target.tagName) || target.isContentEditable);
+    const keyDown = event => {
+      if (!gameStarted || !playing || editable(event.target) || !allowed.has(event.key)) return;
+      if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].includes(event.key)) event.preventDefault();
+      if (held.has(event.key)) return;
+      held.add(event.key); send(event.key,true);
+    };
+    const keyUp = event => {if(held.delete(event.key))send(event.key,false);};
+    const release = () => {held.forEach(key=>send(key,false));held.clear();};
+    window.addEventListener("keydown",keyDown,{passive:false});
+    window.addEventListener("keyup",keyUp);
+    window.addEventListener("blur",release);
+    return () => {
+      release();
+      window.removeEventListener("keydown",keyDown);
+      window.removeEventListener("keyup",keyUp);
+      window.removeEventListener("blur",release);
+    };
+  }, [spec?.runtime,gameStarted,playing]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -864,15 +899,15 @@ function GameCanvas({ spec, playing, gameStarted, restartToken, inputRef, onScor
   if (spec?.runtime === "generated" && spec.html) {
     return (
       <iframe
-        key={restartToken}
         ref={iframeRef}
         className="game-generated-frame"
         title={spec.title || "Delux tarafından oluşturulan oyun"}
         sandbox="allow-scripts allow-pointer-lock"
         allow="fullscreen"
         referrerPolicy="no-referrer"
+        tabIndex={0}
         srcDoc={createSandboxDocument(spec.html)}
-        onLoad={sendFrameControl}
+        onLoad={() => sendFrameControl(true)}
       />
     );
   }
