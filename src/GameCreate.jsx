@@ -12,7 +12,11 @@ const TEMPLATES = [
   { id: "rpg", name: "2D RPG QUEST", kind: "custom", desc: "Karakter gelişimi ve görev zinciri", prompt: "Karakter oluşturma, diyaloglar, görev zinciri, envanter, ekipman, seviye ve yetenek sistemi, düşmanlar, boss savaşı ve kaydedilebilir ilerleme içeren kapsamlı bir 2D RPG oyunu oluştur." },
   { id: "racing", name: "2D STREET RACE", kind: "custom", desc: "Araç fiziği ve pist yarışı", prompt: "Yukarıdan görünümlü 2D sokak yarışı oluştur. Direksiyon hissi, hızlanma, fren, nitro, rakip araç yapay zekâsı, tur sistemi, farklı pistler, yarış sıralaması ve araç seçimi olsun." },
   { id: "shooter", name: "2D ARENA", kind: "custom", desc: "Dalgalar, silahlar ve hayatta kalma", prompt: "2D yukarıdan görünümlü arena hayatta kalma oyunu oluştur. Oyuncu hareketi, farklı düşman dalgaları, mermi çarpışmaları, silah yükseltmeleri, can, skor, bölüm ve boss sistemi olsun." },
-  { id: "puzzle", name: "2D PUZZLE LAB", kind: "custom", desc: "Mantık, fizik ve bölüm tasarımı", prompt: "Özgün mekaniklere sahip 2D fizik bulmaca oyunu oluştur. Birden fazla bölüm, etkileşimli nesneler, hareketli engeller, bölüm hedefleri, ipucu sistemi ve yıldızlı puanlama olsun." }
+  { id: "puzzle", name: "2D PUZZLE LAB", kind: "custom", desc: "Mantık, fizik ve bölüm tasarımı", prompt: "Özgün mekaniklere sahip 2D fizik bulmaca oyunu oluştur. Birden fazla bölüm, etkileşimli nesneler, hareketli engeller, bölüm hedefleri, ipucu sistemi ve yıldızlı puanlama olsun." },
+  { id: "stealth", name: "2D STEALTH HEIST", kind: "custom", desc: "Gizlilik, güvenlik kameraları ve devriyeler", prompt: "Yukarıdan görünümlü 2D gizlilik ve soygun oyunu oluştur. Görüş konileri olan devriye NPC'leri, güvenlik kameraları, saklanma noktaları, anahtar kartları, alarm seviyesi, kilitli kapılar, ganimet hedefleri, birden fazla kaçış rotası ve puanlı görev sonu olsun. Şiddeti grafikleştirmeden gizlilik ve kaçış mekaniklerine odaklan." },
+  { id: "survival", name: "2D SURVIVAL", kind: "custom", desc: "Kaynak toplama, üretim ve barınak", prompt: "2D üstten görünümlü keşif ve hayatta kalma oyunu oluştur. Kaynak toplama, basit üretim tarifleri, envanter, gündüz-gece döngüsü, güvenli kamp kurma, çevresel tehlikeler, görevler, harita bölgeleri ve kaydedilebilir ilerleme olsun." },
+  { id: "tower", name: "2D TOWER DEFENSE", kind: "custom", desc: "Kule yerleşimi ve düşman dalgaları", prompt: "Renkli ve akıcı bir 2D kule savunma oyunu oluştur. Harita yolları, farklı özellikte kuleler, yükseltmeler, kaynak ekonomisi, farklı düşman dalgaları, dalga arası hazırlık, bölüm hedefleri ve zorluk artışı olsun. Kule yerleştirme fare ve dokunmatik ekranla çalışsın." },
+  { id: "metroidvania", name: "2D METROIDVANIA", kind: "custom", desc: "Keşif, yetenek kilitleri ve bölüm bağlantıları", prompt: "2D metroidvania macerası oluştur. Birbirine bağlı keşif odaları, platform hareketi, başlangıçta kapalı geçitler, yeni yeteneklerle açılan alanlar, kontrol noktaları, koleksiyon eşyaları, özgün düşman davranışları, mini boss ve final hedefi olsun." }
 ];
 
 const KIND_NAMES = {
@@ -26,7 +30,7 @@ const KIND_NAMES = {
 
 function createSandboxDocument(source) {
   const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' https://cdn.jsdelivr.net; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src \'none\'; object-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'; worker-src \'none\'">';
-  const bridge = '<script>(function(){window.addEventListener("message",function(event){var data=event.data||{};if(data.channel==="delux-game-lab"&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
+  const bridge = '<script>(function(){var allowed={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1," ":1,w:1,a:1,s:1,d:1,W:1,A:1,S:1,D:1,Enter:1,Escape:1};window.addEventListener("message",function(event){var data=event.data||{};if(data.channel!=="delux-game-lab")return;if(data.action==="key"){if(!allowed[data.key])return;var key=data.key;var code=key===" "?"Space":/^Arrow/.test(key)?key:/^[a-z]$/i.test(key)?"Key"+key.toUpperCase():key;document.dispatchEvent(new KeyboardEvent(data.pressed?"keydown":"keyup",{key:key,code:code,bubbles:true,cancelable:true}));return;}if(["pause","resume","restart"].indexOf(data.action)>=0&&typeof window.DELUX_GAME_CONTROL==="function")window.DELUX_GAME_CONTROL(data.action);});window.addEventListener("error",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});window.addEventListener("unhandledrejection",function(){parent.postMessage({channel:"delux-game-lab",type:"runtime-error"},"*");});})();</script>';
   const html = String(source || "").trim();
   if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + policy + bridge);
   return '<!doctype html><html><head>' + policy + bridge + '</head><body>' + html + '</body></html>';
@@ -321,6 +325,19 @@ export default function GameCreate({ apiBase, notify }) {
     }
   };
 
+  const setTouchKeys = (keys, pressed) => {
+    const generatedFrame = canvasWrap.current?.querySelector("iframe.game-generated-frame");
+    keys.forEach(key => {
+      inputRef.current[key] = pressed;
+      generatedFrame?.contentWindow?.postMessage({
+        channel: "delux-game-lab",
+        action: "key",
+        key,
+        pressed
+      }, "*");
+    });
+  };
+
   if (!bootDone) {
     return (
       <section className="game-boot-screen">
@@ -447,10 +464,10 @@ export default function GameCreate({ apiBase, notify }) {
               <div className="game-touch-controls">
                 <div><span>OYUN KONTROLLERİ</span><small><Keyboard size={12}/> {spec.kind === "slicer" ? "FARE / PARMAKLA KAYDIR" : "KLAVYE / DOKUNMATİK"}</small></div>
                 {spec.kind !== "slicer" && <div className="game-touch-pad">
-                  <button onPointerDown={() => { inputRef.current.ArrowLeft = true; }} onPointerUp={() => { inputRef.current.ArrowLeft = false; }} onPointerLeave={() => { inputRef.current.ArrowLeft = false; }} aria-label="Sola git"><ArrowLeft size={17}/></button>
-                  <button onPointerDown={() => { inputRef.current.ArrowUp = true; inputRef.current[" "] = true; }} onPointerUp={() => { inputRef.current.ArrowUp = false; inputRef.current[" "] = false; }} onPointerLeave={() => { inputRef.current.ArrowUp = false; inputRef.current[" "] = false; }} aria-label="Zıpla veya yukarı git"><ArrowUp size={17}/></button>
-                  <button onPointerDown={() => { inputRef.current.ArrowDown = true; }} onPointerUp={() => { inputRef.current.ArrowDown = false; }} onPointerLeave={() => { inputRef.current.ArrowDown = false; }} aria-label="Aşağı git"><ArrowDown size={17}/></button>
-                  <button onPointerDown={() => { inputRef.current.ArrowRight = true; }} onPointerUp={() => { inputRef.current.ArrowRight = false; }} onPointerLeave={() => { inputRef.current.ArrowRight = false; }} aria-label="Sağa git"><ArrowRight size={17}/></button>
+                  <button onPointerDown={() => setTouchKeys(["ArrowLeft"], true)} onPointerUp={() => setTouchKeys(["ArrowLeft"], false)} onPointerLeave={() => setTouchKeys(["ArrowLeft"], false)} onPointerCancel={() => setTouchKeys(["ArrowLeft"], false)} aria-label="Sola git"><ArrowLeft size={17}/></button>
+                  <button onPointerDown={() => setTouchKeys(["ArrowUp", " "], true)} onPointerUp={() => setTouchKeys(["ArrowUp", " "], false)} onPointerLeave={() => setTouchKeys(["ArrowUp", " "], false)} onPointerCancel={() => setTouchKeys(["ArrowUp", " "], false)} aria-label="Zıpla veya yukarı git"><ArrowUp size={17}/></button>
+                  <button onPointerDown={() => setTouchKeys(["ArrowDown"], true)} onPointerUp={() => setTouchKeys(["ArrowDown"], false)} onPointerLeave={() => setTouchKeys(["ArrowDown"], false)} onPointerCancel={() => setTouchKeys(["ArrowDown"], false)} aria-label="Aşağı git"><ArrowDown size={17}/></button>
+                  <button onPointerDown={() => setTouchKeys(["ArrowRight"], true)} onPointerUp={() => setTouchKeys(["ArrowRight"], false)} onPointerLeave={() => setTouchKeys(["ArrowRight"], false)} onPointerCancel={() => setTouchKeys(["ArrowRight"], false)} aria-label="Sağa git"><ArrowRight size={17}/></button>
                 </div>}
                 <div className="game-score-chip"><Trophy size={14}/><span>SKOR</span><b>{score}</b></div>
               </div>
