@@ -151,7 +151,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "Implement the user's actual game request as a complete, playable 2D game. "
         "Output ONLY one complete standalone HTML document, with no markdown fences, "
         "no explanations, and no JSON wrapper. The HTML must include a canvas, all required "
-        "CSS, and the actual JavaScript game source. Keep the implementation compact and optimized: target roughly 5,000-8,000 output tokens, avoid unused systems and long comments, and prioritize working gameplay over decorative code. Prefer the native HTML5 2D Canvas API and implement "
+        "CSS, and the actual JavaScript game source. Use the output budget for real gameplay systems: target about 8,000-13,000 output tokens for a substantial game, but do not pad with unused features or comments. Prioritize reliable mechanics over decoration. Prefer the native HTML5 2D Canvas API and implement "
         "the complete game loop yourself. You MAY use Phaser 3.90 for a richer 2D game, but ONLY by "
         "including exactly this synchronous script before every inline game script: "
         "<script src='https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js'></script>. "
@@ -164,9 +164,8 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "player, enemies, objects, UI, rules, objectives, progression and mechanics "
         "the user described. Use procedural 2D art (Canvas shapes, gradients, particles, "
         "sprite-like drawings) rather than placeholder rectangles when possible. "
-        "The game must have a real update/render loop, collisions, responsive scaling, "
-        "keyboard and touch controls, visible instructions, start/restart, pause/resume, a visible semantic HTML start button with a real click and touch handler, and reliable game-start state changes. Expose window.DELUX_GAME_CONTROL(action) for start, pause, resume, restart; start/resume must set the game running and hide the start overlay, and restart must reset and start the game. "
-        "score/objective feedback, and a meaningful win or game-over condition. "
+        "GAMEPLAY CONTRACT: the game starts in a non-playing menu state and has a visible semantic HTML start button with a genuine click, pointer, and touch handler. Define window.DELUX_GAME_CONTROL(action) and explicitly handle 'start', 'pause', 'resume', and 'restart'. Return true after a recognized action and false for an unknown action. 'start' hides the menu and begins exactly one animation loop. 'pause' stops updates without losing state. 'resume' continues the existing loop without creating another loop. 'restart' cancels any pending animation frame, resets the player, score, enemies, objects and timers, hides overlays, and starts exactly one new loop. Keyboard controls must work without requiring the user to click the canvas first. "
+        "The game must have correct collisions, responsive scaling, keyboard and touch controls, visible instructions, score/objective feedback, and a meaningful win or game-over condition. "
         
         "Send score updates using parent.postMessage({channel:'delux-game-lab',type:'score',score:n},'*') "
         "and game completion using type:'gameover' and a short Turkish message. "
@@ -179,11 +178,11 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
         "procedural or embedded as data. Include a title, a visible canvas, and a working "
         "script. Before returning, inspect syntax and controls. Do not claim unimplemented features."
     )
-    timeout = aiohttp.ClientTimeout(total=240, connect=12, sock_read=210)
+    timeout = aiohttp.ClientTimeout(total=300, connect=12, sock_read=270)
     payload = {
         "model": model,
         "temperature": 0.4,
-        "max_tokens": 14000,
+        "max_completion_tokens": 16000,
         "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
