@@ -152,6 +152,13 @@
 .game-canvas-topline span:last-child{display:flex;align-items:center;gap:6px;color:#7e8999}
 .game-canvas-topline i{width:5px;height:5px;border-radius:50%;background:#63e6a2;box-shadow:0 0 8px #63e6a2}
 .game-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#090d18;touch-action:none}
+.game-start-overlay{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:18px;background:linear-gradient(145deg,#030813d9,#071522df);backdrop-filter:blur(5px)}
+.game-start-overlay>div{display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center}
+.game-start-overlay>div>span{width:58px;height:58px;display:grid;place-items:center;border:1px solid #55efff95;border-radius:18px;background:#00dfff1c;color:#8df8ff;box-shadow:0 0 30px #00dfff35}
+.game-start-overlay b{color:#fff;font-size:20px;letter-spacing:1px}
+.game-start-overlay small{color:#94a6b8;font:8px "DM Mono",monospace;letter-spacing:1px}
+.game-start-overlay button{display:flex;align-items:center;gap:8px;margin-top:5px;padding:12px 19px;border:1px solid #8af8ff;border-radius:8px;background:linear-gradient(110deg,#00cbe8,#76f5ff);color:#06121b;font:800 10px "DM Mono",monospace;letter-spacing:1px;cursor:pointer;box-shadow:0 6px 24px #00dfff45;touch-action:manipulation}
+.game-start-overlay button:hover{filter:brightness(1.12);box-shadow:0 0 30px #00dfff70}
 .game-result-overlay,.game-pause-overlay{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#060913b8;backdrop-filter:blur(4px)}
 .game-result-overlay>div,.game-pause-overlay{display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center}
 .game-result-overlay svg{color:#7df7ff;filter:drop-shadow(0 0 12px #00e5f5)}
