@@ -182,7 +182,7 @@ async def _generate_with_ai(prompt: str, progress_callback=None, session_cookie:
     payload = {
         "model": model,
         "temperature": 0.4,
-        "max_completion_tokens": 16000,
+        "max_tokens": 16000,
         "stream": True,
         "messages": [
             {"role": "system", "content": system_prompt},
