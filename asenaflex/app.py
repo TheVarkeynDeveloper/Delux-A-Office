@@ -134,7 +134,8 @@ def init_db():
 
 @app.on_event("startup")
 def startup():
-    init_db()
+    if DATABASE_URL:
+        init_db()
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
@@ -274,9 +275,11 @@ def index():
 
 @app.get("/health")
 def health():
+    if not DATABASE_URL:
+        return {"ok": True, "ready": False, "app": "AsenaFlex", "database": "not_configured", "voice_configured": False}
     with db() as conn:
         conn.execute("SELECT 1").fetchone()
-    return {"ok": True, "app": "AsenaFlex", "database": "connected", "voice_configured": bool(LIVEKIT_API_KEY and LIVEKIT_API_SECRET and LIVEKIT_URL)}
+    return {"ok": True, "ready": True, "app": "AsenaFlex", "database": "connected", "voice_configured": bool(LIVEKIT_API_KEY and LIVEKIT_API_SECRET and LIVEKIT_URL)}
 
 @app.post("/api/auth/register")
 async def register(data: RegisterIn, request: Request):
