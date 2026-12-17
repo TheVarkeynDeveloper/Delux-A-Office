@@ -1,0 +1,38 @@
+name: AsenaFlex CI
+
+on:
+  push:
+    branches: [asenaflex-main]
+    paths:
+      - "asenaflex/**"
+      - ".github/workflows/asenaflex-ci.yml"
+  pull_request:
+    branches: [asenaflex-main]
+    paths:
+      - "asenaflex/**"
+      - ".github/workflows/asenaflex-ci.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.11"
+      - name: Install dependencies
+        run: python -m pip install -r asenaflex/requirements.txt
+      - name: Compile backend
+        run: python -m compileall -q asenaflex
+      - name: Validate frontend script exists
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("asenaflex/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script type="module">(.*?)</script>', html, re.S)
+          assert len(scripts) == 1, "Expected one application module script"
+          assert "boot();" in scripts[0], "Application boot sequence missing"
+          assert "create_guild" not in scripts[0] or "/api/guilds" in scripts[0]
+          print("AsenaFlex frontend entry point verified")
+          PY
