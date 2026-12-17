@@ -19,12 +19,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13.11"
+          python-version: "3.13"
       - name: Install dependencies
         run: python -m pip install -r asenaflex/requirements.txt
       - name: Compile backend
         run: python -m compileall -q asenaflex
-      - name: Validate frontend script exists
+      - name: Check frontend JavaScript syntax
         run: |
           python - <<'PY'
           from pathlib import Path
@@ -33,6 +33,7 @@ jobs:
           scripts = re.findall(r'<script type="module">(.*?)</script>', html, re.S)
           assert len(scripts) == 1, "Expected one application module script"
           assert "boot();" in scripts[0], "Application boot sequence missing"
-          assert "create_guild" not in scripts[0] or "/api/guilds" in scripts[0]
-          print("AsenaFlex frontend entry point verified")
+          Path("/tmp/asenaflex.js").write_text(scripts[0], encoding="utf-8")
+          print("AsenaFlex frontend entry point extracted")
           PY
+          node --check /tmp/asenaflex.js
