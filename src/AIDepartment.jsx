@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, ChevronRight, Code2,
   Cpu, Database, FileCode2, Gamepad2, Gauge, Globe2, ImagePlus, Layers3,
-  Search, ShieldCheck, Sparkles, Terminal, Users, Workflow, X, Zap
+  Search, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Users, Workflow, X, Zap
 } from "lucide-react";
 import "./ai-department.css";
 
