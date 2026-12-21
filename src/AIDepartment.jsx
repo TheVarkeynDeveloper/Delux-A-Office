@@ -95,7 +95,7 @@ export default function AIDepartment({ notify }) {
     return departmentMatch && searchMatch;
   }), [activeDepartment, search]);
 
-  const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);
+  const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);\n  const ChosenAgentIcon = chosenAgent?.icon;
 
   const chooseTemplate = (template) => {
     setTask(template.prompt);
@@ -120,7 +120,7 @@ export default function AIDepartment({ notify }) {
           <h1>AI <em>Departmanı</em></h1>
           <p>20 uzman profili, tek komuta merkezi. Görevleri doğru ekibe hazırla, iş akışını ve model eşleştirmesini tek yerden yönet.</p>
           <div className="ai-dept-hero-actions">
-            <a href="#ai-team" className="ai-dept-primary-link"><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></a>
+            <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
             <span className="ai-dept-setup-note"><i /> Arayüz hazır · Model bağlantısı bekleniyor</span>
           </div>
         </div>
@@ -239,7 +239,7 @@ export default function AIDepartment({ notify }) {
           <section className={"ai-agent-modal tone-" + chosenAgent.tone} role="dialog" aria-modal="true" aria-labelledby="ai-agent-modal-title">
             <button className="ai-modal-close" type="button" onClick={() => setSelectedAgent(null)} aria-label="Uzman detayını kapat"><X size={18} /></button>
             <div className="ai-modal-topline"><span>DELUX AI / SPECIALIST PROFILE</span><b>DX-{String(AGENTS.indexOf(chosenAgent) + 1).padStart(2, "0")}</b></div>
-            <span className="ai-modal-icon"><chosenAgent.icon size={27} /></span>
+            <span className="ai-modal-icon"><ChosenAgentIcon size={27} /></span>
             <span className="ai-agent-dept">{chosenAgent.dept.toUpperCase()} DEPARTMANI</span>
             <h2 id="ai-agent-modal-title">{chosenAgent.name}</h2>
             <p>{chosenAgent.description}</p>
