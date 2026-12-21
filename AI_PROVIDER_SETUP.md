@@ -1,38 +1,41 @@
-# DELUX AI ve DELUX VIP AI — Sunucu tabanlı çalışma
+# DELUX AI ve DELUX VIP AI — Ücretsiz Workers AI
 
-Delux AI, kullanıcının cihazında model çalıştırmaz. Modern tarayıcılarda GPU/WebGPU gerektirmeden, Delux API üzerinden yanıt üretir.
+Delux AI, Delux VIP AI ve AI Departmanı aynı sunucu tarafı Cloudflare Workers AI motorunu kullanır. Tarayıcıya model indirilmez; kullanıcının ekran kartı veya WebGPU desteği gerekmez.
 
-## Çalışma şekli
+## Gerçek çalışma akışı
 
-- Ön yüz, deluxhacktools-api sunucusunun /api/v1/assistant uç noktasını kullanır.
-- Kullanıcının mevcut Delux oturumu korunur; istekler kimlik doğrulama çereziyle gönderilir.
-- Sohbet mesajları yanıt oluşturmak için Delux API ve yapılandırılmış AI sağlayıcısına iletilir.
-- Sohbet geçmişi AI asistanı tarafından veritabanına kaydedilmez.
-- Tarayıcıda model indirilmez; WebGPU, ekran kartı veya özel sürücü gerekmez.
-- İnternet bağlantısı ve Delux hesabında açık oturum gerekir.
+1. Kullanıcı Delux hesabıyla oturum açar.
+2. Ön yüz, deluxhacktools-api FastAPI servisine oturum çereziyle istek gönderir.
+3. API, oturum çerezini mevcut delux-game-ai Worker'ına iletir.
+4. Worker oturumu /api/v1/auth/me üzerinden doğrular ve env.AI bağlamasıyla @cf/zai-org/glm-4.7-flash modelini çağırır.
+5. AI sohbetinde Yönetici AI, Uzman AI ve Kalite AI rolleri üç ayrı model çağrısıyla sırayla çalışır. AI Departmanı görevleri de aynı üç aşamalı akışı kullanır.
+
+Bu üç bot ayrı eğitilmiş modeller değildir; aynı gerçek Workers AI modelini farklı uzman talimatlarıyla çağıran üç ayrı görev aşamasıdır. Kullanıcı arayüzü her aşamanın başladığını ve tamamlandığını sunucudan gelen SSE olaylarıyla gösterir. Model sağlayıcısı bu dağıtımda tek tek token akışı sunmadığından yanıt metni aşamalar tamamlandıktan sonra görünür; aktif bot ve aşama durumları ise canlı güncellenir.
 
 ## Sunucu yapılandırması
 
-Render'daki deluxhacktools-api servisine şu gizli değişken eklenmelidir:
+Bu akış için DELUX_AI_API_KEY veya OpenRouter hesabı gerekmez. Cloudflare Worker zaten bağlı AI kaynağını kullanır. Render API servisinde mevcut Delux oturum/veritabanı yapılandırması korunmalıdır. Worker, kullanıcının oturumunu doğrulamadan model çağrısı yapmaz.
 
-- DELUX_AI_API_KEY: OpenRouter anahtarı. Bu değer yalnızca API servisinin sunucu ortamında tutulur; hiçbir zaman ön yüze gönderilmez.
+Worker sağlık yanıtı model adını ve bu kodda bildirilen günlük ücretsiz neuron tahsisini döndürür. Ücretsiz kullanım günlük tahsis, hız sınırları ve Cloudflare hesap/ürün koşullarına bağlıdır; sınırsız veya kesintisiz hizmet garantisi değildir.
 
-Asistan varsayılan olarak :free ile biten ücretsiz model kimliklerini kullanır:
+## Kullanım ve gizlilik
 
-- Standart: recursive/flint-v1.1:free
-- VIP: nvidia/nemotron-3-ultra-550b-a55b:free
+- Delux hesabında açık oturum ve internet bağlantısı gerekir.
+- Sohbet geçmişi bu asistan uç noktası tarafından veritabanına kaydedilmez.
+- Yanıt üretmek için mesaj içeriği Delux API üzerinden Cloudflare Workers AI servisine iletilir.
+- Parola, oturum çerezi, API anahtarı veya başka gizli bilgi sohbet alanına yazılmamalıdır.
+- Kullanıcı kodu çalıştırılmaz. Kod incelemesinde çalıştırılmadığı açıkça belirtilir.
+- Zararlı yazılım, kimlik bilgisi hırsızlığı, izinsiz erişim, saldırı, güvenlik önlemlerini aşma veya zarar verme istekleri engellenir.
+- Canlı web araması bu sürümde yoktur. VIP profili daha ayrıntılı görev ve çıktı yönergesi kullanır; ayrı bir model veya sınırsız hizmet değildir.
 
-İsteğe bağlı model değişkenleri: DELUX_AI_MODEL ve DELUX_VIP_AI_MODEL. Ücretli modele geçiş kod tarafından engellenir. Ücretsiz modellerin kullanılabilirliği, sağlayıcı kotası ve hız sınırları zamanla değişebilir; kesintisiz hizmet garantisi yoktur.
+## Uç noktalar
 
-Önemli: Kullanıcının mesajları harici AI sağlayıcısına gönderilir. Parola, oturum çerezi, API anahtarı veya kişisel gizli bilgi gönderilmemelidir. Sunucu anahtarı GitHub'a veya tarayıcı koduna yazılmamalıdır.
-
-## Sınırlar
-
-- AI sağlayıcısı ücretsiz kota veya hız sınırına ulaşırsa istek geçici olarak başarısız olabilir.
-- Canlı web araması ve kullanıcı kodunu çalıştırma bu sürümde yoktur.
-- VIP profili daha kapsamlı yanıt yönergesi ve daha yüksek çıktı sınırı kullanır; ayrı bir model olduğu anlamına gelmez.
-- Kodlar çalıştırılmış gibi sunulmaz. Cevaplar doğrulanmalıdır.
+- GET /api/v1/assistant/status: Workers AI sağlık ve model bilgisi.
+- POST /api/v1/assistant/chat: standart/VIP sohbeti; üç gerçek model aşamasını SSE ile bildirir.
+- GET /api/v1/assistant/department-status: AI Departmanı model sağlık durumu.
+- POST /api/v1/assistant/department-task/stream: üç uzman aşamasını canlı durum olaylarıyla çalıştırır.
+- POST /api/v1/assistant/department-task: eski istemciler için JSON yanıtlı uyumluluk uç noktası.
 
 ## Dağıtım
 
-Ön yüz hfm-foundation dalında Render statik site servisine, API ise aynı dalın backend/ kodundan Render web servisine dağıtılır. AI sağlayıcı anahtarı yalnızca deluxhacktools-api servisinin ortam değişkenlerinde yapılandırılır.
+Ön yüz ve API hfm-foundation dalından Render'a otomatik dağıtılır. delux-game-ai Worker'ı Cloudflare'da barındırılır. Worker değişikliklerinde AI binding, compatibility_date ve observability ayarları korunmalıdır.
