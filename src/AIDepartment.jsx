@@ -49,17 +49,7 @@ const TEMPLATES = [
   { id: "research", title: "Araştırma raporu", detail: "Kaynak + karşılaştırma", icon: Search, prompt: "Verdiğim konu hakkında araştırma yap. Kaynakları karşılaştır, doğrulanabilen bilgileri ayır ve kısa bir karar raporu hazırla." }
 ];
 
-const DEPT_DESCRIPTIONS = {
-  "Yönetim": "Ekip koordinasyonu ve görev dağıtımı.",
-  "Yazılım": "Kod, web uygulamaları ve API geliştirme.",
-  "Araştırma": "Bilgi toplama ve kaynak doğrulama.",
-  "Tasarım": "Arayüz, deneyim ve görsel sistem.",
-  "Oyun": "Oyun fikri, mekanik ve prototipleme.",
-  "Kalite": "Test, kalite ve savunmacı inceleme.",
-  "Büyüme": "Pazarlama, içerik ve arama görünürlüğü.",
-  "Planlama": "Veri, strateji ve proje yol haritası.",
-  "Hafıza": "Proje bilgisini düzenleme ve koruma."
-};
+
 
 function AgentCard({ agent, onOpen }) {
   const Icon = agent.icon;
@@ -95,7 +85,8 @@ export default function AIDepartment({ notify }) {
     return departmentMatch && searchMatch;
   }), [activeDepartment, search]);
 
-  const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);\n  const ChosenAgentIcon = chosenAgent?.icon;
+  const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);
+  const ChosenAgentIcon = chosenAgent?.icon;
 
   const chooseTemplate = (template) => {
     setTask(template.prompt);
