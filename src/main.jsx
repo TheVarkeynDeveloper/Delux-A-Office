@@ -4,7 +4,7 @@ import {
   Bot, Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, Moon, Sun, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
-  RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Wrench, X, Zap
+  RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
 const AssistantWorkspace = React.lazy(() => import("./AssistantWorkspace.jsx"));
@@ -676,9 +676,24 @@ function AnonymousVoicePage({ user }) {
   const [micOn, setMicOn] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState("");
+  const [connectionState, setConnectionState] = useState("disconnected");
+  const [micLevel, setMicLevel] = useState(0);
+  const [speakerVolume, setSpeakerVolume] = useState(82);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
+  const [devicePanelOpen, setDevicePanelOpen] = useState(false);
+  const [audioInputs, setAudioInputs] = useState([]);
+  const [audioOutputs, setAudioOutputs] = useState([]);
+  const [selectedInput, setSelectedInput] = useState("");
+  const [selectedOutput, setSelectedOutput] = useState("");
   const audioRef = useRef(null);
   const roomRef = useRef(null);
   const roomsRequestRef = useRef(false);
+  const audioElementsRef = useRef(new Set());
+  const audioContextRef = useRef(null);
+  const animationFrameRef = useRef(0);
+  const joinedAtRef = useRef(0);
   const refreshRooms = async () => {
     if (roomsRequestRef.current) return;
     roomsRequestRef.current = true;
@@ -694,9 +709,120 @@ function AnonymousVoicePage({ user }) {
     }
   };
   useEffect(() => { refreshRooms(); const t=window.setInterval(refreshRooms,8000); return ()=>window.clearInterval(t); }, []);
-  const syncMembers = room => {
+
+  const stopMicMeter = (resetState = true) => {
+    if (animationFrameRef.current) window.cancelAnimationFrame(animationFrameRef.current);
+    animationFrameRef.current = 0;
+    if (resetState) setMicLevel(0);
+    const context = audioContextRef.current;
+    audioContextRef.current = null;
+    if (context && context.state !== "closed") context.close().catch(() => {});
+  };
+
+  // The meter reads the actual microphone track published to LiveKit; it does not generate sample data.
+  const startMicMeter = async room => {
+    stopMicMeter();
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType || typeof MediaStream === "undefined") return;
+    const { Track } = await import("livekit-client");
+    const publication = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+    const mediaTrack = publication?.track?.mediaStreamTrack;
+    if (!mediaTrack || mediaTrack.readyState !== "live") return;
+    const context = new AudioContextType();
+    audioContextRef.current = context;
+    try { await context.resume(); } catch {}
+    const source = context.createMediaStreamSource(new MediaStream([mediaTrack]));
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.82;
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let lastPaint = 0;
+    const sample = timestamp => {
+      if (audioContextRef.current !== context || context.state === "closed") return;
+      analyser.getByteTimeDomainData(samples);
+      let energy = 0;
+      for (let index = 0; index < samples.length; index++) {
+        const value = (samples[index] - 128) / 128;
+        energy += value * value;
+      }
+      const rms = Math.sqrt(energy / samples.length);
+      const level = Math.min(100, Math.round(rms * 320));
+      if (timestamp - lastPaint >= 55) {
+        setMicLevel(level);
+        lastPaint = timestamp;
+      }
+      animationFrameRef.current = window.requestAnimationFrame(sample);
+    };
+    animationFrameRef.current = window.requestAnimationFrame(sample);
+  };
+
+  const refreshAudioDevices = async room => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const inputs = devices.filter(device => device.kind === "audioinput");
+      const outputs = devices.filter(device => device.kind === "audiooutput");
+      setAudioInputs(inputs);
+      setAudioOutputs(outputs);
+      setSelectedInput(current => inputs.some(device => device.deviceId === current)
+        ? current : (room?.getActiveDevice?.("audioinput") || inputs[0]?.deviceId || ""));
+      setSelectedOutput(current => outputs.some(device => device.deviceId === current)
+        ? current : (room?.getActiveDevice?.("audiooutput") || outputs[0]?.deviceId || ""));
+    } catch {
+      setError("Ses aygıtları listelenemedi. Tarayıcı izinlerini kontrol et.");
+    }
+  };
+
+  const switchAudioDevice = async (kind, deviceId) => {
+    if (!liveRoom || !deviceId) return;
+    try {
+      const switched = await liveRoom.switchActiveDevice(kind, deviceId);
+      if (switched === false) throw new Error("Tarayıcı bu ses aygıtına geçişi desteklemiyor.");
+      if (kind === "audioinput") {
+        setSelectedInput(deviceId);
+        if (micOn) await startMicMeter(liveRoom);
+      } else {
+        setSelectedOutput(deviceId);
+      }
+      setError("");
+    } catch (e) {
+      setError(e.message || "Ses aygıtı değiştirilemedi.");
+    }
+  };
+
+  useEffect(() => {
+    if (!session || !liveRoom) return undefined;
+    const refresh = () => refreshAudioDevices(liveRoom);
+    refresh();
+    const mediaDevices = navigator.mediaDevices;
+    mediaDevices?.addEventListener?.("devicechange", refresh);
+    return () => mediaDevices?.removeEventListener?.("devicechange", refresh);
+  }, [session, liveRoom]);
+
+  useEffect(() => {
+    if (!session) return undefined;
+    const updateDuration = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - joinedAtRef.current) / 1000)));
+    updateDuration();
+    const timer = window.setInterval(updateDuration, 1000);
+    return () => window.clearInterval(timer);
+  }, [session]);
+
+  useEffect(() => {
+    const volume = speakerMuted ? 0 : speakerVolume / 100;
+    audioElementsRef.current.forEach(element => { element.volume = volume; });
+  }, [speakerMuted, speakerVolume]);
+
+  const syncMembers = (room, activeSpeakers) => {
     if (!room) return;
-    const all=[{identity:room.localParticipant.identity,name:"Anonim",local:true},...Array.from(room.remoteParticipants.values()).map(p=>({identity:p.identity,name:"Anonim",local:false}))];
+    const speaking = new Set((activeSpeakers || room.activeSpeakers || []).map(participant => participant.identity));
+    const local = room.localParticipant;
+    const all = [
+      {identity:local.identity,name:"Anonim",local:true,speaking:speaking.has(local.identity)},
+      ...Array.from(room.remoteParticipants.values()).map(participant => ({
+        identity:participant.identity,name:"Anonim",local:false,speaking:speaking.has(participant.identity)
+      }))
+    ];
     setMembers(all);
   };
   const joinRoom = async () => {
@@ -711,15 +837,43 @@ function AnonymousVoicePage({ user }) {
       room=new Room({adaptiveStream:true,dynacast:false});
       room.on(RoomEvent.ParticipantConnected,()=>syncMembers(room));
       room.on(RoomEvent.ParticipantDisconnected,()=>syncMembers(room));
-      room.on(RoomEvent.ActiveSpeakersChanged,()=>syncMembers(room));
-      room.on(RoomEvent.TrackSubscribed,(track)=>{const el=track.attach();el.autoplay=true;el.setAttribute("playsinline","");audioRef.current?.appendChild(el);});
-      room.on(RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
-      room.on(RoomEvent.Disconnected,()=>{setLiveRoom(null);setMembers([]);setMicOn(false);});
+      room.on(RoomEvent.ActiveSpeakersChanged,(speakers)=>syncMembers(room,speakers));
+      room.on(RoomEvent.ConnectionStateChanged,state=>setConnectionState(String(state).toLowerCase()));
+      room.on(RoomEvent.Reconnecting,()=>setConnectionState("reconnecting"));
+      room.on(RoomEvent.Reconnected,()=>setConnectionState("connected"));
+      room.on(RoomEvent.AudioPlaybackStatusChanged,playing=>setAudioPlaybackBlocked(!playing));
+      room.on(RoomEvent.TrackSubscribed,track=>{
+        const element=track.attach();
+        element.autoplay=true;
+        element.setAttribute("playsinline","");
+        element.volume=speakerMuted?0:speakerVolume/100;
+        audioElementsRef.current.add(element);
+        audioRef.current?.appendChild(element);
+      });
+      room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>{
+        audioElementsRef.current.delete(element);
+        element.remove();
+      }));
+      room.on(RoomEvent.Disconnected,()=>{
+        setLiveRoom(null);
+        setMembers([]);
+        setMicOn(false);
+        setConnectionState("disconnected");
+        setAudioPlaybackBlocked(false);
+        stopMicMeter();
+      });
       roomRef.current=room;
       await room.connect(data.url,data.token);
       await room.localParticipant.setMicrophoneEnabled(true);
+      joinedAtRef.current=Date.now();
+      setElapsedSeconds(0);
+      setConnectionState("connected");
       setSession({roomId:data.room_id,identity:data.identity,alias:data.alias,capacity:data.capacity});
-      setMicOn(true);setLiveRoom(room);syncMembers(room);refreshRooms();
+      setMicOn(true);
+      setLiveRoom(room);
+      syncMembers(room);
+      await startMicMeter(room);
+      refreshRooms();
     } catch(e) {
       if(room){try{await room.disconnect();}catch{}}
       roomRef.current=null;
@@ -730,6 +884,10 @@ function AnonymousVoicePage({ user }) {
     const current=session;
     const room=roomRef.current;
     roomRef.current=null;setSession(null);setLiveRoom(null);setMembers([]);setMicOn(false);
+    setConnectionState("disconnected");setAudioPlaybackBlocked(false);setElapsedSeconds(0);
+    stopMicMeter();
+    audioElementsRef.current.forEach(element=>{try{element.pause();}catch{} element.remove();});
+    audioElementsRef.current.clear();
     if(room){try{await room.localParticipant.setMicrophoneEnabled(false);await room.disconnect();}catch{}}
     if(current){await fetch(API_BASE+"/api/v1/anonymous-voice/rooms/leave",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({room_id:current.roomId,identity:current.identity})}).catch(()=>{});}
     refreshRooms();
@@ -740,10 +898,29 @@ function AnonymousVoicePage({ user }) {
     heartbeat();const t=window.setInterval(heartbeat,15000);
     return ()=>window.clearInterval(t);
   },[session]);
-  useEffect(()=>()=>{const room=roomRef.current;if(room) room.disconnect();},[]);
+  useEffect(()=>()=> {
+    const room=roomRef.current;
+    if(room) room.disconnect();
+    stopMicMeter(false);
+    audioElementsRef.current.forEach(element=>element.remove());
+    audioElementsRef.current.clear();
+  },[]);
   const toggleMic=async()=>{
     if(!liveRoom)return;
-    try{const next=!micOn;await liveRoom.localParticipant.setMicrophoneEnabled(next);setMicOn(next);}catch(e){setError("Mikrofon değiştirilemedi. Tarayıcı izinlerini kontrol et.");}
+    try{
+      const next=!micOn;
+      await liveRoom.localParticipant.setMicrophoneEnabled(next);
+      setMicOn(next);
+      if(next) await startMicMeter(liveRoom);
+      else stopMicMeter();
+      setMembers(current=>current.map(member=>member.local?{...member,speaking:false}:member));
+    }catch(e){setError("Mikrofon değiştirilemedi. Tarayıcı izinlerini kontrol et.");}
+  };
+  const toggleSpeaker=()=>setSpeakerMuted(value=>!value);
+  const enableRoomAudio=async()=>{
+    if(!liveRoom)return;
+    try{await liveRoom.startAudio();setAudioPlaybackBlocked(false);setError("");}
+    catch{setError("Ses oynatılamadı. Tarayıcı sekme ve site ses izinlerini kontrol et.");}
   };
   const report=async target=>{
     const reason=window.prompt("Bu katılımcıyı neden bildiriyorsun? (Kişisel bilgi, taciz, uygunsuz davranış vb.)");
@@ -760,10 +937,61 @@ function AnonymousVoicePage({ user }) {
       <div className="voice-join-panel"><div><b>{capacity} KİŞİLİK ODA</b><small>Uygun oda varsa katılırsın; yoksa yeni oda açılır. Dolu odaya giriş engellenir.</small></div><button onClick={joinRoom} disabled={connecting}>{connecting?<><RefreshCw className="spin" size={15}/> BAĞLANIYOR</>:<>ODAYA KATIL <ArrowUpRight size={16}/></>}</button></div>
       <div className="voice-safety-note"><ShieldCheck size={16}/><span>Anonim takma ad kullanılır; güvenlik ve kötüye kullanım incelemesi için platform hesabı sunucuda tutulur. Ses kaydı yapılmaz. Rahatsız edici davranışları bildir.</span></div>
     </> : <div className="voice-live-panel">
-      <div className="voice-live-top"><span><i/> BAĞLANTI AKTİF</span><b>ANONİM</b><small>{session.capacity} kişilik oda</small></div>
-      <div className="voice-orbit"><div className="voice-orbit-ring"/><div className="voice-orbit-core"><Volume2 size={31}/><small>LIVE AUDIO</small></div></div>
-      <div className="voice-member-list">{members.map(member=><div key={member.identity} className={"voice-member "+(member.local?"is-local":"")}><span className="voice-member-avatar"><HackerAvatar/></span><b>ANONİM</b>{!member.local&&<button onClick={()=>report(member.identity)} title="Katılımcıyı bildir"><Flag size={14}/></button>}</div>)}</div>
-      <div className="voice-controls"><button className={micOn?"voice-mic-on":"voice-mic-off"} onClick={toggleMic}>{micOn?<Volume2 size={19}/>:<VolumeX size={19}/>} {micOn?"MİKROFONU KAPAT":"MİKROFONU AÇ"}</button><button className="voice-leave" onClick={leaveRoom}><DoorOpen size={18}/> ODADAN AYRIL</button></div>
+      <div className="voice-live-top">
+        <span className={"voice-connection-state "+connectionState}><i/>{
+          connectionState==="connected"?"BAĞLANTI AKTİF":
+          connectionState==="reconnecting"?"YENİDEN BAĞLANIYOR":"BAĞLANTI KESİLDİ"
+        }</span>
+        <b>ANONİM ODA</b>
+        <small><Users size={13}/> {members.length}/{session.capacity}</small>
+        <small><Clock3 size={13}/> {String(Math.floor(elapsedSeconds/60)).padStart(2,"0")}:{String(elapsedSeconds%60).padStart(2,"0")}</small>
+      </div>
+      <div className="voice-orbit" aria-label={"Mikrofon seviyesi "+micLevel+" yüzde"}>
+        <div className="voice-orbit-ring is-reactive" style={{"--mic-scale":(1+micLevel/220).toFixed(3),"--mic-opacity":(0.48+micLevel/200).toFixed(3)}}/>
+        <div className="voice-orbit-ring voice-orbit-ring-secondary is-reactive" style={{"--mic-scale":(1+micLevel/360).toFixed(3),"--mic-opacity":(0.28+micLevel/250).toFixed(3)}}/>
+        <div className="voice-orbit-core" style={{transform:"scale("+(1+micLevel/500)+")"}}>
+          {micOn?<Mic size={31}/>:<MicOff size={31}/>}
+          <small>{micOn?"LIVE MIC INPUT":"MIC MUTED"}</small>
+        </div>
+      </div>
+      <div className="voice-mic-meter">
+        <div className="voice-mic-meter-top"><span>GERÇEK MİKROFON SİNYALİ</span><b>{micOn?micLevel+"%":"KAPALI"}</b></div>
+        <div className="voice-meter-track"><span style={{width:(micOn?micLevel:0)+"%"}}/></div>
+      </div>
+      <div className="voice-member-summary"><span><Users size={14}/> ODADAKİ KATILIMCILAR</span><b>{members.length} / {session.capacity}</b></div>
+      <div className="voice-member-list">{members.map(member=><div key={member.identity} className={"voice-member "+(member.local?"is-local ":"")+(member.speaking?"is-speaking":"")}>
+        <span className="voice-member-avatar"><HackerAvatar/></span>
+        <b>ANONİM</b>
+        {member.speaking&&<span className="voice-speaking-tag">KONUŞUYOR</span>}
+        {!member.local&&<button onClick={()=>report(member.identity)} title="Katılımcıyı bildir" aria-label="Katılımcıyı bildir"><Flag size={14}/></button>}
+      </div>)}</div>
+      <div className="voice-controls">
+        <button className={micOn?"voice-mic-on":"voice-mic-off"} onClick={toggleMic} aria-pressed={micOn}>
+          {micOn?<Mic size={19}/>:<MicOff size={19}/>} {micOn?"MİKROFONU KAPAT":"MİKROFONU AÇ"}
+        </button>
+        <button className="voice-leave" onClick={leaveRoom}><DoorOpen size={18}/> ODADAN AYRIL</button>
+      </div>
+      <div className="voice-audio-tools">
+        <div className="voice-audio-tools-head">
+          <div><Headphones size={17}/><span><b>HOPARLÖR KONTROLÜ</b><small>Diğer katılımcıların ses çıkışı</small></span></div>
+          <button onClick={toggleSpeaker} aria-pressed={speakerMuted} className={speakerMuted?"is-muted":""}>
+            {speakerMuted?<VolumeX size={16}/>:<Volume2 size={16}/>} {speakerMuted?"HOPARLÖRÜ AÇ":"HOPARLÖRÜ SUSTUR"}
+          </button>
+        </div>
+        <label className="voice-volume-row"><span>SES SEVİYESİ</span><input aria-label="Hoparlör ses seviyesi" type="range" min="0" max="100" value={speakerVolume} onChange={event=>setSpeakerVolume(Number(event.target.value))}/><b>{speakerMuted?0:speakerVolume}%</b></label>
+        <button className="voice-device-toggle" onClick={()=>setDevicePanelOpen(value=>!value)} aria-expanded={devicePanelOpen}>
+          <Settings2 size={15}/> SES AYGITLARINI {devicePanelOpen?"GİZLE":"YÖNET"}
+        </button>
+        {devicePanelOpen&&<div className="voice-device-grid">
+          <label><span>MİKROFON GİRİŞİ</span><select value={selectedInput} onChange={event=>switchAudioDevice("audioinput",event.target.value)} disabled={!audioInputs.length}>
+            {audioInputs.map((device,index)=><option key={device.deviceId||index} value={device.deviceId}>{device.label||"Mikrofon "+(index+1)}</option>)}
+          </select></label>
+          <label><span>SES ÇIKIŞI</span><select value={selectedOutput} onChange={event=>switchAudioDevice("audiooutput",event.target.value)} disabled={!audioOutputs.length}>
+            {audioOutputs.map((device,index)=><option key={device.deviceId||index} value={device.deviceId}>{device.label||"Hoparlör "+(index+1)}</option>)}
+          </select></label>
+        </div>}
+      </div>
+      {audioPlaybackBlocked&&<button className="voice-audio-unlock" onClick={enableRoomAudio}><Volume2 size={16}/> SES OYNATIMINI ETKİNLEŞTİR</button>}
     </div>}
     <div ref={audioRef} className="voice-audio-mount" aria-hidden="true"/>
     {error&&<div className="voice-error"><AlertCircle size={15}/>{error}</div>}
