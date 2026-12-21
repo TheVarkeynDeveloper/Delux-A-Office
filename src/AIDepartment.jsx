@@ -52,10 +52,10 @@ const TEMPLATES = [
 
 
 function parseDepartmentSseBlock(block) {
-  const data = block.split("\\n")
+  const data = block.split("\n")
     .filter(line => line.startsWith("data:"))
     .map(line => line.slice(5).trimStart())
-    .join("\\n");
+    .join("\n");
   if (!data) return null;
   try { return JSON.parse(data); } catch { return null; }
 }
@@ -63,7 +63,7 @@ function parseDepartmentSseBlock(block) {
 async function readDepartmentEventStream(response, onEvent) {
   if (!response.body?.getReader) {
     const raw = await response.text();
-    raw.split(/\\r?\\n\\r?\\n/).forEach(block => {
+    raw.split(/\r?\n\r?\n/).forEach(block => {
       const event = parseDepartmentSseBlock(block);
       if (event) onEvent(event);
     });
@@ -76,13 +76,13 @@ async function readDepartmentEventStream(response, onEvent) {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\\r\\n/g, "\\n");
-      let boundary = buffer.indexOf("\\n\\n");
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let boundary = buffer.indexOf("\n\n");
       while (boundary >= 0) {
         const event = parseDepartmentSseBlock(buffer.slice(0, boundary));
         buffer = buffer.slice(boundary + 2);
         if (event) onEvent(event);
-        boundary = buffer.indexOf("\\n\\n");
+        boundary = buffer.indexOf("\n\n");
       }
     }
     buffer += decoder.decode();
