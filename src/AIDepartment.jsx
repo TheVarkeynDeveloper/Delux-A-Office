@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, ChevronRight, Code2,
   Cpu, Database, FileCode2, Gamepad2, Gauge, Globe2, ImagePlus, Layers3,
@@ -51,6 +51,50 @@ const TEMPLATES = [
 
 
 
+function parseDepartmentSseBlock(block) {
+  const data = block.split("\\n")
+    .filter(line => line.startsWith("data:"))
+    .map(line => line.slice(5).trimStart())
+    .join("\\n");
+  if (!data) return null;
+  try { return JSON.parse(data); } catch { return null; }
+}
+
+async function readDepartmentEventStream(response, onEvent) {
+  if (!response.body?.getReader) {
+    const raw = await response.text();
+    raw.split(/\\r?\\n\\r?\\n/).forEach(block => {
+      const event = parseDepartmentSseBlock(block);
+      if (event) onEvent(event);
+    });
+    return;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\\r\\n/g, "\\n");
+      let boundary = buffer.indexOf("\\n\\n");
+      while (boundary >= 0) {
+        const event = parseDepartmentSseBlock(buffer.slice(0, boundary));
+        buffer = buffer.slice(boundary + 2);
+        if (event) onEvent(event);
+        boundary = buffer.indexOf("\\n\\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const event = parseDepartmentSseBlock(buffer);
+      if (event) onEvent(event);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function AgentCard({ agent, onOpen }) {
   const Icon = agent.icon;
   return (
@@ -81,6 +125,10 @@ export default function AIDepartment({ notify, apiBase }) {
   const [connection, setConnection] = useState(null);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
+  const [liveStages, setLiveStages] = useState([]);
+  const [activeBot, setActiveBot] = useState("");
+  const [runStatus, setRunStatus] = useState("idle");
+  const outputRef = useRef(null);
   useEffect(() => {
     let active = true;
     fetch(apiBase + "/api/v1/assistant/department-status", { credentials: "include", cache: "no-store" })
@@ -108,18 +156,77 @@ export default function AIDepartment({ notify, apiBase }) {
 
   const prepareDraft = async () => {
     if (!task.trim() || busy) return;
-    setBusy(true); setError(""); setResult(null); setPrepared(false);
+    setBusy(true);
+    setError("");
+    setResult(null);
+    setPrepared(false);
+    setLiveStages([]);
+    setActiveBot("Yönetici AI");
+    setRunStatus("running");
     try {
-      const response = await fetch(apiBase + "/api/v1/assistant/department-task", {
-        method: "POST", credentials: "include",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch(apiBase + "/api/v1/assistant/department-task/stream", {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
         body: JSON.stringify({ task: task.trim() })
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Görev çalıştırılamadı.");
-      setResult(data); setPrepared(true);
-    } catch (e) { setError(e.message || "Bağlantı kurulamadı."); }
-    finally { setBusy(false); }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === "string" ? data.detail : "Görev çalıştırılamadı (" + response.status + ").");
+      }
+      let streamError = "";
+      let receivedResult = null;
+      await readDepartmentEventStream(response, eventData => {
+        if (eventData.type === "meta") {
+          setConnection(current => ({ ...(current || {}), configured: true, model: eventData.model, provider: eventData.provider }));
+        } else if (eventData.type === "stage") {
+          setLiveStages(current => {
+            const index = current.findIndex(stage => stage.stage === eventData.stage);
+            const next = {
+              stage: eventData.stage,
+              name: eventData.name || eventData.bot || "AI Uzmanı",
+              label: eventData.label || eventData.name || "AI aşaması",
+              status: eventData.status || "started",
+              summary: eventData.summary || "",
+              model: eventData.model || ""
+            };
+            if (index < 0) return [...current, next];
+            return current.map((stage, stageIndex) => stageIndex === index ? next : stage);
+          });
+          setActiveBot(eventData.status === "complete" ? "" : (eventData.name || eventData.bot || "AI Uzmanı"));
+        } else if (eventData.type === "result") {
+          receivedResult = eventData;
+          setResult(eventData);
+        } else if (eventData.type === "error") {
+          streamError = eventData.message || "AI görev akışı başarısız oldu.";
+        }
+      });
+      if (streamError) throw new Error(streamError);
+      if (!receivedResult?.result) throw new Error("AI son aşamadan yanıt döndürmedi.");
+      setResult(receivedResult);
+      setPrepared(true);
+      setRunStatus("complete");
+      setActiveBot("");
+      requestAnimationFrame(() => outputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    } catch (e) {
+      const message = e.message || "Bağlantı kurulamadı.";
+      setError(message);
+      setRunStatus("error");
+      setActiveBot("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyResult = async () => {
+    if (!result?.result) return;
+    try {
+      await navigator.clipboard.writeText(result.result);
+      notify?.("Nihai yanıt panoya kopyalandı.");
+    } catch {
+      notify?.("Kopyalama başarısız oldu.");
+    }
   };
 
   return (
@@ -169,7 +276,6 @@ export default function AIDepartment({ notify, apiBase }) {
               <button type="button" disabled={busy || !task.trim()} onClick={prepareDraft}>{busy ? "ÇALIŞIYOR..." : "GÖREVİ ÇALIŞTIR"} <ArrowRight size={15} /></button>
             </div>
             {error && <div className="ai-task-prepared" role="alert">{error}</div>}
-            {prepared && result && <div className="ai-task-prepared"><b>Görev sonucu</b><pre style={{whiteSpace:"pre-wrap", overflowWrap:"anywhere"}}>{result.result}</pre></div>}
           </div>
           <div className="ai-template-area">
             <div className="ai-template-heading"><b>HIZLI ŞABLONLAR</b><span>01—04</span></div>
@@ -186,6 +292,60 @@ export default function AIDepartment({ notify, apiBase }) {
             </div>
           </div>
         </div>
+
+        <section className="ai-live-output" ref={outputRef} aria-live="polite" aria-label="Canlı AI görev sonucu">
+          <header className="ai-live-output-header">
+            <div>
+              <span>02 / LIVE AGENT MONITOR</span>
+              <h3>Canlı çalışma alanı</h3>
+              <p>Çalışan botu, tamamlanan aşamaları ve nihai yanıtı burada görürsün.</p>
+            </div>
+            <div className={"ai-live-status " + (runStatus === "running" ? "is-running" : runStatus === "complete" ? "is-complete" : runStatus === "error" ? "is-error" : "")}>
+              <i /> {runStatus === "running" ? "ÇALIŞIYOR" : runStatus === "complete" ? "TAMAMLANDI" : runStatus === "error" ? "HATA" : "BEKLEMEDE"}
+            </div>
+          </header>
+          <div className="ai-live-output-grid">
+            <aside className="ai-live-agent-panel">
+              <div className="ai-live-agent-heading"><b>AI EKİBİ</b><small>{connection?.model || "@cf/zai-org/glm-4.7-flash"}</small></div>
+              {[
+                { id: "director", name: "Yönetici AI", role: "Görev analizi", code: "BOT / 01" },
+                { id: "specialist", name: "Uzman AI", role: "Çözüm üretimi", code: "BOT / 02" },
+                { id: "quality", name: "Kalite AI", role: "Son kontrol", code: "BOT / 03" }
+              ].map((bot, index) => {
+                const stage = liveStages.find(item => item.stage === bot.id);
+                const active = stage?.status === "started";
+                const complete = stage?.status === "complete";
+                return <div className={"ai-live-agent " + (active ? "is-active" : complete ? "is-complete" : "")} key={bot.id}>
+                  <span className="ai-live-agent-number">0{index + 1}</span>
+                  <span className="ai-live-agent-copy"><b>{bot.name}</b><small>{active ? "Şu anda çalışıyor" : complete ? "Görev tamamlandı" : bot.role}</small></span>
+                  <span className="ai-live-agent-state">{active ? "AKTİF" : complete ? "OK" : "BEKLİYOR"}</span>
+                </div>;
+              })}
+              <div className="ai-live-current-bot">
+                <span>ŞU AN ÇALIŞAN BOT</span>
+                <b>{busy ? (activeBot || "AI aşaması hazırlanıyor") : runStatus === "complete" ? "Ekip görevi tamamladı" : "Henüz görev başlamadı"}</b>
+              </div>
+            </aside>
+            <div className="ai-live-answer-panel">
+              <div className="ai-live-answer-heading">
+                <div><b>YANIT ALANI</b><small>{result?.model || connection?.model || "Workers AI"}</small></div>
+                {result?.result && <button type="button" onClick={copyResult}><Code2 size={13} /> KOPYALA</button>}
+              </div>
+              <div className={"ai-live-answer " + (busy ? "is-working" : "")}>
+                {result?.result ? <pre>{result.result}</pre> :
+                  error ? <div className="ai-live-placeholder is-error"><b>Görev tamamlanamadı</b><p>{error}</p></div> :
+                  busy ? <div className="ai-live-placeholder"><span className="ai-live-spinner" /><b>{activeBot || "AI ekibi"} çalışıyor</b><p>Üç uzman sırayla gerçek model isteği gönderiyor. Her aşama tamamlandığında bu panel güncellenir.</p></div> :
+                  <div className="ai-live-placeholder"><Bot size={28} /><b>AI yanıtın burada görünecek</b><p>Bir görev yazıp “Görevi çalıştır” düğmesine bastığında canlı bot durumu ve nihai cevap bu alanda belirecek.</p></div>}
+              </div>
+              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
+            </div>
+          </div>
+          {liveStages.length > 0 && <div className="ai-live-stage-log">
+            {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : "is-complete")} key={stage.stage}>
+              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : "Çalışıyor"}</small>
+            </div>)}
+          </div>}
+        </section>
       </section>
 
       <section className="ai-team-section" id="ai-team">
