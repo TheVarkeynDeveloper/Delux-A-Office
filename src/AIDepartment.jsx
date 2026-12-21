@@ -1,0 +1,246 @@
+import React, { useMemo, useState } from "react";
+import {
+  Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, ChevronRight, Code2,
+  Cpu, Database, FileCode2, Gamepad2, Gauge, Globe2, ImagePlus, Layers3,
+  Search, ShieldCheck, Sparkles, Terminal, Users, Workflow, X, Zap
+} from "lucide-react";
+import "./ai-department.css";
+
+const DEPARTMENTS = [
+  { id: "all", label: "Tüm uzmanlar", count: 20 },
+  { id: "Yönetim", label: "Yönetim", count: 2 },
+  { id: "Yazılım", label: "Yazılım", count: 4 },
+  { id: "Araştırma", label: "Araştırma", count: 2 },
+  { id: "Tasarım", label: "Tasarım", count: 2 },
+  { id: "Oyun", label: "Oyun", count: 2 },
+  { id: "Kalite", label: "Kalite", count: 2 },
+  { id: "Büyüme", label: "Büyüme", count: 2 },
+  { id: "Planlama", label: "Planlama", count: 3 },
+  { id: "Hafıza", label: "Hafıza", count: 1 }
+];
+
+const AGENTS = [
+  { id: "director", name: "Yönetici AI", dept: "Yönetim", role: "Ana koordinatör", icon: Bot, tone: "violet", description: "İsteği anlar, işi parçalara ayırır ve doğru uzmanları göreve çağırır.", skills: ["Görev analizi", "Uzman seçimi", "Sonuç birleştirme"], example: "Bir web projesini analiz edip gerekli uzmanlara bölmek." },
+  { id: "orchestrator", name: "Görev Orkestratörü", dept: "Yönetim", role: "İş akışı yöneticisi", icon: Workflow, tone: "cyan", description: "Uzmanlar arasındaki sırayı, bağımlılıkları ve teslim adımlarını düzenler.", skills: ["Görev sıralama", "Bağımlılık takibi", "İş akışı"], example: "Kodlama, test ve inceleme adımlarını sıraya koymak." },
+  { id: "python", name: "Python Geliştirici", dept: "Yazılım", role: "Python & otomasyon", icon: Terminal, tone: "blue", description: "Python betikleri, otomasyonlar ve backend yardımcıları üzerinde çalışır.", skills: ["Python", "API istemcileri", "Otomasyon"], example: "Bir Python hatasını açıklamak ve düzeltme taslağı hazırlamak." },
+  { id: "web", name: "Web Geliştirici", dept: "Yazılım", role: "Web uygulamaları", icon: Globe2, tone: "cyan", description: "Web uygulamalarının mimarisini, sayfa yapısını ve entegrasyonlarını planlar.", skills: ["Web mimarisi", "REST API", "Entegrasyon"], example: "Yeni bir web modülünün teknik planını çıkarmak." },
+  { id: "frontend", name: "Frontend Uzmanı", dept: "Yazılım", role: "Arayüz geliştirme", icon: Code2, tone: "blue", description: "React arayüzleri, etkileşimler ve erişilebilir kullanıcı deneyimleri tasarlar.", skills: ["React", "CSS", "Responsive UI"], example: "Mobil uyumlu bir kontrol paneli geliştirmek." },
+  { id: "backend", name: "Backend Uzmanı", dept: "Yazılım", role: "Sunucu & API", icon: Database, tone: "violet", description: "API uç noktaları, veri akışları ve sunucu tarafı mantığını tasarlar.", skills: ["FastAPI", "Veri modeli", "Kimlik doğrulama"], example: "Güvenli bir görev kuyruğu API'si tasarlamak." },
+  { id: "research", name: "Araştırma Uzmanı", dept: "Araştırma", role: "Bilgi toplama", icon: Search, tone: "cyan", description: "Verilen konu için kaynakları tarar, bulguları düzenler ve özetler.", skills: ["Kaynak araştırması", "Karşılaştırma", "Özetleme"], example: "Ücretsiz ve açık kaynak AI seçeneklerini karşılaştırmak." },
+  { id: "factcheck", name: "Kaynak Doğrulama", dept: "Araştırma", role: "Bilgi kontrolü", icon: ShieldCheck, tone: "green", description: "Araştırma sonuçlarının kaynaklarını, tarihlerini ve tutarlılığını kontrol eder.", skills: ["Kaynak kontrolü", "Çapraz doğrulama", "Belirsizlik analizi"], example: "Bir rapordaki iddiaların güvenilirliğini kontrol etmek." },
+  { id: "ux", name: "UI/UX Tasarımcısı", dept: "Tasarım", role: "Ürün deneyimi", icon: Layers3, tone: "pink", description: "Kullanıcı akışlarını, ekran hiyerarşisini ve tasarım sistemini kurgular.", skills: ["Kullanıcı akışı", "Wireframe", "Tasarım sistemi"], example: "AI komuta merkezinin ekran düzenini planlamak." },
+  { id: "visual", name: "Görsel Tasarımcı", dept: "Tasarım", role: "Görsel içerik", icon: ImagePlus, tone: "pink", description: "İkon dili, renk paleti, görsel konsept ve marka tutarlılığı üzerine çalışır.", skills: ["Görsel dil", "Renk sistemi", "Marka tutarlılığı"], example: "Delux AI için ikon ve renk sistemi oluşturmak." },
+  { id: "game-dev", name: "Oyun Geliştirici", dept: "Oyun", role: "Oyun programlama", icon: Gamepad2, tone: "orange", description: "Oyun prototipleri, oyun döngüleri ve teknik uygulama planları üretir.", skills: ["2D oyun", "Oyun döngüsü", "Prototipleme"], example: "Tarayıcıda çalışan bir 2D oyun prototipi planlamak." },
+  { id: "game-design", name: "Oyun Mekanikleri", dept: "Oyun", role: "Oyun tasarımı", icon: Zap, tone: "orange", description: "Kurallar, ilerleme, denge ve oyuncu etkileşimlerini tasarlar.", skills: ["Oyun kuralları", "İlerleme sistemi", "Denge"], example: "Bir hayatta kalma oyununun ilerleme sistemini tasarlamak." },
+  { id: "qa", name: "QA Test Uzmanı", dept: "Kalite", role: "Test planı", icon: CheckCircle2, tone: "green", description: "Test senaryoları hazırlar, kenar durumları ve kullanıcı akışlarını kontrol eder.", skills: ["Test senaryoları", "Regresyon", "Kenar durumları"], example: "Yeni giriş ekranı için test kontrol listesi çıkarmak." },
+  { id: "review", name: "Güvenlik İnceleme", dept: "Kalite", role: "Savunmacı inceleme", icon: ShieldCheck, tone: "green", description: "Kod ve yapılandırmaları savunmacı bakışla inceler; riskleri ve iyileştirmeleri raporlar.", skills: ["Güvenli kod", "Yetki kontrolü", "Risk raporu"], example: "Bir API tasarımında erişim kontrolü eksiklerini bulmak." },
+  { id: "marketing", name: "Pazarlama Stratejisti", dept: "Büyüme", role: "Büyüme planı", icon: Sparkles, tone: "pink", description: "Ürün mesajını, hedef kitleyi ve organik tanıtım planını şekillendirir.", skills: ["Konumlandırma", "İçerik planı", "Kitle analizi"], example: "Delux Hack Tools için organik tanıtım takvimi hazırlamak." },
+  { id: "seo", name: "SEO Uzmanı", dept: "Büyüme", role: "Arama görünürlüğü", icon: Globe2, tone: "cyan", description: "Teknik SEO, sayfa başlıkları ve içerik keşfedilebilirliğini iyileştirir.", skills: ["Teknik SEO", "Meta veriler", "İçerik kümeleri"], example: "Yeni AI sayfası için SEO başlıkları ve açıklamaları hazırlamak." },
+  { id: "analyst", name: "Veri Analisti", dept: "Planlama", role: "Veri yorumlama", icon: Gauge, tone: "blue", description: "Metrikleri yorumlar, eğilimleri bulur ve ölçülebilir öneriler sunar.", skills: ["Veri analizi", "Metrikler", "Raporlama"], example: "Kullanım verilerinden en çok tercih edilen modülleri bulmak." },
+  { id: "planner", name: "Proje Planlayıcı", dept: "Planlama", role: "Yol haritası", icon: Workflow, tone: "violet", description: "İşleri aşamalara böler, öncelikleri ve teslim ölçütlerini tanımlar.", skills: ["Yol haritası", "Önceliklendirme", "Kapsam"], example: "20 uzmanlı sistemin geliştirme yol haritasını hazırlamak." },
+  { id: "strategist", name: "Ürün Stratejisti", dept: "Planlama", role: "Ürün kararları", icon: Cpu, tone: "violet", description: "Teknik seçenekleri ürün hedefleri ve kaynak kısıtlarıyla birlikte değerlendirir.", skills: ["Ürün stratejisi", "Maliyet farkındalığı", "Karar notları"], example: "Ücretsiz altyapıda hangi özelliklerin önce yapılacağını seçmek." },
+  { id: "memory", name: "Hafıza Yöneticisi", dept: "Hafıza", role: "Bilgi düzeni", icon: Database, tone: "green", description: "Onaylanan proje notlarını, kararları ve tekrar kullanılabilir bilgileri düzenler.", skills: ["Proje notları", "Bilgi sınıflandırma", "Bağlam yönetimi"], example: "Proje kararlarını aranabilir ve düzenli notlara dönüştürmek." }
+];
+
+const TEMPLATES = [
+  { id: "web", title: "Web projesi tasarla", detail: "Arayüz + teknik plan", icon: Globe2, prompt: "Delux Hack Tools için mobil uyumlu yeni bir web bölümü tasarla. Önce kullanıcı akışını ve ekran bileşenlerini çıkar, ardından teknik uygulama planı hazırla." },
+  { id: "code", title: "Kodu incele", detail: "Hata + kalite kontrolü", icon: FileCode2, prompt: "Paylaştığım kodu incele. Hataları, güvenlik risklerini ve performans sorunlarını önem sırasına göre açıkla; güvenli düzeltme önerileri sun." },
+  { id: "game", title: "Oyun fikri geliştir", detail: "Mekanik + prototip", icon: Gamepad2, prompt: "Bir 2D oyun fikri geliştir. Ana oyun döngüsünü, ilerleme sistemini, temel ekranları ve ilk oynanabilir prototip kapsamını hazırla." },
+  { id: "research", title: "Araştırma raporu", detail: "Kaynak + karşılaştırma", icon: Search, prompt: "Verdiğim konu hakkında araştırma yap. Kaynakları karşılaştır, doğrulanabilen bilgileri ayır ve kısa bir karar raporu hazırla." }
+];
+
+
+
+function AgentCard({ agent, onOpen }) {
+  const Icon = agent.icon;
+  return (
+    <button className={"ai-agent-card tone-" + agent.tone} onClick={onOpen} type="button">
+      <div className="ai-agent-card-top">
+        <span className="ai-agent-icon"><Icon size={19} /></span>
+        <span className="ai-agent-code">DX / {String(AGENTS.indexOf(agent) + 1).padStart(2, "0")}</span>
+        <ArrowUpRight size={15} className="ai-agent-open" />
+      </div>
+      <span className="ai-agent-dept">{agent.dept.toUpperCase()}</span>
+      <strong>{agent.name}</strong>
+      <p>{agent.description}</p>
+      <div className="ai-agent-card-bottom">
+        <span>{agent.role}</span>
+        <span className="ai-profile-state"><i /> PROFİL HAZIR</span>
+      </div>
+    </button>
+  );
+}
+
+export default function AIDepartment({ notify }) {
+  const [activeDepartment, setActiveDepartment] = useState("all");
+  const [search, setSearch] = useState("");
+  const [selectedAgent, setSelectedAgent] = useState(null);
+  const [task, setTask] = useState("");
+  const [prepared, setPrepared] = useState(false);
+
+  const visibleAgents = useMemo(() => AGENTS.filter((agent) => {
+    const departmentMatch = activeDepartment === "all" || agent.dept === activeDepartment;
+    const query = search.trim().toLocaleLowerCase("tr-TR");
+    const searchMatch = !query || (agent.name + " " + agent.role + " " + agent.description + " " + agent.dept).toLocaleLowerCase("tr-TR").includes(query);
+    return departmentMatch && searchMatch;
+  }), [activeDepartment, search]);
+
+  const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);
+  const ChosenAgentIcon = chosenAgent?.icon;
+
+  const chooseTemplate = (template) => {
+    setTask(template.prompt);
+    setPrepared(false);
+    notify?.(template.title + " şablonu görev alanına eklendi.");
+  };
+
+  const prepareDraft = () => {
+    if (!task.trim()) {
+      notify?.("Önce görev alanına bir açıklama yaz.");
+      return;
+    }
+    setPrepared(true);
+    notify?.("Görev taslağı hazır. Gerçek AI gönderimi model bağlantısı açıldığında etkinleşecek.");
+  };
+
+  return (
+    <div className="ai-dept">
+      <section className="ai-dept-hero">
+        <div className="ai-dept-hero-copy">
+          <div className="ai-dept-eyebrow"><span className="ai-dept-live-dot" /> DELUX INTELLIGENCE / TEAM CONTROL</div>
+          <h1>AI <em>Departmanı</em></h1>
+          <p>20 uzman profili, tek komuta merkezi. Görevleri doğru ekibe hazırla, iş akışını ve model eşleştirmesini tek yerden yönet.</p>
+          <div className="ai-dept-hero-actions">
+            <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
+            <span className="ai-dept-setup-note"><i /> Arayüz hazır · Model bağlantısı bekleniyor</span>
+          </div>
+        </div>
+        <div className="ai-orbit-visual" aria-hidden="true">
+          <div className="ai-orbit-ring ai-orbit-ring-one" />
+          <div className="ai-orbit-ring ai-orbit-ring-two" />
+          <div className="ai-orbit-ring ai-orbit-ring-three" />
+          <span className="ai-orbit-node node-a"><Code2 size={15} /></span>
+          <span className="ai-orbit-node node-b"><Search size={15} /></span>
+          <span className="ai-orbit-node node-c"><ImagePlus size={15} /></span>
+          <span className="ai-orbit-node node-d"><ShieldCheck size={15} /></span>
+          <div className="ai-orbit-core"><Bot size={36} /><b>DELUX</b><small>AI CORE</small></div>
+          <span className="ai-orbit-caption">20 SPECIALISTS / 01 CORE</span>
+        </div>
+        <div className="ai-dept-hero-grid" aria-hidden="true" />
+      </section>
+
+      <section className="ai-dept-stats" aria-label="Departman özeti">
+        <div className="ai-stat-card"><span className="ai-stat-icon violet"><Users size={17} /></span><div><strong>20</strong><small>UZMAN PROFİLİ</small></div><b>01</b></div>
+        <div className="ai-stat-card"><span className="ai-stat-icon cyan"><Layers3 size={17} /></span><div><strong>09</strong><small>UZMANLIK ALANI</small></div><b>02</b></div>
+        <div className="ai-stat-card"><span className="ai-stat-icon green"><Activity size={17} /></span><div><strong>0</strong><small>GERÇEK AKTİF GÖREV</small></div><b>03</b></div>
+        <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>Beklemede</strong><small>MODEL BAĞLANTISI</small></div><b><i /> OFFLINE</b></div>
+      </section>
+
+      <section className="ai-task-studio">
+        <div className="ai-section-heading">
+          <div><span>01 / COMMAND STUDIO</span><h2>Yeni görev taslağı</h2><p>Bir hedef yaz veya hazır şablonlardan başlayarak görevini hazırla.</p></div>
+          <div className="ai-studio-tag"><Sparkles size={14} /> AKILLI GÖREV TASARIMI</div>
+        </div>
+        <div className="ai-task-layout">
+          <div className="ai-task-compose">
+            <label htmlFor="ai-task-input">GÖREV TANIMI</label>
+            <textarea id="ai-task-input" value={task} onChange={(event) => { setTask(event.target.value); setPrepared(false); }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
+            <div className="ai-task-compose-foot">
+              <span><ShieldCheck size={14} /> Görev taslağı bu ekranda hazırlanır.</span>
+              <button type="button" onClick={prepareDraft}>TASLAĞI HAZIRLA <ArrowRight size={15} /></button>
+            </div>
+            {prepared && <div className="ai-task-prepared"><CheckCircle2 size={15} /> Taslak hazır. AI bağlantısı tamamlanınca gönderime açılacak.</div>}
+          </div>
+          <div className="ai-template-area">
+            <div className="ai-template-heading"><b>HIZLI ŞABLONLAR</b><span>01—04</span></div>
+            <div className="ai-template-grid">
+              {TEMPLATES.map((template, index) => {
+                const Icon = template.icon;
+                return <button type="button" className="ai-template-card" key={template.id} onClick={() => chooseTemplate(template)}>
+                  <span className="ai-template-icon"><Icon size={17} /></span>
+                  <span><b>{template.title}</b><small>{template.detail}</small></span>
+                  <ChevronRight size={15} />
+                  <i>0{index + 1}</i>
+                </button>;
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="ai-team-section" id="ai-team">
+        <div className="ai-section-heading ai-team-heading">
+          <div><span>02 / SPECIALIST DIRECTORY</span><h2>Uzman ekibini keşfet</h2><p>Bir uzmanı açarak görev alanını, yeteneklerini ve örnek kullanımını görüntüle.</p></div>
+          <div className="ai-team-count"><strong>{visibleAgents.length.toString().padStart(2, "0")}</strong><small>/ 20 UZMAN</small></div>
+        </div>
+        <div className="ai-team-tools">
+          <div className="ai-search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Uzman veya yetenek ara..." aria-label="Uzman ara" /></div>
+          <div className="ai-filter-label"><SlidersHorizontal size={14} /> DEPARTMAN FİLTRESİ</div>
+        </div>
+        <div className="ai-department-filters">
+          {DEPARTMENTS.map((department) => (
+            <button type="button" key={department.id} className={activeDepartment === department.id ? "active" : ""} onClick={() => setActiveDepartment(department.id)}>
+              {department.label}<span>{department.count}</span>
+            </button>
+          ))}
+        </div>
+        {visibleAgents.length ? (
+          <div className="ai-agent-grid">
+            {visibleAgents.map((agent) => <AgentCard key={agent.id} agent={agent} onOpen={() => setSelectedAgent(agent.id)} />)}
+          </div>
+        ) : (
+          <div className="ai-empty-state"><Search size={22} /><b>Uzman bulunamadı</b><span>Arama kelimesini veya departman filtresini değiştir.</span></div>
+        )}
+      </section>
+
+      <section className="ai-system-grid">
+        <div className="ai-system-card ai-workflow-card">
+          <div className="ai-section-heading compact"><div><span>03 / EXECUTION FLOW</span><h2>Görev nasıl ilerleyecek?</h2></div><Workflow size={20} /></div>
+          <div className="ai-flow-steps">
+            <div><span className="flow-number">01</span><b>İstek</b><small>Kullanıcı hedefi</small></div>
+            <i><ArrowRight size={14} /></i>
+            <div><span className="flow-number">02</span><b>Yönetici AI</b><small>Görev dağıtımı</small></div>
+            <i><ArrowRight size={14} /></i>
+            <div><span className="flow-number">03</span><b>Uzman ekip</b><small>Paralel / sıralı iş</small></div>
+            <i><ArrowRight size={14} /></i>
+            <div><span className="flow-number">04</span><b>Kontrol</b><small>Sonuç inceleme</small></div>
+          </div>
+          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Gerçek görev akışı backend bağlantısından sonra etkinleşecek.</small></div>
+        </div>
+
+        <div className="ai-system-card ai-model-card">
+          <div className="ai-section-heading compact"><div><span>04 / FREE MODEL ROUTER</span><h2>Ücretsiz model havuzu</h2></div><Cpu size={20} /></div>
+          <p>Uzmanlık türüne göre uygun ücretsiz model seçilecek. Kota ve erişilebilirlik kontrolü de yönlendiriciye eklenecek.</p>
+          <div className="ai-model-list">
+            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>BAĞLANTI BEKLİYOR</em></div>
+            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>BAĞLANTI BEKLİYOR</em></div>
+            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>BAĞLANTI BEKLİYOR</em></div>
+          </div>
+          <div className="ai-model-note"><Zap size={14} /> Ücretli sağlayıcıya otomatik geçiş yapılmayacak.</div>
+        </div>
+      </section>
+
+      <section className="ai-activity-panel">
+        <div><span>05 / LIVE ACTIVITY</span><h2>Görev günlüğü</h2><p>Gerçek görevler çalışmaya başladığında uzman adımları ve sonuçlar burada listelenecek.</p></div>
+        <div className="ai-activity-empty"><span className="ai-empty-orbit"><Activity size={22} /></span><b>Henüz görev kaydı yok</b><small>AI motoru bağlandığında canlı kayıtlar burada görünecek.</small></div>
+      </section>
+
+      {chosenAgent && (
+        <div className="ai-agent-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAgent(null); }}>
+          <section className={"ai-agent-modal tone-" + chosenAgent.tone} role="dialog" aria-modal="true" aria-labelledby="ai-agent-modal-title">
+            <button className="ai-modal-close" type="button" onClick={() => setSelectedAgent(null)} aria-label="Uzman detayını kapat"><X size={18} /></button>
+            <div className="ai-modal-topline"><span>DELUX AI / SPECIALIST PROFILE</span><b>DX-{String(AGENTS.indexOf(chosenAgent) + 1).padStart(2, "0")}</b></div>
+            <span className="ai-modal-icon"><ChosenAgentIcon size={27} /></span>
+            <span className="ai-agent-dept">{chosenAgent.dept.toUpperCase()} DEPARTMANI</span>
+            <h2 id="ai-agent-modal-title">{chosenAgent.name}</h2>
+            <p>{chosenAgent.description}</p>
+            <div className="ai-modal-subtitle">UZMANLIK ALANLARI</div>
+            <div className="ai-skill-list">{chosenAgent.skills.map((skill) => <span key={skill}><CheckCircle2 size={13} /> {skill}</span>)}</div>
+            <div className="ai-example-box"><small>ÖRNEK GÖREV</small><b>{chosenAgent.example}</b></div>
+            <div className="ai-modal-footer"><span><i /> PROFİL TASARLANDI</span><small>Model: görev türüne göre otomatik seçilecek</small></div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

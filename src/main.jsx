@@ -7,6 +7,8 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
+import "./ai-department.css";
+const AIDepartment = React.lazy(() => import("./AIDepartment.jsx"));
 const AssistantWorkspace = React.lazy(() => import("./AssistantWorkspace.jsx"));
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
@@ -100,6 +102,7 @@ const PAGE_LOADING_META = {
   "python-tools": { label: "PYTHON ARAÇLARI", title: "PYTHON ARAÇLARI HAZIRLANIYOR", description: "Python araçları ve kod çalışma alanı hazırlanıyor.", tone: "turquoise" },
   "delux-ai": { label: "DELUX AI", title: "DELUX AI AÇILIYOR", description: "Standart ücretsiz kod analiz motoru hazırlanıyor.", tone: "blue" },
   "delux-vip-ai": { label: "DELUX VIP AI", title: "DELUX VIP AI AÇILIYOR", description: "Gelişmiş ücretsiz kod analiz motoru hazırlanıyor.", tone: "violet" },
+  "ai-department": { label: "AI DEPARTMANI", title: "AI DEPARTMANI AÇILIYOR", description: "Uzman profilleri ve görev komuta merkezi hazırlanıyor.", tone: "violet" },
   "mc-server": { label: "MC SERVER", title: "MC SERVER ALANI AÇILIYOR", description: "Minecraft sunucu yönetimi için gerekli alan hazırlanıyor.", tone: "green" },
   "mc-server-cheats": { label: "MC SERVER ARAÇLARI", title: "MC SERVER ARAÇLARI YÜKLENİYOR", description: "Minecraft sunucu araçları hazırlanıyor.", tone: "green" },
   "steam-games": { label: "STEAM GAMES", title: "STEAM GAMES ALANI AÇILIYOR", description: "Steam oyun içerikleri ve araçları hazırlanıyor.", tone: "blue" },
@@ -430,6 +433,7 @@ function App() {
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
     ["delux-ai", "DELUX AI", Bot],
+    ["ai-department", "AI DEPARTMANI", Cpu],
     ["delux-vip-ai", "DELUX VIP AI", Crown],
     ["telegram-bots", "TG BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
@@ -487,6 +491,7 @@ function App() {
           "proxy-operations": "nav-proxy-operations ",
           "delux-ai": "nav-delux-ai ",
           "delux-vip-ai": "nav-delux-vip-ai ",
+          "ai-department": "nav-ai-department ",
           vpn: "nav-vpn ",
           "telegram-bots": "nav-tg-bots ",
           "vip-features": "nav-vip-hub ",
@@ -532,7 +537,8 @@ function App() {
         {workspaceLoading && page !== "anonymous-chat" && <WorkspaceLoading page={page} selected={selected} progress={workspaceProgress}/>} 
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "delux-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
-        {page === "delux-vip-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>} 
+        {page === "delux-vip-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "ai-department" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AIDepartment notify={setToast}/></React.Suspense>} 
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
