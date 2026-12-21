@@ -142,13 +142,18 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           setStatus({
             loading: false,
             ready: true,
-            message: "Delux Core sunucuda hazır."
+            message: data.message || "Ücretsiz Workers AI motoru sunucuda hazır.",
+            model: data.model || "@cf/zai-org/glm-4.7-flash",
+            provider: data.provider || "Cloudflare Workers AI",
+            freeDailyNeurons: data.free_daily_neurons || 10000
           });
         } else {
           setStatus({
             loading: false,
             ready: false,
-            message: "Sunucu tarafı AI sağlayıcısı henüz yapılandırılmamış. Site yöneticisinin güvenli sunucu anahtarını eklemesi gerekiyor."
+            message: data.message || "Ücretsiz AI motoru şu anda hazır değil.",
+            model: data.model || "@cf/zai-org/glm-4.7-flash",
+            provider: data.provider || "Cloudflare Workers AI"
           });
         }
       } catch (error) {
@@ -226,11 +231,19 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
 
       const stages = [];
       await readEventStream(response, eventData => {
-        if (eventData.type === "stage") {
+        if (eventData.type === "meta") {
+          setStatus(current => ({
+            ...current,
+            model: eventData.model || current.model,
+            provider: eventData.provider || current.provider
+          }));
+        } else if (eventData.type === "stage") {
           const index = stages.findIndex(stage => stage.stage === eventData.stage);
           const stage = {
             stage: eventData.stage,
             label: eventData.label || "Analiz",
+            bot: eventData.bot || eventData.name || eventData.label || "AI uzmanı",
+            model: eventData.model || status.model || "",
             summary: eventData.summary || "",
             status: eventData.status || "started"
           };
@@ -295,8 +308,10 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
   const statusTitle = status.loading
     ? "DELUX SUNUCUSUNA BAĞLANILIYOR"
     : status.ready
-      ? "DELUX CORE HAZIR"
+      ? "ÜCRETSİZ AI MOTORU HAZIR"
       : "SUNUCU AI BAĞLANTISI BEKLENİYOR";
+  const liveStage = active?.stages?.find(stage => stage.status === "started");
+  const activeBotName = liveStage?.bot || liveStage?.label || "AI ekibi";
 
   return (
     <section className={"ai-workspace ai-workspace--" + mode}>
@@ -361,7 +376,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
       <div className="ai-chat-frame">
         <header className="ai-chat-header">
           <div className="ai-chat-brand"><span><BrandIcon size={18}/></span><div><b>{config.title} / CHAT</b><small><Activity size={11}/> {status.ready ? "DELUX CORE HAZIR" : "SUNUCU BAĞLANTISI GEREKİYOR"}</small></div></div>
-          <span className="ai-chat-session">GÜVENLİ SUNUCU OTURUMU</span>
+          <span className="ai-chat-session">{status.model || "CLOUD AI"} · ÜCRETSİZ</span>
         </header>
         <div className="ai-chat-messages" ref={scrollRef} aria-live="polite">
           {items.map((item, index) => (
@@ -385,6 +400,7 @@ export default function AssistantWorkspace({ mode = "delux_ai", user, notify }) 
           {active && (
             <article className="ai-chat-message from-ai ai-message-live">
               <div className="ai-message-label"><i/> CANLI ANALİZ</div>
+              <div className="ai-live-agent-banner"><span className="ai-live-agent-pulse" /> ŞU AN ÇALIŞAN BOT: <b>{activeBotName}</b></div>
               {active.stages?.length > 0 && (
                 <div className="ai-stage-list">
                   {active.stages.map((stage, stageIndex) => (
