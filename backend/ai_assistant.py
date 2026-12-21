@@ -1,7 +1,7 @@
-"""Authenticated, non-executing AI code assistant with three review stages.
+"""Authenticated Delux AI assistant using a first-party Cloudflare Workers AI gateway.
 
-The assistant reuses the existing OpenAI-compatible Game Arena provider settings.
-It never executes submitted code and does not persist chat messages or source code.
+Standard chat and department tasks expose three sequential specialist stages.
+The assistant never executes submitted code or persists chat messages/source code.
 """
 from __future__ import annotations
 
@@ -246,7 +246,7 @@ async def assistant_chat(
     )
 
 
-# Department uses the existing first-party Workers AI model, not a paid provider.
+# Shared first-party Workers AI gateway used by chat and department task routes.
 DEPARTMENT_WORKER = "https://delux-game-ai.deluxhacktools.workers.dev"
 WORKER_MODEL = "@cf/zai-org/glm-4.7-flash"
 
@@ -313,7 +313,7 @@ class DepartmentTaskRequest(BaseModel):
 @router.get("/department-status")
 async def department_status(user=Depends(current_user)):
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as session:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12), trust_env=False) as session:
             async with session.get(DEPARTMENT_WORKER + "/health") as response:
                 data = await response.json(content_type=None)
                 ready = response.status == 200 and isinstance(data, dict) and data.get("ok") is True
