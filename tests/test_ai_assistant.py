@@ -7,9 +7,14 @@ from pydantic import ValidationError
 from backend.ai_assistant import (
     AssistantChatRequest,
     AssistantMessage,
-    _provider_settings,
+    DepartmentTaskRequest,
+    DEPARTMENT_WORKER,
+    WORKER_MODEL,
+    _event,
+    _workers_ai_complete,
     quick_block_reason,
 )
+from backend.auth import SESSION_COOKIE
 
 
 class AssistantRequestTests(unittest.TestCase):
@@ -58,43 +63,94 @@ class AssistantRequestTests(unittest.TestCase):
         self.assertIsNone(quick_block_reason(messages))
 
 
-class FreeProviderTests(unittest.TestCase):
-    def test_standard_and_vip_use_different_free_models(self):
-        env = {"DELUX_AI_API_KEY": "test-key"}
-        with patch.dict("os.environ", env, clear=True):
-            standard = _provider_settings("delux_ai")[0]
-            vip = _provider_settings("delux_vip_ai")[0]
-        self.assertNotEqual(standard.model, vip.model)
-        self.assertTrue(standard.model.endswith(":free"))
-        self.assertTrue(vip.model.endswith(":free"))
-        self.assertEqual(standard.base_url, "https://openrouter.ai/api/v1")
-        self.assertEqual(vip.base_url, "https://openrouter.ai/api/v1")
+class DepartmentTaskValidationTests(unittest.TestCase):
+    def test_accepts_task_prompt(self):
+        request = DepartmentTaskRequest(task="Delux AI için mobil arayüz planı hazırla.")
+        self.assertIn("mobil arayüz", request.task)
 
-    def test_requires_server_side_api_key(self):
-        with patch.dict("os.environ", {}, clear=True):
-            with self.assertRaises(HTTPException) as error:
-                _provider_settings("delux_ai")
-        self.assertEqual(error.exception.status_code, 503)
+    def test_rejects_too_short_task(self):
+        with self.assertRaises(ValidationError):
+            DepartmentTaskRequest(task="x")
 
-    def test_rejects_paid_model_id(self):
-        env = {
-            "DELUX_AI_API_KEY": "test-key",
-            "DELUX_AI_MODEL": "some/provider-paid-model",
+    def test_worker_uses_first_party_free_model_gateway(self):
+        self.assertEqual(WORKER_MODEL, "@cf/zai-org/glm-4.7-flash")
+        self.assertTrue(DEPARTMENT_WORKER.startswith("https://"))
+        self.assertIn("workers.dev", DEPARTMENT_WORKER)
+
+    def test_sse_event_is_valid_json(self):
+        import json
+        event = _event({"type": "stage", "stage": "director", "status": "started"})
+        self.assertTrue(event.startswith("data: "))
+        payload = json.loads(event[6:].strip())
+        self.assertEqual(payload["stage"], "director")
+
+
+class _FakeResponseContext:
+    def __init__(self, response):
+        self.response = response
+
+    async def __aenter__(self):
+        return self.response
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+
+class _FakeResponse:
+    status = 200
+
+    async def json(self, content_type=None):
+        return {
+            "choices": [{
+                "message": {
+                    "role": "assistant",
+                    "content": "Workers AI test yanıtı."
+                }
+            }]
         }
-        with patch.dict("os.environ", env, clear=True):
-            with self.assertRaises(HTTPException) as error:
-                _provider_settings("delux_ai")
-        self.assertEqual(error.exception.status_code, 503)
 
-    def test_rejects_non_openrouter_endpoint(self):
-        env = {
-            "DELUX_AI_API_KEY": "test-key",
-            "DELUX_AI_BASE_URL": "https://some-other-provider.example/v1",
-        }
-        with patch.dict("os.environ", env, clear=True):
-            with self.assertRaises(HTTPException) as error:
-                _provider_settings("delux_ai")
-        self.assertEqual(error.exception.status_code, 503)
+
+class _FakeSession:
+    def __init__(self, **kwargs):
+        self.requests = []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    def post(self, url, headers, json):
+        self.requests.append({"url": url, "headers": headers, "json": json})
+        return _FakeResponseContext(_FakeResponse())
+
+
+class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_requires_a_delux_session(self):
+        with self.assertRaises(HTTPException) as error:
+            await _workers_ai_complete(
+                session_cookie="",
+                system_prompt="safe test",
+                user_content="hello",
+            )
+        self.assertEqual(error.exception.status_code, 401)
+
+    async def test_calls_worker_with_server_side_session_cookie(self):
+        fake_session = _FakeSession()
+        with patch("backend.ai_assistant.aiohttp.ClientSession", return_value=fake_session):
+            answer = await _workers_ai_complete(
+                session_cookie="opaque-test-session",
+                system_prompt="Türkçe ve güvenli yanıt ver.",
+                user_content="Merhaba",
+                max_tokens=600,
+            )
+        self.assertEqual(answer, "Workers AI test yanıtı.")
+        self.assertEqual(len(fake_session.requests), 1)
+        request = fake_session.requests[0]
+        self.assertEqual(request["headers"]["Cookie"], f"{SESSION_COOKIE}=opaque-test-session")
+        self.assertEqual(len(request["json"]["messages"]), 2)
+        self.assertNotIn("Authorization", request["headers"])
+        self.assertEqual(request["json"]["max_tokens"], 600)
 
 
 if __name__ == "__main__":
