@@ -7316,7 +7316,7 @@ html[data-theme="light"] .page-content-store .store-detail-card{
   outline:none;
   background:#17181e;
   color:#eee5dc;
-  font:500 11px inherit;
+  font:500 11px system-ui,sans-serif;
 }
 .voice-device-grid select:disabled{opacity:.55;cursor:not-allowed}
 .voice-audio-unlock{
