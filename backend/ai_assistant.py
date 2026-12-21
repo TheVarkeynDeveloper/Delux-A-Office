@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import time
 from collections import defaultdict, deque
-from dataclasses import dataclass
 from typing import Literal
 
 import aiohttp
@@ -92,308 +90,6 @@ async def _enforce_user_rate_limit(user_id: str) -> None:
                     old.popleft()
                 if not old:
                     _RATE_BUCKETS.pop(key, None)
-
-
-@dataclass(frozen=True)
-class AIProvider:
-    name: str
-    api_key: str
-    base_url: str
-    model: str
-
-
-_PROVIDER_COOLDOWN_UNTIL: dict[str, float] = {}
-_PROVIDER_CURSOR = 0
-_PROVIDER_LOCK = asyncio.Lock()
-
-
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODELS = {
-    "delux_ai": "recursive/flint-v1.1:free",
-    "delux_vip_ai": "nvidia/nemotron-3-ultra-550b-a55b:free",
-}
-
-
-def _provider_settings(mode: str) -> list[AIProvider]:
-    """Use only OpenRouter model IDs explicitly marked as free."""
-    if mode not in DEFAULT_MODELS:
-        raise HTTPException(status_code=422, detail="Geçersiz AI modu.")
-    api_key = os.getenv("DELUX_AI_API_KEY", "").strip()
-    base_url = os.getenv("DELUX_AI_BASE_URL", OPENROUTER_BASE_URL).strip().rstrip("/")
-    model_env = "DELUX_AI_MODEL" if mode == "delux_ai" else "DELUX_VIP_AI_MODEL"
-    model = os.getenv(model_env, DEFAULT_MODELS[mode]).strip()
-
-    if not api_key:
-        raise HTTPException(
-            status_code=503,
-            detail="Ücretsiz AI henüz bağlanmadı. Site sahibi OpenRouter anahtarını Render ortamına eklemeli.",
-        )
-    if base_url != OPENROUTER_BASE_URL:
-        raise HTTPException(
-            status_code=503,
-            detail="Ücretsiz mod yalnızca doğrulanmış OpenRouter uç noktasını kabul ediyor.",
-        )
-    if not model.endswith(":free"):
-        raise HTTPException(
-            status_code=503,
-            detail="Ücret koruması etkin: model kimliği :free ile bitmeli. Ücretli modele geçiş kapalı.",
-        )
-    return [AIProvider(f"openrouter-{mode}", api_key, base_url, model)]
-
-
-@router.get("/status")
-async def assistant_status(
-    mode: Literal["delux_ai", "delux_vip_ai"] = Query(default="delux_ai"),
-    user=Depends(current_user),
-):
-    try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12), trust_env=False) as session:
-            async with session.get(DEPARTMENT_WORKER + "/health", headers={"Accept": "application/json"}) as response:
-                data = await response.json(content_type=None)
-                ready = response.status == 200 and isinstance(data, dict) and data.get("ok") is True
-                return {
-                    "configured": ready,
-                    "mode": mode,
-                    "model": data.get("model", WORKER_MODEL) if isinstance(data, dict) else WORKER_MODEL,
-                    "provider": "Cloudflare Workers AI",
-                    "is_free_model": True,
-                    "free_daily_neurons": data.get("daily_free_neuron_allocation", 10000) if isinstance(data, dict) else 10000,
-                    "live_web_search": False,
-                    "message": "Ücretsiz AI motoru hazır." if ready else "Workers AI şu anda hazır değil."
-                }
-    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-        return {
-            "configured": False,
-            "mode": mode,
-            "provider": "Cloudflare Workers AI",
-            "is_free_model": True,
-            "live_web_search": False,
-            "message": "Ücretsiz AI motoruna ulaşılamadı."
-        }
-
-async def _ordered_available_providers(providers: list[AIProvider]) -> list[AIProvider]:
-    global _PROVIDER_CURSOR
-    now = time.monotonic()
-    async with _PROVIDER_LOCK:
-        available = [
-            provider for provider in providers
-            if _PROVIDER_COOLDOWN_UNTIL.get(provider.name, 0) <= now
-        ]
-        if not available:
-            return []
-        offset = _PROVIDER_CURSOR % len(available)
-        _PROVIDER_CURSOR += 1
-        return available[offset:] + available[:offset]
-
-
-async def _mark_provider_unavailable(provider: AIProvider, status_code: int) -> None:
-    # Quota/credit exhaustion is not expected to clear immediately. Pause that slot
-    # for several hours, then test it again; transient upstream errors get a shorter pause.
-    cooldown = 43200 if status_code in {402, 429} else (86400 if status_code in {401, 403, 404} else 45)
-    async with _PROVIDER_LOCK:
-        _PROVIDER_COOLDOWN_UNTIL[provider.name] = time.monotonic() + cooldown
-
-
-async def _provider_error(provider: AIProvider, exc: HTTPException) -> None:
-    if exc.status_code in {401, 402, 403, 404, 429, 502, 503, 504}:
-        await _mark_provider_unavailable(provider, exc.status_code)
-
-def _parse_json_object(raw: str) -> dict | None:
-    text = raw.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
-    try:
-        value = json.loads(text)
-        return value if isinstance(value, dict) else None
-    except json.JSONDecodeError:
-        left, right = text.find("{"), text.rfind("}")
-        if left >= 0 and right > left:
-            try:
-                value = json.loads(text[left:right + 1])
-                return value if isinstance(value, dict) else None
-            except json.JSONDecodeError:
-                return None
-    return None
-
-async def _provider_complete_one(
-    *,
-    api_key: str,
-    base_url: str,
-    model: str,
-    system_prompt: str,
-    messages: list[dict[str, str]],
-    max_tokens: int = 1200,
-) -> str:
-    timeout = aiohttp.ClientTimeout(total=90, connect=10, sock_read=60)
-    payload = {
-        "model": model,
-        "temperature": 0.2,
-        "max_tokens": max_tokens,
-        "stream": False,
-        "messages": [{"role": "system", "content": system_prompt}, *messages],
-    }
-    headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
-    try:
-        async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
-            async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
-                if response.status >= 400:
-                    raise HTTPException(status_code=response.status if response.status in {401, 402, 403, 404, 429, 500, 502, 503, 504} else 502, detail="AI sağlayıcısı isteği reddetti.")
-                packet = await response.json(content_type=None)
-    except HTTPException:
-        raise
-    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="AI sağlayıcısına güvenli bağlantı kurulamadı.") from exc
-    choices = packet.get("choices", []) if isinstance(packet, dict) else []
-    if not choices or not isinstance(choices[0], dict):
-        raise HTTPException(status_code=502, detail="AI sağlayıcısı geçerli yanıt döndürmedi.")
-    message = choices[0].get("message", {})
-    content = message.get("content", "") if isinstance(message, dict) else ""
-    if isinstance(content, list):
-        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    if not isinstance(content, str) or not content.strip():
-        raise HTTPException(status_code=502, detail="AI sağlayıcısı boş yanıt döndürdü.")
-    return content.strip()
-
-
-async def _provider_complete(
-    *,
-    providers: list[AIProvider],
-    system_prompt: str,
-    messages: list[dict[str, str]],
-    max_tokens: int = 1200,
-) -> str:
-    candidates = await _ordered_available_providers(providers)
-    if not candidates:
-        raise HTTPException(status_code=503, detail="Tüm ücretsiz AI sağlayıcıları şu anda kota veya geçici erişim sınırında.")
-    errors = []
-    for provider in candidates:
-        try:
-            return await _provider_complete_one(
-                api_key=provider.api_key, base_url=provider.base_url,
-                model=provider.model, system_prompt=system_prompt,
-                messages=messages, max_tokens=max_tokens,
-            )
-        except HTTPException as exc:
-            await _provider_error(provider, exc)
-            errors.append(exc.status_code)
-        except Exception:
-            await _mark_provider_unavailable(provider, 502)
-            errors.append(502)
-    raise HTTPException(
-        status_code=503,
-        detail=f"Ücretsiz AI sağlayıcılarının hiçbiri yanıt veremedi. Denenen sağlayıcı: {len(candidates)}.",
-        headers={"Retry-After": "60"},
-    )
-
-
-async def _provider_stream(
-    *,
-    providers: list[AIProvider],
-    system_prompt: str,
-    messages: list[dict[str, str]],
-):
-    candidates = await _ordered_available_providers(providers)
-    if not candidates:
-        raise HTTPException(status_code=503, detail="Tüm ücretsiz AI sağlayıcıları şu anda kota veya geçici erişim sınırında.")
-    for provider in candidates:
-        try:
-            # Buffer each provider attempt so a mid-stream failure cannot leak a
-            # partial answer and then append a second provider's answer to it.
-            provider_parts = []
-            async for piece in _provider_stream_one(
-                api_key=provider.api_key, base_url=provider.base_url,
-                model=provider.model, system_prompt=system_prompt,
-                messages=messages,
-            ):
-                provider_parts.append(piece)
-            if not provider_parts:
-                await _mark_provider_unavailable(provider, 502)
-                continue
-            for piece in provider_parts:
-                yield piece
-            return
-        except HTTPException as exc:
-            await _provider_error(provider, exc)
-        except Exception:
-            await _mark_provider_unavailable(provider, 502)
-    raise HTTPException(
-        status_code=503,
-        detail="Ücretsiz AI sağlayıcılarının hiçbiri yanıt akışını tamamlayamadı. Biraz sonra tekrar dene.",
-        headers={"Retry-After": "60"},
-    )
-
-
-async def _provider_stream_one(
-    *,
-    api_key: str,
-    base_url: str,
-    model: str,
-    system_prompt: str,
-    messages: list[dict[str, str]],
-):
-    timeout = aiohttp.ClientTimeout(total=150, connect=10, sock_read=75)
-    payload = {
-        "model": model,
-        "temperature": 0.25,
-        "max_tokens": 6000,
-        "stream": True,
-        "messages": [{"role": "system", "content": system_prompt}, *messages],
-    }
-    headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
-    try:
-        async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
-            async with session.post(base_url + "/chat/completions", json=payload, headers=headers) as response:
-                if response.status >= 400:
-                    raise HTTPException(status_code=response.status if response.status in {401, 402, 403, 404, 429, 500, 502, 503, 504} else 502, detail="AI sağlayıcısı son yanıtı üretemedi.")
-                if "text/event-stream" not in response.headers.get("Content-Type", "").lower():
-                    packet = await response.json(content_type=None)
-                    choices = packet.get("choices", []) if isinstance(packet, dict) else []
-                    if not choices:
-                        raise HTTPException(status_code=502, detail="AI sağlayıcısı geçerli son yanıt döndürmedi.")
-                    content = choices[0].get("message", {}).get("content", "")
-                    if isinstance(content, list):
-                        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-                    if not isinstance(content, str) or not content:
-                        raise HTTPException(status_code=502, detail="AI sağlayıcısı boş son yanıt döndürdü.")
-                    yield content
-                    return
-
-                while True:
-                    raw_line = await response.content.readline()
-                    if not raw_line:
-                        break
-                    line = raw_line.decode("utf-8", errors="ignore").strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data_line = line[5:].strip()
-                    if not data_line:
-                        continue
-                    if data_line == "[DONE]":
-                        break
-                    try:
-                        packet = json.loads(data_line)
-                    except json.JSONDecodeError:
-                        continue
-                    if isinstance(packet, dict) and packet.get("error"):
-                        raise HTTPException(status_code=502, detail="AI sağlayıcısı yanıt akışını durdurdu.")
-                    choices = packet.get("choices", [])
-                    if not choices or not isinstance(choices[0], dict):
-                        continue
-                    delta = choices[0].get("delta", {})
-                    piece = delta.get("content", "") if isinstance(delta, dict) else ""
-                    if isinstance(piece, list):
-                        piece = "".join(part.get("text", "") for part in piece if isinstance(part, dict))
-                    if isinstance(piece, str) and piece:
-                        yield piece
-    except HTTPException:
-        raise
-    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="AI yanıt akışı kesildi. Tekrar deneyebilirsin.") from exc
 
 
 def _event(payload: dict) -> str:
@@ -620,10 +316,22 @@ async def department_status(user=Depends(current_user)):
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as session:
             async with session.get(DEPARTMENT_WORKER + "/health") as response:
                 data = await response.json(content_type=None)
-                return {"configured": response.status == 200 and data.get("ok") is True,
-                        "model": data.get("model", "Workers AI"), "provider": "Cloudflare Workers AI"}
+                ready = response.status == 200 and isinstance(data, dict) and data.get("ok") is True
+                return {
+                    "configured": ready,
+                    "model": data.get("model", WORKER_MODEL) if isinstance(data, dict) else WORKER_MODEL,
+                    "provider": "Cloudflare Workers AI",
+                    "free": True,
+                    "free_daily_neurons": data.get("daily_free_neuron_allocation", 10000) if isinstance(data, dict) else 10000,
+                    "message": "Ücretsiz model bağlantısı hazır." if ready else "Workers AI şu anda yanıt vermiyor."
+                }
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-        return {"configured": False, "provider": "Cloudflare Workers AI"}
+        return {
+            "configured": False,
+            "provider": "Cloudflare Workers AI",
+            "free": True,
+            "message": "Workers AI sağlık kontrolüne ulaşılamadı."
+        }
 
 
 @router.post("/department-task/stream")
