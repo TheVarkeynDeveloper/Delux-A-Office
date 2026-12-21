@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, ChevronRight, Code2,
   Cpu, Database, FileCode2, Gamepad2, Gauge, Globe2, ImagePlus, Layers3,
@@ -71,12 +71,24 @@ function AgentCard({ agent, onOpen }) {
   );
 }
 
-export default function AIDepartment({ notify }) {
+export default function AIDepartment({ notify, apiBase }) {
   const [activeDepartment, setActiveDepartment] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [task, setTask] = useState("");
   const [prepared, setPrepared] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [connection, setConnection] = useState(null);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    fetch(apiBase + "/api/v1/assistant/status", { credentials: "include", cache: "no-store" })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => { if (active) setConnection(data); })
+      .catch(() => { if (active) setConnection({ configured: false }); });
+    return () => { active = false; };
+  }, [apiBase]);
 
   const visibleAgents = useMemo(() => AGENTS.filter((agent) => {
     const departmentMatch = activeDepartment === "all" || agent.dept === activeDepartment;
@@ -94,13 +106,20 @@ export default function AIDepartment({ notify }) {
     notify?.(template.title + " şablonu görev alanına eklendi.");
   };
 
-  const prepareDraft = () => {
-    if (!task.trim()) {
-      notify?.("Önce görev alanına bir açıklama yaz.");
-      return;
-    }
-    setPrepared(true);
-    notify?.("Görev taslağı hazır. Gerçek AI gönderimi model bağlantısı açıldığında etkinleşecek.");
+  const prepareDraft = async () => {
+    if (!task.trim() || busy) return;
+    setBusy(true); setError(""); setResult(null); setPrepared(false);
+    try {
+      const response = await fetch(apiBase + "/api/v1/assistant/department-task", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task: task.trim() })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Görev çalıştırılamadı.");
+      setResult(data); setPrepared(true);
+    } catch (e) { setError(e.message || "Bağlantı kurulamadı."); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -112,7 +131,7 @@ export default function AIDepartment({ notify }) {
           <p>20 uzman profili, tek komuta merkezi. Görevleri doğru ekibe hazırla, iş akışını ve model eşleştirmesini tek yerden yönet.</p>
           <div className="ai-dept-hero-actions">
             <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
-            <span className="ai-dept-setup-note"><i /> Arayüz hazır · Model bağlantısı bekleniyor</span>
+            <span className="ai-dept-setup-note"><i /> {connection?.configured ? "Model yapılandırıldı" : "Model bağlantısı bekleniyor"}</span>
           </div>
         </div>
         <div className="ai-orbit-visual" aria-hidden="true">
@@ -132,13 +151,13 @@ export default function AIDepartment({ notify }) {
       <section className="ai-dept-stats" aria-label="Departman özeti">
         <div className="ai-stat-card"><span className="ai-stat-icon violet"><Users size={17} /></span><div><strong>20</strong><small>UZMAN PROFİLİ</small></div><b>01</b></div>
         <div className="ai-stat-card"><span className="ai-stat-icon cyan"><Layers3 size={17} /></span><div><strong>09</strong><small>UZMANLIK ALANI</small></div><b>02</b></div>
-        <div className="ai-stat-card"><span className="ai-stat-icon green"><Activity size={17} /></span><div><strong>0</strong><small>GERÇEK AKTİF GÖREV</small></div><b>03</b></div>
-        <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>Beklemede</strong><small>MODEL BAĞLANTISI</small></div><b><i /> OFFLINE</b></div>
+        <div className="ai-stat-card"><span className="ai-stat-icon green"><Activity size={17} /></span><div><strong>{busy ? 1 : 0}</strong><small>GERÇEK AKTİF GÖREV</small></div><b>03</b></div>
+        <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>{connection?.configured ? "Hazır" : "Beklemede"}</strong><small>MODEL BAĞLANTISI</small></div><b><i /> {connection?.configured ? "YAPILANDIRILDI" : "OFFLINE"}</b></div>
       </section>
 
       <section className="ai-task-studio">
         <div className="ai-section-heading">
-          <div><span>01 / COMMAND STUDIO</span><h2>Yeni görev taslağı</h2><p>Bir hedef yaz veya hazır şablonlardan başlayarak görevini hazırla.</p></div>
+          <div><span>01 / COMMAND STUDIO</span><h2>Yeni görev</h2><p>Bir hedef yaz veya hazır şablonlardan başlayarak görevini hazırla.</p></div>
           <div className="ai-studio-tag"><Sparkles size={14} /> AKILLI GÖREV TASARIMI</div>
         </div>
         <div className="ai-task-layout">
@@ -146,10 +165,11 @@ export default function AIDepartment({ notify }) {
             <label htmlFor="ai-task-input">GÖREV TANIMI</label>
             <textarea id="ai-task-input" value={task} onChange={(event) => { setTask(event.target.value); setPrepared(false); }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
             <div className="ai-task-compose-foot">
-              <span><ShieldCheck size={14} /> Görev taslağı bu ekranda hazırlanır.</span>
-              <button type="button" onClick={prepareDraft}>TASLAĞI HAZIRLA <ArrowRight size={15} /></button>
+              <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır.</span>
+              <button type="button" disabled={busy || !task.trim()} onClick={prepareDraft}>{busy ? "ÇALIŞIYOR..." : "GÖREVİ ÇALIŞTIR"} <ArrowRight size={15} /></button>
             </div>
-            {prepared && <div className="ai-task-prepared"><CheckCircle2 size={15} /> Taslak hazır. AI bağlantısı tamamlanınca gönderime açılacak.</div>}
+            {error && <div className="ai-task-prepared" role="alert">{error}</div>}
+            {prepared && result && <div className="ai-task-prepared"><b>Görev sonucu</b><pre style={{whiteSpace:"pre-wrap", overflowWrap:"anywhere"}}>{result.result}</pre></div>}
           </div>
           <div className="ai-template-area">
             <div className="ai-template-heading"><b>HIZLI ŞABLONLAR</b><span>01—04</span></div>
@@ -205,24 +225,24 @@ export default function AIDepartment({ notify }) {
             <i><ArrowRight size={14} /></i>
             <div><span className="flow-number">04</span><b>Kontrol</b><small>Sonuç inceleme</small></div>
           </div>
-          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Gerçek görev akışı backend bağlantısından sonra etkinleşecek.</small></div>
+          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Yönetici, uzman ve kalite aşamaları aynı modelle sıralı çalışır.</small></div>
         </div>
 
         <div className="ai-system-card ai-model-card">
           <div className="ai-section-heading compact"><div><span>04 / FREE MODEL ROUTER</span><h2>Ücretsiz model havuzu</h2></div><Cpu size={20} /></div>
-          <p>Uzmanlık türüne göre uygun ücretsiz model seçilecek. Kota ve erişilebilirlik kontrolü de yönlendiriciye eklenecek.</p>
+          <p>Görevler mevcut ücretsiz model yapılandırmasını kullanır. Kota ve sağlayıcı erişimi değişebilir.</p>
           <div className="ai-model-list">
-            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>BAĞLANTI BEKLİYOR</em></div>
-            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>BAĞLANTI BEKLİYOR</em></div>
-            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>BAĞLANTI BEKLİYOR</em></div>
+            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
+            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
+            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
           </div>
           <div className="ai-model-note"><Zap size={14} /> Ücretli sağlayıcıya otomatik geçiş yapılmayacak.</div>
         </div>
       </section>
 
       <section className="ai-activity-panel">
-        <div><span>05 / LIVE ACTIVITY</span><h2>Görev günlüğü</h2><p>Gerçek görevler çalışmaya başladığında uzman adımları ve sonuçlar burada listelenecek.</p></div>
-        <div className="ai-activity-empty"><span className="ai-empty-orbit"><Activity size={22} /></span><b>Henüz görev kaydı yok</b><small>AI motoru bağlandığında canlı kayıtlar burada görünecek.</small></div>
+        <div><span>05 / LIVE ACTIVITY</span><h2>Görev günlüğü</h2><p>Son çalıştırılan görevin aşamaları ve sonuçları burada görünür.</p></div>
+        {result?.stages ? <div className="ai-activity-empty">{result.stages.map((s, i) => <details key={i}><summary>{s.name} · Tamamlandı</summary><pre style={{whiteSpace:"pre-wrap", overflowWrap:"anywhere"}}>{s.result}</pre></details>)}</div> : <div className="ai-activity-empty"><Activity size={22} /><b>{busy ? "Görev çalışıyor" : "Henüz görev kaydı yok"}</b></div>}
       </section>
 
       {chosenAgent && (
