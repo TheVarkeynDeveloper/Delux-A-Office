@@ -83,7 +83,7 @@ export default function AIDepartment({ notify, apiBase }) {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch(apiBase + "/api/v1/assistant/status", { credentials: "include", cache: "no-store" })
+    fetch(apiBase + "/api/v1/assistant/department-status", { credentials: "include", cache: "no-store" })
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (active) setConnection(data); })
       .catch(() => { if (active) setConnection({ configured: false }); });
@@ -230,11 +230,11 @@ export default function AIDepartment({ notify, apiBase }) {
 
         <div className="ai-system-card ai-model-card">
           <div className="ai-section-heading compact"><div><span>04 / FREE MODEL ROUTER</span><h2>Ücretsiz model havuzu</h2></div><Cpu size={20} /></div>
-          <p>Görevler mevcut ücretsiz model yapılandırmasını kullanır. Kota ve sağlayıcı erişimi değişebilir.</p>
+          <p>Görevler Cloudflare Workers AI modelini kullanır. Ücretsiz kota ve erişim değişebilir.</p>
           <div className="ai-model-list">
-            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
-            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
-            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>YAPILANDIRMA GEREKLİ</em></div>
+            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>WORKERS AI</em></div>
+            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>WORKERS AI</em></div>
+            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>WORKERS AI</em></div>
           </div>
           <div className="ai-model-note"><Zap size={14} /> Ücretli sağlayıcıya otomatik geçiş yapılmayacak.</div>
         </div>
