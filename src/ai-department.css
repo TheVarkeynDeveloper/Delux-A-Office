@@ -521,3 +521,7 @@
 .ai-assigned-agent>button{width:27px;height:27px;display:grid;place-items:center;border:1px solid rgba(147,173,190,.25);border-radius:6px;background:rgba(4,12,20,.5);color:#b5c6d0}
 .ai-modal-assign{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:15px;padding:12px 14px;border:1px solid rgba(122,220,205,.38);border-radius:8px;background:linear-gradient(100deg,rgba(50,139,123,.22),rgba(111,87,174,.22));color:#e5fff8;font:9px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer}
 .ai-modal-assign:hover{border-color:#75e1cc;box-shadow:0 0 18px rgba(117,225,204,.13)}
+
+.ai-task-stop{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border:1px solid rgba(255,115,132,.48);border-radius:7px;background:linear-gradient(100deg,rgba(143,43,61,.3),rgba(67,26,43,.35));color:#ffc0c9;font:9px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
+.ai-task-stop:hover{border-color:#ff8296;background:rgba(140,38,59,.42)}
+.ai-live-status.is-stopped{border-color:#66717d;background:#1a2029;color:#c0cad4}
