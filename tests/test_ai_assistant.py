@@ -1,12 +1,13 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.ai_assistant import (
     AssistantChatRequest,
-    assistant_status,
+    _department_stage_context,
+    _get_ai_status,
     AssistantMessage,
     AGENT_PROFILES,
     DepartmentTaskRequest,
@@ -96,6 +97,16 @@ class DepartmentTaskValidationTests(unittest.TestCase):
         payload = json.loads(event[6:].strip())
         self.assertEqual(payload["stage"], "director")
 
+    def test_department_context_keeps_every_completed_stage_in_order(self):
+        context = _department_stage_context("Kullanıcı görevi", [
+            {"name": "Yönetici AI", "result": "Öncelik: bağlantıyı test et."},
+            {"name": "Python Geliştirici", "result": "Önerilen fonksiyon."},
+        ])
+        self.assertIn("KULLANICI GÖREVİ:\nKullanıcı görevi", context)
+        self.assertLess(context.index("Yönetici AI çıktısı"), context.index("Python Geliştirici çıktısı"))
+        self.assertIn("Öncelik: bağlantıyı test et.", context)
+        self.assertIn("Önerilen fonksiyon.", context)
+
 
 class _FakeResponseContext:
     def __init__(self, response):
@@ -141,6 +152,19 @@ class _FakeSession:
         return _FakeResponseContext(_FakeHealthResponse())
 
 
+class _LengthResponse(_FakeResponse):
+    async def json(self, content_type=None):
+        data = await super().json(content_type=content_type)
+        data["choices"][0]["finish_reason"] = "length"
+        return data
+
+
+class _LengthSession(_FakeSession):
+    def post(self, url, headers, json):
+        self.requests.append({"url": url, "headers": headers, "json": json})
+        return _FakeResponseContext(_LengthResponse())
+
+
 class _FakeHealthResponse:
     status = 200
 
@@ -163,15 +187,26 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 401)
 
 
-    async def test_chat_health_endpoint_reports_workers_ai_status(self):
-        fake_session = _FakeSession()
-        with patch("backend.ai_assistant.aiohttp.ClientSession", return_value=fake_session):
-            result = await assistant_status("delux_ai")
+    async def test_chat_health_endpoint_requires_real_model_inference(self):
+        mock_inference = AsyncMock(return_value="DELUX_AI_READY")
+        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+            result = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_ai")
+            cached = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_vip_ai")
         self.assertTrue(result["configured"])
+        self.assertTrue(result["inference"])
         self.assertEqual(result["mode"], "delux_ai")
+        self.assertEqual(cached["mode"], "delux_vip_ai")
         self.assertEqual(result["model"], WORKER_MODEL)
         self.assertEqual(result["provider"], "Cloudflare Workers AI")
-        self.assertEqual(fake_session.requests[0]["method"], "GET")
+        mock_inference.assert_awaited_once()
+
+    async def test_chat_health_endpoint_does_not_report_ready_without_expected_inference(self):
+        mock_inference = AsyncMock(return_value="partial or unexpected output")
+        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+            result = await _get_ai_status("status-smoke-fail-user", "opaque-test-session")
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["inference"])
+        self.assertIn("beklenen yanıt", result["message"])
 
     async def test_calls_worker_with_server_side_session_cookie(self):
         fake_session = _FakeSession()
@@ -189,6 +224,18 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(request["json"]["messages"]), 2)
         self.assertNotIn("Authorization", request["headers"])
         self.assertEqual(request["json"]["max_tokens"], 600)
+
+    async def test_rejects_truncated_model_output(self):
+        fake_session = _LengthSession()
+        with patch("backend.ai_assistant.aiohttp.ClientSession", return_value=fake_session):
+            with self.assertRaises(HTTPException) as error:
+                await _workers_ai_complete(
+                    session_cookie="opaque-test-session",
+                    system_prompt="Test",
+                    user_content="Truncated response",
+                )
+        self.assertEqual(error.exception.status_code, 502)
+        self.assertIn("kesildi", error.exception.detail)
 
 
 if __name__ == "__main__":

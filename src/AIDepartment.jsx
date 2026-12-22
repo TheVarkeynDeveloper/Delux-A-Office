@@ -20,33 +20,33 @@ const DEPARTMENTS = [
 ];
 
 const AGENTS = [
-  { id: "director", name: "Yönetici AI", dept: "Yönetim", role: "Ana koordinatör", icon: Bot, tone: "violet", description: "İsteği anlar, işi parçalara ayırır ve doğru uzmanları göreve çağırır.", skills: ["Görev analizi", "Uzman seçimi", "Sonuç birleştirme"], example: "Bir web projesini analiz edip gerekli uzmanlara bölmek." },
-  { id: "orchestrator", name: "Görev Orkestratörü", dept: "Yönetim", role: "İş akışı yöneticisi", icon: Workflow, tone: "cyan", description: "Uzmanlar arasındaki sırayı, bağımlılıkları ve teslim adımlarını düzenler.", skills: ["Görev sıralama", "Bağımlılık takibi", "İş akışı"], example: "Kodlama, test ve inceleme adımlarını sıraya koymak." },
+  { id: "director", name: "Yönetici AI", dept: "Yönetim", role: "Ana koordinatör", icon: Bot, tone: "violet", description: "İsteği analiz eder; hedef, öncelik ve başarı ölçütlerini belirler. Her görevde ilk aşama olarak çalışır.", skills: ["Görev analizi", "Önceliklendirme", "Başarı ölçütleri"], example: "Bir web projesi için kapsam ve iş planı çıkarmak." },
+  { id: "orchestrator", name: "Görev Orkestratörü", dept: "Yönetim", role: "İş akışı planı", icon: Workflow, tone: "cyan", description: "Bir görevi bağımlılıklara, iş sırasına ve teslim adımlarına ayıran uygulama planı hazırlar.", skills: ["Görev sıralama", "Bağımlılık analizi", "Teslim planı"], example: "Kodlama, test ve inceleme adımlarını sıralamak." },
   { id: "python", name: "Python Geliştirici", dept: "Yazılım", role: "Python & otomasyon", icon: Terminal, tone: "blue", description: "Python betikleri, otomasyonlar ve backend yardımcıları üzerinde çalışır.", skills: ["Python", "API istemcileri", "Otomasyon"], example: "Bir Python hatasını açıklamak ve düzeltme taslağı hazırlamak." },
   { id: "web", name: "Web Geliştirici", dept: "Yazılım", role: "Web uygulamaları", icon: Globe2, tone: "cyan", description: "Web uygulamalarının mimarisini, sayfa yapısını ve entegrasyonlarını planlar.", skills: ["Web mimarisi", "REST API", "Entegrasyon"], example: "Yeni bir web modülünün teknik planını çıkarmak." },
   { id: "frontend", name: "Frontend Uzmanı", dept: "Yazılım", role: "Arayüz geliştirme", icon: Code2, tone: "blue", description: "React arayüzleri, etkileşimler ve erişilebilir kullanıcı deneyimleri tasarlar.", skills: ["React", "CSS", "Responsive UI"], example: "Mobil uyumlu bir kontrol paneli geliştirmek." },
   { id: "backend", name: "Backend Uzmanı", dept: "Yazılım", role: "Sunucu & API", icon: Database, tone: "violet", description: "API uç noktaları, veri akışları ve sunucu tarafı mantığını tasarlar.", skills: ["FastAPI", "Veri modeli", "Kimlik doğrulama"], example: "Güvenli bir görev kuyruğu API'si tasarlamak." },
-  { id: "research", name: "Araştırma Uzmanı", dept: "Araştırma", role: "Bilgi toplama", icon: Search, tone: "cyan", description: "Verilen konu için kaynakları tarar, bulguları düzenler ve özetler.", skills: ["Kaynak araştırması", "Karşılaştırma", "Özetleme"], example: "Ücretsiz ve açık kaynak AI seçeneklerini karşılaştırmak." },
-  { id: "factcheck", name: "Kaynak Doğrulama", dept: "Araştırma", role: "Bilgi kontrolü", icon: ShieldCheck, tone: "green", description: "Araştırma sonuçlarının kaynaklarını, tarihlerini ve tutarlılığını kontrol eder.", skills: ["Kaynak kontrolü", "Çapraz doğrulama", "Belirsizlik analizi"], example: "Bir rapordaki iddiaların güvenilirliğini kontrol etmek." },
+  { id: "research", name: "Araştırma Uzmanı", dept: "Araştırma", role: "Kaynak analizi", icon: Search, tone: "cyan", description: "Senin sağladığın metin ve kaynakları inceler; araştırma planı, karşılaştırma ve özet hazırlar. Canlı web taraması yapmaz.", skills: ["Sağlanan kaynakları inceleme", "Karşılaştırma", "Özetleme"], example: "Paylaştığın AI sağlayıcı bilgilerini karşılaştırmak." },
+  { id: "factcheck", name: "Kaynak Doğrulama", dept: "Araştırma", role: "Kanıt incelemesi", icon: ShieldCheck, tone: "green", description: "Paylaştığın iddiaları ve kaynakları tutarlılık, tarih ve kanıt bakımından inceler; canlı dış doğrulama yapmaz.", skills: ["Sağlanan kaynakları kontrol", "Tutarlılık", "Belirsizlik analizi"], example: "Paylaştığın bir rapordaki iddiaları kaynak metnine göre kontrol etmek." },
   { id: "ux", name: "UI/UX Tasarımcısı", dept: "Tasarım", role: "Ürün deneyimi", icon: Layers3, tone: "pink", description: "Kullanıcı akışlarını, ekran hiyerarşisini ve tasarım sistemini kurgular.", skills: ["Kullanıcı akışı", "Wireframe", "Tasarım sistemi"], example: "AI komuta merkezinin ekran düzenini planlamak." },
   { id: "visual", name: "Görsel Tasarımcı", dept: "Tasarım", role: "Görsel içerik", icon: ImagePlus, tone: "pink", description: "İkon dili, renk paleti, görsel konsept ve marka tutarlılığı üzerine çalışır.", skills: ["Görsel dil", "Renk sistemi", "Marka tutarlılığı"], example: "Delux AI için ikon ve renk sistemi oluşturmak." },
   { id: "game-dev", name: "Oyun Geliştirici", dept: "Oyun", role: "Oyun programlama", icon: Gamepad2, tone: "orange", description: "Oyun prototipleri, oyun döngüleri ve teknik uygulama planları üretir.", skills: ["2D oyun", "Oyun döngüsü", "Prototipleme"], example: "Tarayıcıda çalışan bir 2D oyun prototipi planlamak." },
   { id: "game-design", name: "Oyun Mekanikleri", dept: "Oyun", role: "Oyun tasarımı", icon: Zap, tone: "orange", description: "Kurallar, ilerleme, denge ve oyuncu etkileşimlerini tasarlar.", skills: ["Oyun kuralları", "İlerleme sistemi", "Denge"], example: "Bir hayatta kalma oyununun ilerleme sistemini tasarlamak." },
-  { id: "qa", name: "QA Test Uzmanı", dept: "Kalite", role: "Test planı", icon: CheckCircle2, tone: "green", description: "Test senaryoları hazırlar, kenar durumları ve kullanıcı akışlarını kontrol eder.", skills: ["Test senaryoları", "Regresyon", "Kenar durumları"], example: "Yeni giriş ekranı için test kontrol listesi çıkarmak." },
+  { id: "qa", name: "QA Test Uzmanı", dept: "Kalite", role: "Test planı", icon: CheckCircle2, tone: "green", description: "Test senaryoları, regresyon kontrolleri ve kabul ölçütleri hazırlar; kodu çalıştırmadıkça test sonucu iddia etmez.", skills: ["Test senaryoları", "Regresyon planı", "Kenar durumları"], example: "Yeni giriş ekranı için test kontrol listesi çıkarmak." },
   { id: "review", name: "Güvenlik İnceleme", dept: "Kalite", role: "Savunmacı inceleme", icon: ShieldCheck, tone: "green", description: "Kod ve yapılandırmaları savunmacı bakışla inceler; riskleri ve iyileştirmeleri raporlar.", skills: ["Güvenli kod", "Yetki kontrolü", "Risk raporu"], example: "Bir API tasarımında erişim kontrolü eksiklerini bulmak." },
   { id: "marketing", name: "Pazarlama Stratejisti", dept: "Büyüme", role: "Büyüme planı", icon: Sparkles, tone: "pink", description: "Ürün mesajını, hedef kitleyi ve organik tanıtım planını şekillendirir.", skills: ["Konumlandırma", "İçerik planı", "Kitle analizi"], example: "Delux Hack Tools için organik tanıtım takvimi hazırlamak." },
   { id: "seo", name: "SEO Uzmanı", dept: "Büyüme", role: "Arama görünürlüğü", icon: Globe2, tone: "cyan", description: "Teknik SEO, sayfa başlıkları ve içerik keşfedilebilirliğini iyileştirir.", skills: ["Teknik SEO", "Meta veriler", "İçerik kümeleri"], example: "Yeni AI sayfası için SEO başlıkları ve açıklamaları hazırlamak." },
   { id: "analyst", name: "Veri Analisti", dept: "Planlama", role: "Veri yorumlama", icon: Gauge, tone: "blue", description: "Metrikleri yorumlar, eğilimleri bulur ve ölçülebilir öneriler sunar.", skills: ["Veri analizi", "Metrikler", "Raporlama"], example: "Kullanım verilerinden en çok tercih edilen modülleri bulmak." },
   { id: "planner", name: "Proje Planlayıcı", dept: "Planlama", role: "Yol haritası", icon: Workflow, tone: "violet", description: "İşleri aşamalara böler, öncelikleri ve teslim ölçütlerini tanımlar.", skills: ["Yol haritası", "Önceliklendirme", "Kapsam"], example: "20 uzmanlı sistemin geliştirme yol haritasını hazırlamak." },
   { id: "strategist", name: "Ürün Stratejisti", dept: "Planlama", role: "Ürün kararları", icon: Cpu, tone: "violet", description: "Teknik seçenekleri ürün hedefleri ve kaynak kısıtlarıyla birlikte değerlendirir.", skills: ["Ürün stratejisi", "Maliyet farkındalığı", "Karar notları"], example: "Ücretsiz altyapıda hangi özelliklerin önce yapılacağını seçmek." },
-  { id: "memory", name: "Hafıza Yöneticisi", dept: "Hafıza", role: "Bilgi düzeni", icon: Database, tone: "green", description: "Onaylanan proje notlarını, kararları ve tekrar kullanılabilir bilgileri düzenler.", skills: ["Proje notları", "Bilgi sınıflandırma", "Bağlam yönetimi"], example: "Proje kararlarını aranabilir ve düzenli notlara dönüştürmek." }
+  { id: "memory", name: "Hafıza Yöneticisi", dept: "Hafıza", role: "Görev içi bilgi düzeni", icon: Database, tone: "green", description: "Bu görevde paylaştığın notları sınıflandırır ve özetler; kalıcı hafıza kaydı oluşturmaz.", skills: ["Not sınıflandırma", "Özetleme", "Bağlam düzeni"], example: "Paylaştığın proje kararlarını kısa bir karar kaydına dönüştürmek." }
 ];
 
 const TEMPLATES = [
   { id: "web", title: "Web projesi tasarla", detail: "Arayüz + teknik plan", icon: Globe2, prompt: "Delux Hack Tools için mobil uyumlu yeni bir web bölümü tasarla. Önce kullanıcı akışını ve ekran bileşenlerini çıkar, ardından teknik uygulama planı hazırla." },
   { id: "code", title: "Kodu incele", detail: "Hata + kalite kontrolü", icon: FileCode2, prompt: "Paylaştığım kodu incele. Hataları, güvenlik risklerini ve performans sorunlarını önem sırasına göre açıkla; güvenli düzeltme önerileri sun." },
   { id: "game", title: "Oyun fikri geliştir", detail: "Mekanik + prototip", icon: Gamepad2, prompt: "Bir 2D oyun fikri geliştir. Ana oyun döngüsünü, ilerleme sistemini, temel ekranları ve ilk oynanabilir prototip kapsamını hazırla." },
-  { id: "research", title: "Araştırma raporu", detail: "Kaynak + karşılaştırma", icon: Search, prompt: "Verdiğim konu hakkında araştırma yap. Kaynakları karşılaştır, doğrulanabilen bilgileri ayır ve kısa bir karar raporu hazırla." }
+  { id: "research", title: "Araştırma raporu", detail: "Verilen kaynakları incele", icon: Search, prompt: "Verdiğim konu için bir araştırma planı hazırla. Paylaştığım kaynak metinlerini karşılaştır, doğrulanabilen bilgileri ayır ve canlı web erişimin yoksa bunu açıkça belirt." }
 ];
 
 
@@ -120,6 +120,7 @@ export default function AIDepartment({ notify, apiBase }) {
   const [search, setSearch] = useState("");
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [assignedAgent, setAssignedAgent] = useState(null);
+  const [activeRunAgent, setActiveRunAgent] = useState(null);
   const [task, setTask] = useState("");
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,6 +141,8 @@ export default function AIDepartment({ notify, apiBase }) {
     return () => { active = false; };
   }, [apiBase]);
 
+  useEffect(() => () => taskAbortRef.current?.abort(), []);
+
   const visibleAgents = useMemo(() => AGENTS.filter((agent) => {
     const departmentMatch = activeDepartment === "all" || agent.dept === activeDepartment;
     const query = search.trim().toLocaleLowerCase("tr-TR");
@@ -149,10 +152,17 @@ export default function AIDepartment({ notify, apiBase }) {
 
   const chosenAgent = AGENTS.find((agent) => agent.id === selectedAgent);
   const ChosenAgentIcon = chosenAgent?.icon;
+  const displayAgent = runStatus === "idle" ? assignedAgent : activeRunAgent;
 
   const chooseTemplate = (template) => {
     setTask(template.prompt);
     setAssignedAgent(null);
+    setActiveRunAgent(null);
+    setResult(null);
+    setError("");
+    setLiveStages([]);
+    setRunStatus("idle");
+    setActiveBot("");
     setPrepared(false);
     notify?.(template.title + " şablonu görev alanına eklendi.");
   };
@@ -164,6 +174,7 @@ export default function AIDepartment({ notify, apiBase }) {
     setResult(null);
     setPrepared(false);
     setLiveStages([]);
+    setActiveRunAgent(assignedAgent);
     setActiveBot("Yönetici AI");
     setRunStatus("running");
     const controller = new AbortController();
@@ -183,10 +194,28 @@ export default function AIDepartment({ notify, apiBase }) {
       }
       let streamError = "";
       let receivedResult = null;
+      let streamDone = false;
       await readDepartmentEventStream(response, eventData => {
         if (eventData.type === "meta") {
-          setConnection(current => ({ ...(current || {}), configured: true, model: eventData.model, provider: eventData.provider }));
+          setConnection(current => ({ ...(current || {}), model: eventData.model, provider: eventData.provider }));
         } else if (eventData.type === "stage") {
+          if (eventData.status === "complete") {
+            setConnection(current => ({
+              ...(current || {}),
+              configured: true,
+              inference: true,
+              model: eventData.model || current?.model,
+              provider: "Cloudflare Workers AI",
+              message: "Gerçek model yanıtı alındı."
+            }));
+          } else if (eventData.status === "failed") {
+            setConnection(current => ({
+              ...(current || {}),
+              configured: false,
+              inference: false,
+              message: "AI görev aşaması başarısız oldu."
+            }));
+          }
           setLiveStages(current => {
             const index = current.findIndex(stage => stage.stage === eventData.stage);
             const next = {
@@ -206,9 +235,12 @@ export default function AIDepartment({ notify, apiBase }) {
           setResult(eventData);
         } else if (eventData.type === "error") {
           streamError = eventData.message || "AI görev akışı başarısız oldu.";
+        } else if (eventData.type === "done") {
+          streamDone = true;
         }
       });
       if (streamError) throw new Error(streamError);
+      if (!streamDone) throw new Error("AI görev akışı tamamlanmadan bağlantı kesildi.");
       if (!receivedResult?.result) throw new Error("AI son aşamadan yanıt döndürmedi.");
       setResult(receivedResult);
       setPrepared(true);
@@ -223,6 +255,12 @@ export default function AIDepartment({ notify, apiBase }) {
         const message = e.message || "Bağlantı kurulamadı.";
         setError(message);
         setRunStatus("error");
+        setConnection(current => ({
+          ...(current || {}),
+          configured: false,
+          inference: false,
+          message
+        }));
       }
       setActiveBot("");
     } finally {
@@ -252,7 +290,7 @@ export default function AIDepartment({ notify, apiBase }) {
           <p>20 uzman profili, tek komuta merkezi. Bir uzman seç; görev akışında yönetici, seçtiğin uzman ve kalite aşaması sırayla çalışsın.</p>
           <div className="ai-dept-hero-actions">
             <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
-            <span className="ai-dept-setup-note"><i /> {connection === null ? "Model bağlantısı kontrol ediliyor" : connection.configured ? "Model bağlantısı hazır" : "Model bağlantısı kullanılamıyor"}</span>
+            <span className="ai-dept-setup-note" title={connection?.message || "Oturum ve AI yanıtı kontrol ediliyor."}><i /> {connection === null ? "Gerçek AI yanıtı kontrol ediliyor" : connection.inference === true ? "Gerçek AI yanıt testi başarılı" : connection.message || "AI yanıt testi başarısız"}</span>
           </div>
         </div>
         <div className="ai-orbit-visual" aria-hidden="true">
@@ -284,7 +322,17 @@ export default function AIDepartment({ notify, apiBase }) {
         <div className="ai-task-layout">
           <div className="ai-task-compose">
             <label htmlFor="ai-task-input">GÖREV TANIMI</label>
-            <textarea id="ai-task-input" value={task} onChange={(event) => { setTask(event.target.value); setPrepared(false); }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
+            <textarea id="ai-task-input" value={task} onChange={(event) => {
+              setTask(event.target.value);
+              setPrepared(false);
+              if (!busy) {
+                setResult(null);
+                setError("");
+                setLiveStages([]);
+                setRunStatus("idle");
+                setActiveRunAgent(null);
+              }
+            }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
             {assignedAgent && <div className="ai-assigned-agent"><span><Bot size={13}/> SEÇİLİ UZMAN</span><b>{assignedAgent.name}</b><button type="button" onClick={() => setAssignedAgent(null)} aria-label="Uzman seçimini kaldır"><X size={13}/></button></div>}
             <div className="ai-task-compose-foot">
               <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır.</span>
@@ -326,7 +374,7 @@ export default function AIDepartment({ notify, apiBase }) {
               <div className="ai-live-agent-heading"><b>AI EKİBİ</b><small>{connection?.model || "@cf/zai-org/glm-4.7-flash"}</small></div>
               {[
                 { id: "director", name: "Yönetici AI", role: "Görev analizi", code: "BOT / 01" },
-                { id: "specialist", name: assignedAgent?.name || "Genel Uzman AI", role: assignedAgent ? "Seçilen uzman profili" : "Genel çözüm üretimi", code: "BOT / 02" },
+                { id: "specialist", name: displayAgent?.name || "Genel Uzman AI", role: displayAgent ? "Seçilen uzman profili" : "Genel çözüm üretimi", code: "BOT / 02" },
                 { id: "quality", name: "Kalite AI", role: "Son kontrol", code: "BOT / 03" }
               ].map((bot, index) => {
                 const stage = liveStages.find(item => item.stage === bot.id);
@@ -334,8 +382,8 @@ export default function AIDepartment({ notify, apiBase }) {
                 const complete = stage?.status === "complete";
                 return <div className={"ai-live-agent " + (active ? "is-active" : complete ? "is-complete" : "")} key={bot.id}>
                   <span className="ai-live-agent-number">0{index + 1}</span>
-                  <span className="ai-live-agent-copy"><b>{bot.name}</b><small>{active ? "Şu anda çalışıyor" : complete ? "Görev tamamlandı" : bot.role}</small></span>
-                  <span className="ai-live-agent-state">{active ? "AKTİF" : complete ? "OK" : "BEKLİYOR"}</span>
+                  <span className="ai-live-agent-copy"><b>{bot.name}</b><small>{active ? "Şu anda çalışıyor" : complete ? "Görev tamamlandı" : stage?.status === "failed" ? "Aşama başarısız" : bot.role}</small></span>
+                  <span className="ai-live-agent-state">{active ? "AKTİF" : complete ? "OK" : stage?.status === "failed" ? "HATA" : "BEKLİYOR"}</span>
                 </div>;
               })}
               <div className="ai-live-current-bot">
@@ -354,12 +402,12 @@ export default function AIDepartment({ notify, apiBase }) {
                   busy ? <div className="ai-live-placeholder"><span className="ai-live-spinner" /><b>{activeBot || "AI ekibi"} çalışıyor</b><p>Üç uzman sırayla gerçek model isteği gönderiyor. Her aşama tamamlandığında bu panel güncellenir.</p></div> :
                   <div className="ai-live-placeholder"><Bot size={28} /><b>AI yanıtın burada görünecek</b><p>Bir görev yazıp “Görevi çalıştır” düğmesine bastığında canlı bot durumu ve nihai cevap bu alanda belirecek.</p></div>}
               </div>
-              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.agent?.name || (assignedAgent?.name || "GENEL UZMAN")} · {result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
+              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.agent?.name || (displayAgent?.name || "GENEL UZMAN")} · {result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
             </div>
           </div>
           {liveStages.length > 0 && <div className="ai-live-stage-log">
-            {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : "is-complete")} key={stage.stage}>
-              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : "Çalışıyor"}</small>
+            {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : stage.status === "failed" ? "is-error" : "is-complete")} key={stage.stage}>
+              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : stage.status === "failed" ? "Başarısız" : "Çalışıyor"}</small>
             </div>)}
           </div>}
         </section>
@@ -435,7 +483,15 @@ export default function AIDepartment({ notify, apiBase }) {
             <div className="ai-skill-list">{chosenAgent.skills.map((skill) => <span key={skill}><CheckCircle2 size={13} /> {skill}</span>)}</div>
             <div className="ai-example-box"><small>ÖRNEK GÖREV</small><b>{chosenAgent.example}</b></div>
             <div className="ai-modal-footer"><span><i /> UZMAN PROFİLİ</span><small>Seçildiğinde bu uzman görev akışında gerçek model çağrısı alır.</small></div>
-            <button type="button" className="ai-modal-assign" onClick={() => { setAssignedAgent(chosenAgent); setSelectedAgent(null); document.getElementById("ai-task-input")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>BU UZMANLA GÖREV OLUŞTUR <ArrowRight size={14}/></button>
+            {chosenAgent.id === "director" ? (
+              <div className="ai-example-box"><small>ATAMA BİLGİSİ</small><b>Yönetici AI her görevde ilk aşamada zaten çalışır. Uzman aşaması için başka bir profil seçebilirsin.</b></div>
+            ) : (
+              <button type="button" className="ai-modal-assign" disabled={busy} onClick={() => {
+                setAssignedAgent(chosenAgent);
+                setSelectedAgent(null);
+                document.getElementById("ai-task-input")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}>BU UZMANLA GÖREV OLUŞTUR <ArrowRight size={14}/></button>
+            )}
           </section>
         </div>
       )}
