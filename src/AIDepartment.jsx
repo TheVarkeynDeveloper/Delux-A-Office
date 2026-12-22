@@ -197,8 +197,25 @@ export default function AIDepartment({ notify, apiBase }) {
       let streamDone = false;
       await readDepartmentEventStream(response, eventData => {
         if (eventData.type === "meta") {
-          setConnection(current => ({ ...(current || {}), configured: true, model: eventData.model, provider: eventData.provider }));
+          setConnection(current => ({ ...(current || {}), model: eventData.model, provider: eventData.provider }));
         } else if (eventData.type === "stage") {
+          if (eventData.status === "complete") {
+            setConnection(current => ({
+              ...(current || {}),
+              configured: true,
+              inference: true,
+              model: eventData.model || current?.model,
+              provider: "Cloudflare Workers AI",
+              message: "Gerçek model yanıtı alındı."
+            }));
+          } else if (eventData.status === "failed") {
+            setConnection(current => ({
+              ...(current || {}),
+              configured: false,
+              inference: false,
+              message: "AI görev aşaması başarısız oldu."
+            }));
+          }
           setLiveStages(current => {
             const index = current.findIndex(stage => stage.stage === eventData.stage);
             const next = {
@@ -238,6 +255,12 @@ export default function AIDepartment({ notify, apiBase }) {
         const message = e.message || "Bağlantı kurulamadı.";
         setError(message);
         setRunStatus("error");
+        setConnection(current => ({
+          ...(current || {}),
+          configured: false,
+          inference: false,
+          message
+        }));
       }
       setActiveBot("");
     } finally {
@@ -267,7 +290,7 @@ export default function AIDepartment({ notify, apiBase }) {
           <p>20 uzman profili, tek komuta merkezi. Bir uzman seç; görev akışında yönetici, seçtiğin uzman ve kalite aşaması sırayla çalışsın.</p>
           <div className="ai-dept-hero-actions">
             <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
-            <span className="ai-dept-setup-note"><i /> {connection === null ? "Model bağlantısı kontrol ediliyor" : connection.configured ? "Model bağlantısı hazır" : "Model bağlantısı kullanılamıyor"}</span>
+            <span className="ai-dept-setup-note" title={connection?.message || "Oturum ve AI yanıtı kontrol ediliyor."}><i /> {connection === null ? "Gerçek AI yanıtı kontrol ediliyor" : connection.inference === true ? "Gerçek AI yanıt testi başarılı" : connection.message || "AI yanıt testi başarısız"}</span>
           </div>
         </div>
         <div className="ai-orbit-visual" aria-hidden="true">
@@ -359,8 +382,8 @@ export default function AIDepartment({ notify, apiBase }) {
                 const complete = stage?.status === "complete";
                 return <div className={"ai-live-agent " + (active ? "is-active" : complete ? "is-complete" : "")} key={bot.id}>
                   <span className="ai-live-agent-number">0{index + 1}</span>
-                  <span className="ai-live-agent-copy"><b>{bot.name}</b><small>{active ? "Şu anda çalışıyor" : complete ? "Görev tamamlandı" : bot.role}</small></span>
-                  <span className="ai-live-agent-state">{active ? "AKTİF" : complete ? "OK" : "BEKLİYOR"}</span>
+                  <span className="ai-live-agent-copy"><b>{bot.name}</b><small>{active ? "Şu anda çalışıyor" : complete ? "Görev tamamlandı" : stage?.status === "failed" ? "Aşama başarısız" : bot.role}</small></span>
+                  <span className="ai-live-agent-state">{active ? "AKTİF" : complete ? "OK" : stage?.status === "failed" ? "HATA" : "BEKLİYOR"}</span>
                 </div>;
               })}
               <div className="ai-live-current-bot">
@@ -383,8 +406,8 @@ export default function AIDepartment({ notify, apiBase }) {
             </div>
           </div>
           {liveStages.length > 0 && <div className="ai-live-stage-log">
-            {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : "is-complete")} key={stage.stage}>
-              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : "Çalışıyor"}</small>
+            {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : stage.status === "failed" ? "is-error" : "is-complete")} key={stage.stage}>
+              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : stage.status === "failed" ? "Başarısız" : "Çalışıyor"}</small>
             </div>)}
           </div>}
         </section>
