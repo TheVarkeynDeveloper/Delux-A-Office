@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from backend.ai_assistant import (
     AssistantChatRequest,
+    assistant_status,
     AssistantMessage,
     DepartmentTaskRequest,
     DEPARTMENT_WORKER,
@@ -124,6 +125,21 @@ class _FakeSession:
         self.requests.append({"url": url, "headers": headers, "json": json})
         return _FakeResponseContext(_FakeResponse())
 
+    def get(self, url):
+        self.requests.append({"url": url, "method": "GET"})
+        return _FakeResponseContext(_FakeHealthResponse())
+
+
+class _FakeHealthResponse:
+    status = 200
+
+    async def json(self, content_type=None):
+        return {
+            "ok": True,
+            "model": "@cf/zai-org/glm-4.7-flash",
+            "daily_free_neuron_allocation": 10000,
+        }
+
 
 class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
     async def test_requires_a_delux_session(self):
@@ -134,6 +150,17 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
                 user_content="hello",
             )
         self.assertEqual(error.exception.status_code, 401)
+
+
+    async def test_chat_health_endpoint_reports_workers_ai_status(self):
+        fake_session = _FakeSession()
+        with patch("backend.ai_assistant.aiohttp.ClientSession", return_value=fake_session):
+            result = await assistant_status("delux_ai")
+        self.assertTrue(result["configured"])
+        self.assertEqual(result["mode"], "delux_ai")
+        self.assertEqual(result["model"], WORKER_MODEL)
+        self.assertEqual(result["provider"], "Cloudflare Workers AI")
+        self.assertEqual(fake_session.requests[0]["method"], "GET")
 
     async def test_calls_worker_with_server_side_session_cookie(self):
         fake_session = _FakeSession()
