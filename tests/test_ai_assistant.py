@@ -8,6 +8,7 @@ from backend.ai_assistant import (
     AssistantChatRequest,
     assistant_status,
     AssistantMessage,
+    AGENT_PROFILES,
     DepartmentTaskRequest,
     DEPARTMENT_WORKER,
     WORKER_MODEL,
@@ -72,6 +73,16 @@ class DepartmentTaskValidationTests(unittest.TestCase):
     def test_rejects_too_short_task(self):
         with self.assertRaises(ValidationError):
             DepartmentTaskRequest(task="x")
+
+    def test_all_twenty_specialist_profiles_are_routable(self):
+        self.assertEqual(len(AGENT_PROFILES), 20)
+        for agent_id in AGENT_PROFILES:
+            request = DepartmentTaskRequest(task="Bu görev için uzman desteği istiyorum.", agent_id=agent_id)
+            self.assertEqual(request.agent_id, agent_id)
+
+    def test_rejects_unknown_specialist_profile(self):
+        with self.assertRaises(ValidationError):
+            DepartmentTaskRequest(task="Bir görev hazırla.", agent_id="unknown-agent")
 
     def test_worker_uses_first_party_free_model_gateway(self):
         self.assertEqual(WORKER_MODEL, "@cf/zai-org/glm-4.7-flash")
