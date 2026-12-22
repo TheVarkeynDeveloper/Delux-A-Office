@@ -108,19 +108,6 @@ class DepartmentTaskValidationTests(unittest.TestCase):
         self.assertIn("Önerilen fonksiyon.", context)
 
 
-class _LengthResponse(_FakeResponse):
-    async def json(self, content_type=None):
-        data = await super().json(content_type=content_type)
-        data["choices"][0]["finish_reason"] = "length"
-        return data
-
-
-class _LengthSession(_FakeSession):
-    def post(self, url, headers, json):
-        self.requests.append({"url": url, "headers": headers, "json": json})
-        return _FakeResponseContext(_LengthResponse())
-
-
 class _FakeResponseContext:
     def __init__(self, response):
         self.response = response
@@ -163,6 +150,19 @@ class _FakeSession:
     def get(self, url):
         self.requests.append({"url": url, "method": "GET"})
         return _FakeResponseContext(_FakeHealthResponse())
+
+
+class _LengthResponse(_FakeResponse):
+    async def json(self, content_type=None):
+        data = await super().json(content_type=content_type)
+        data["choices"][0]["finish_reason"] = "length"
+        return data
+
+
+class _LengthSession(_FakeSession):
+    def post(self, url, headers, json):
+        self.requests.append({"url": url, "headers": headers, "json": json})
+        return _FakeResponseContext(_LengthResponse())
 
 
 class _FakeHealthResponse:
