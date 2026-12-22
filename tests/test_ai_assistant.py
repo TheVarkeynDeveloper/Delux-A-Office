@@ -1,12 +1,12 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.ai_assistant import (
     AssistantChatRequest,
-    assistant_status,
+    _get_ai_status,
     AssistantMessage,
     AGENT_PROFILES,
     DepartmentTaskRequest,
@@ -163,15 +163,26 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(error.exception.status_code, 401)
 
 
-    async def test_chat_health_endpoint_reports_workers_ai_status(self):
-        fake_session = _FakeSession()
-        with patch("backend.ai_assistant.aiohttp.ClientSession", return_value=fake_session):
-            result = await assistant_status("delux_ai")
+    async def test_chat_health_endpoint_requires_real_model_inference(self):
+        mock_inference = AsyncMock(return_value="DELUX_AI_READY")
+        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+            result = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_ai")
+            cached = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_vip_ai")
         self.assertTrue(result["configured"])
+        self.assertTrue(result["inference"])
         self.assertEqual(result["mode"], "delux_ai")
+        self.assertEqual(cached["mode"], "delux_vip_ai")
         self.assertEqual(result["model"], WORKER_MODEL)
         self.assertEqual(result["provider"], "Cloudflare Workers AI")
-        self.assertEqual(fake_session.requests[0]["method"], "GET")
+        mock_inference.assert_awaited_once()
+
+    async def test_chat_health_endpoint_does_not_report_ready_without_expected_inference(self):
+        mock_inference = AsyncMock(return_value="partial or unexpected output")
+        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+            result = await _get_ai_status("status-smoke-fail-user", "opaque-test-session")
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["inference"])
+        self.assertIn("beklenen yanıt", result["message"])
 
     async def test_calls_worker_with_server_side_session_cookie(self):
         fake_session = _FakeSession()
