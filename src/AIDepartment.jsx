@@ -318,7 +318,7 @@ export default function AIDepartment({ notify, apiBase }) {
               <p>Çalışan botu, tamamlanan aşamaları ve nihai yanıtı burada görürsün.</p>
             </div>
             <div className={"ai-live-status " + (runStatus === "running" ? "is-running" : runStatus === "complete" ? "is-complete" : runStatus === "error" ? "is-error" : "")}>
-              <i /> {runStatus === "running" ? "ÇALIŞIYOR" : runStatus === "complete" ? "TAMAMLANDI" : runStatus === "error" ? "HATA" : "BEKLEMEDE"}
+              <i /> {runStatus === "running" ? "ÇALIŞIYOR" : runStatus === "complete" ? "TAMAMLANDI" : runStatus === "error" ? "HATA" : runStatus === "stopped" ? "DURDURULDU" : "BEKLEMEDE"}
             </div>
           </header>
           <div className="ai-live-output-grid">
@@ -326,7 +326,7 @@ export default function AIDepartment({ notify, apiBase }) {
               <div className="ai-live-agent-heading"><b>AI EKİBİ</b><small>{connection?.model || "@cf/zai-org/glm-4.7-flash"}</small></div>
               {[
                 { id: "director", name: "Yönetici AI", role: "Görev analizi", code: "BOT / 01" },
-                { id: "specialist", name: "Uzman AI", role: "Çözüm üretimi", code: "BOT / 02" },
+                { id: "specialist", name: assignedAgent?.name || "Genel Uzman AI", role: assignedAgent ? "Seçilen uzman profili" : "Genel çözüm üretimi", code: "BOT / 02" },
                 { id: "quality", name: "Kalite AI", role: "Son kontrol", code: "BOT / 03" }
               ].map((bot, index) => {
                 const stage = liveStages.find(item => item.stage === bot.id);
@@ -354,7 +354,7 @@ export default function AIDepartment({ notify, apiBase }) {
                   busy ? <div className="ai-live-placeholder"><span className="ai-live-spinner" /><b>{activeBot || "AI ekibi"} çalışıyor</b><p>Üç uzman sırayla gerçek model isteği gönderiyor. Her aşama tamamlandığında bu panel güncellenir.</p></div> :
                   <div className="ai-live-placeholder"><Bot size={28} /><b>AI yanıtın burada görünecek</b><p>Bir görev yazıp “Görevi çalıştır” düğmesine bastığında canlı bot durumu ve nihai cevap bu alanda belirecek.</p></div>}
               </div>
-              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
+              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.agent?.name || (assignedAgent?.name || "GENEL UZMAN")} · {result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
             </div>
           </div>
           {liveStages.length > 0 && <div className="ai-live-stage-log">
