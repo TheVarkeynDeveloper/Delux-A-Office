@@ -474,6 +474,7 @@
 .ai-live-agent{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 8px;margin-top:7px;border:1px solid rgba(112,145,158,.15);border-radius:8px;background:rgba(16,31,40,.52);transition:border-color .18s,background .18s}
 .ai-live-agent.is-active{border-color:#c69a49;background:rgba(83,59,19,.28);box-shadow:0 0 18px rgba(255,195,91,.08)}
 .ai-live-agent.is-complete{border-color:rgba(89,205,151,.28);background:rgba(16,55,42,.25)}
+.ai-live-agent.is-error{border-color:rgba(255,105,120,.35);background:rgba(74,24,35,.22)}
 .ai-live-agent-number{width:25px;height:25px;flex:none;display:grid;place-items:center;border:1px solid rgba(105,205,190,.25);border-radius:7px;color:#70d9c8;font:9px 'DM Mono',monospace}
 .ai-live-agent-copy{flex:1;min-width:0}
 .ai-live-agent-copy b,.ai-live-agent-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -482,6 +483,7 @@
 .ai-live-agent-state{flex:none;color:#788d96;font:8px 'DM Mono',monospace}
 .ai-live-agent.is-active .ai-live-agent-state{color:#ffd17b}
 .ai-live-agent.is-complete .ai-live-agent-state{color:#80e8b3}
+.ai-live-agent.is-error .ai-live-agent-state{color:#ff8997}
 .ai-live-current-bot{margin-top:12px;padding:11px 10px;border:1px solid rgba(79,201,183,.22);border-radius:8px;background:rgba(21,67,66,.18)}
 .ai-live-current-bot span{display:block;color:#70cbbd;font:8px 'DM Mono',monospace;letter-spacing:.9px}
 .ai-live-current-bot b{display:block;margin-top:6px;color:#f1fcff;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
@@ -509,6 +511,8 @@
 .ai-live-log-row.is-active{border-color:rgba(242,190,98,.5);color:#ffdc9b}
 .ai-live-log-row.is-active i{background:#ffc45d;box-shadow:0 0 8px #ffc45d;animation:ai-live-pulse 1s infinite}
 .ai-live-log-row.is-complete i{background:#73dda5;box-shadow:0 0 8px #73dda5}
+.ai-live-log-row.is-error{border-color:rgba(255,105,120,.4);color:#ff9aa5}
+.ai-live-log-row.is-error i{background:#ff7284;box-shadow:0 0 8px #ff7284}
 @keyframes ai-live-spin{to{transform:rotate(360deg)}}
 @keyframes ai-live-pulse{50%{opacity:.35}}
 @media(max-width:760px){.ai-live-output{padding:13px}.ai-live-output-grid{grid-template-columns:1fr}.ai-live-answer{min-height:220px;max-height:540px}.ai-live-output-header{align-items:flex-start}.ai-live-status{font-size:8px}.ai-live-agent-panel{padding:10px}}
