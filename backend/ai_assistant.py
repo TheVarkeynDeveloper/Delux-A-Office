@@ -478,7 +478,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
 
     async def event_stream():
         stages = []
-        context = task
+        active_stage = None
         try:
             yield _event({
                 "type": "meta",
@@ -488,6 +488,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                 "stage_count": len(roles)
             })
             for role in roles:
+                active_stage = role
                 yield _event({
                     "type": "stage",
                     "stage": role["id"],
@@ -536,6 +537,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     "model": WORKER_MODEL,
                     "summary": answer[:420]
                 })
+                active_stage = None
             final_result = stages[-1]["result"]
             yield _event({
                 "type": "result",
@@ -548,11 +550,35 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
             })
             yield _event({"type": "done"})
         except HTTPException as exc:
+            if active_stage:
+                yield _event({
+                    "type": "stage",
+                    "stage": active_stage["id"],
+                    "status": "failed",
+                    "name": active_stage["name"],
+                    "label": active_stage["label"] + " · Başarısız",
+                    "bot": active_stage["name"],
+                    "model": WORKER_MODEL,
+                    "summary": "Bu aşama tamamlanamadı."
+                })
             yield _event({"type": "error", "message": str(exc.detail), "status": exc.status_code})
+            yield _event({"type": "done"})
         except asyncio.CancelledError:
             raise
         except Exception:
+            if active_stage:
+                yield _event({
+                    "type": "stage",
+                    "stage": active_stage["id"],
+                    "status": "failed",
+                    "name": active_stage["name"],
+                    "label": active_stage["label"] + " · Başarısız",
+                    "bot": active_stage["name"],
+                    "model": WORKER_MODEL,
+                    "summary": "Bu aşama beklenmeyen bir hatayla durdu."
+                })
             yield _event({"type": "error", "message": "AI görev akışı tamamlanamadı. Biraz sonra tekrar deneyebilirsin."})
+            yield _event({"type": "done"})
 
     return StreamingResponse(
         event_stream(),
@@ -591,7 +617,6 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
         ("Kalite AI", "Önceki çıktıyı doğruluk, eksik, güvenlik ve açıklık açısından kontrol et; nihai sonucu hazırla."),
     ]
     stages = []
-    context = task
     for name, instruction in roles:
         answer = await _workers_ai_complete(
             session_cookie=cookie,
