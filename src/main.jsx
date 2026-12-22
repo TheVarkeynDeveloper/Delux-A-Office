@@ -538,7 +538,7 @@ function App() {
         {page === "anonymous-chat" && <AnonymousChatEntry user={user} notify={setToast}/>}
         {page === "delux-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "delux-vip-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
-        {page === "ai-department" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AIDepartment notify={setToast}/></React.Suspense>} 
+        {page === "ai-department" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AIDepartment apiBase={API_BASE} notify={setToast}/></React.Suspense>} 
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }

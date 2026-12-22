@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, Bot, CheckCircle2, ChevronRight, Code2,
   Cpu, Database, FileCode2, Gamepad2, Gauge, Globe2, ImagePlus, Layers3,
-  Search, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Users, Workflow, X, Zap
+  RefreshCw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Terminal, Users, Workflow, X, Zap
 } from "lucide-react";
 import "./ai-department.css";
+
+const DEFAULT_API_BASE = "https://deluxhacktools-api.onrender.com";
 
 const DEPARTMENTS = [
   { id: "all", label: "Tüm uzmanlar", count: 20 },
@@ -115,7 +117,8 @@ function AgentCard({ agent, onOpen }) {
   );
 }
 
-export default function AIDepartment({ notify, apiBase }) {
+export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
+  const resolvedApiBase = (apiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
   const [activeDepartment, setActiveDepartment] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedAgent, setSelectedAgent] = useState(null);
@@ -125,6 +128,7 @@ export default function AIDepartment({ notify, apiBase }) {
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState(null);
+  const [statusRetry, setStatusRetry] = useState(0);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [liveStages, setLiveStages] = useState([]);
@@ -134,12 +138,52 @@ export default function AIDepartment({ notify, apiBase }) {
   const taskAbortRef = useRef(null);
   useEffect(() => {
     let active = true;
-    fetch(apiBase + "/api/v1/assistant/department-status", { credentials: "include", cache: "no-store" })
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => { if (active) setConnection(data); })
-      .catch(() => { if (active) setConnection({ configured: false }); });
-    return () => { active = false; };
-  }, [apiBase]);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+    setConnection(null);
+
+    const checkConnection = async () => {
+      try {
+        const response = await fetch(resolvedApiBase + "/api/v1/assistant/department-status", {
+          credentials: "include",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: controller.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const detail = typeof data.detail === "string" ? data.detail : "";
+          const message = response.status === 401
+            ? "Oturum doğrulanamadı. Yeniden giriş yap."
+            : response.status === 403
+              ? "API isteği reddedildi. Sunucu kaynak/origin ayarını kontrol et."
+              : detail || `AI bağlantı durumu alınamadı (${response.status}).`;
+          throw new Error(message);
+        }
+        if (typeof data.configured !== "boolean") {
+          throw new Error("AI durum servisi beklenmeyen yanıt döndürdü.");
+        }
+        if (active) setConnection(data);
+      } catch (error) {
+        if (!active) return;
+        const message = error?.name === "AbortError"
+          ? "AI bağlantı kontrolü 45 saniyede tamamlanamadı. Yeniden deneyebilirsin."
+          : error instanceof TypeError
+            ? "Delux API bağlantısı kurulamadı. API adresini ve CORS ayarını kontrol et."
+            : (error?.message || "AI bağlantı kontrolü başarısız oldu.");
+        setConnection({ configured: false, inference: false, message });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    checkConnection();
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [resolvedApiBase, statusRetry]);
 
   useEffect(() => () => taskAbortRef.current?.abort(), []);
 
@@ -180,7 +224,7 @@ export default function AIDepartment({ notify, apiBase }) {
     const controller = new AbortController();
     taskAbortRef.current = controller;
     try {
-      const response = await fetch(apiBase + "/api/v1/assistant/department-task/stream", {
+      const response = await fetch(resolvedApiBase + "/api/v1/assistant/department-task/stream", {
         method: "POST",
         credentials: "include",
         cache: "no-store",
@@ -313,6 +357,18 @@ export default function AIDepartment({ notify, apiBase }) {
         <div className="ai-stat-card"><span className="ai-stat-icon green"><Activity size={17} /></span><div><strong>{busy ? 1 : 0}</strong><small>GERÇEK AKTİF GÖREV</small></div><b>03</b></div>
         <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>{connection === null ? "Kontrol" : connection.configured ? "Hazır" : "Çevrimdışı"}</strong><small>MODEL BAĞLANTISI</small></div><b><i /> {connection === null ? "KONTROL EDİLİYOR" : connection.configured ? "HAZIR" : "OFFLINE"}</b></div>
       </section>
+
+      {connection && !connection.configured && (
+        <div className="ai-connection-notice" role="status">
+          <div>
+            <b>MODEL BAĞLANTISI KURULAMADI</b>
+            <span>{connection.message || "AI sağlayıcısı şu anda yanıt vermiyor."}</span>
+          </div>
+          <button type="button" onClick={() => setStatusRetry(value => value + 1)}>
+            <RefreshCw size={14} /> YENİDEN DENE
+          </button>
+        </div>
+      )}
 
       <section className="ai-task-studio">
         <div className="ai-section-heading">

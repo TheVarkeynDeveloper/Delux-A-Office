@@ -529,3 +529,25 @@
 .ai-task-stop{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;border:1px solid rgba(255,115,132,.48);border-radius:7px;background:linear-gradient(100deg,rgba(143,43,61,.3),rgba(67,26,43,.35));color:#ffc0c9;font:9px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
 .ai-task-stop:hover{border-color:#ff8296;background:rgba(140,38,59,.42)}
 .ai-live-status.is-stopped{border-color:#66717d;background:#1a2029;color:#c0cad4}
+
+
+/* Connection diagnostics and manual retry for the AI department. */
+.ai-connection-notice{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  margin:-12px 0 22px;padding:13px 15px;border:1px solid rgba(255,153,119,.28);
+  border-radius:10px;background:rgba(160,83,71,.09);color:#f1c2ae;
+}
+.ai-connection-notice>div{display:grid;gap:5px;min-width:0}
+.ai-connection-notice b{font:800 8px 'DM Mono',monospace;letter-spacing:.8px;color:#ffb18e}
+.ai-connection-notice span{font-size:10px;line-height:1.55;color:#c5b1ad;overflow-wrap:anywhere}
+.ai-connection-notice button{
+  display:flex;align-items:center;justify-content:center;gap:7px;flex:none;
+  min-height:34px;padding:0 11px;border:1px solid rgba(255,177,142,.32);
+  border-radius:7px;background:rgba(255,177,142,.1);color:#ffd0ba;
+  font:800 8px 'DM Mono',monospace;letter-spacing:.5px;cursor:pointer;
+}
+.ai-connection-notice button:hover{background:rgba(255,177,142,.18)}
+@media(max-width:600px){
+  .ai-connection-notice{align-items:stretch;flex-direction:column}
+  .ai-connection-notice button{width:100%}
+}

@@ -199,6 +199,18 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["model"], WORKER_MODEL)
         self.assertEqual(result["provider"], "Cloudflare Workers AI")
         mock_inference.assert_awaited_once()
+        self.assertEqual(mock_inference.await_args.kwargs["timeout_seconds"], 30)
+
+    async def test_chat_health_endpoint_preserves_worker_failure_detail(self):
+        mock_inference = AsyncMock(side_effect=HTTPException(
+            status_code=502,
+            detail="Workers AI bağlantı zaman aşımına uğradı."
+        ))
+        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+            result = await _get_ai_status("status-smoke-detail-user", "opaque-test-session")
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["inference"])
+        self.assertEqual(result["message"], "Workers AI bağlantı zaman aşımına uğradı.")
 
     async def test_chat_health_endpoint_does_not_report_ready_without_expected_inference(self):
         mock_inference = AsyncMock(return_value="partial or unexpected output")

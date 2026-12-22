@@ -388,7 +388,7 @@ async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = N
             system_prompt="Yanıt olarak yalnızca DELUX_AI_READY yaz. Başka hiçbir karakter yazma.",
             user_content="Delux AI bağlantı testi.",
             max_tokens=160,
-            timeout_seconds=15,
+            timeout_seconds=30,
         )
         ready = answer.strip() == "DELUX_AI_READY"
         result = {
@@ -403,12 +403,13 @@ async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = N
             ),
         }
     except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else ""
         message = {
             401: "AI geçidi oturumu doğrulayamadı. Yeniden giriş yap.",
             429: "AI isteği sınırlandı. Biraz sonra tekrar dene.",
-            502: "AI modeli geçerli yanıt üretmedi veya bağlantı koptu.",
-            503: "AI modeli geçici olarak kullanılamıyor veya ücretsiz kota sınırına ulaşıldı.",
-        }.get(exc.status_code, "AI bağlantı testi tamamlanamadı.")
+            502: detail or "AI modeli geçerli yanıt üretmedi veya bağlantı koptu.",
+            503: detail or "AI modeli geçici olarak kullanılamıyor veya ücretsiz kota sınırına ulaşıldı.",
+        }.get(exc.status_code, detail or "AI bağlantı testi tamamlanamadı.")
         result = {
             "configured": False,
             "inference": False,
