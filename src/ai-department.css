@@ -513,3 +513,11 @@
 @keyframes ai-live-pulse{50%{opacity:.35}}
 @media(max-width:760px){.ai-live-output{padding:13px}.ai-live-output-grid{grid-template-columns:1fr}.ai-live-answer{min-height:220px;max-height:540px}.ai-live-output-header{align-items:flex-start}.ai-live-status{font-size:8px}.ai-live-agent-panel{padding:10px}}
 @media(max-width:480px){.ai-live-output-header{flex-direction:column}.ai-live-status{align-self:flex-start}.ai-live-answer-heading{align-items:flex-start}.ai-live-answer pre{font-size:11px}.ai-live-stage-log{display:grid;grid-template-columns:1fr}}
+
+/* Routed specialist selection */
+.ai-assigned-agent{display:flex;align-items:center;gap:9px;margin:10px 0;padding:10px 12px;border:1px solid rgba(112,220,203,.3);border-radius:8px;background:linear-gradient(100deg,rgba(28,112,98,.15),rgba(101,87,163,.12));color:#c7eee7}
+.ai-assigned-agent>span{display:flex;align-items:center;gap:6px;color:#73d9c8;font:8px 'DM Mono',monospace;letter-spacing:.8px}
+.ai-assigned-agent>b{flex:1;min-width:0;overflow-wrap:anywhere;color:#f1f9ff;font-size:11px}
+.ai-assigned-agent>button{width:27px;height:27px;display:grid;place-items:center;border:1px solid rgba(147,173,190,.25);border-radius:6px;background:rgba(4,12,20,.5);color:#b5c6d0}
+.ai-modal-assign{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:15px;padding:12px 14px;border:1px solid rgba(122,220,205,.38);border-radius:8px;background:linear-gradient(100deg,rgba(50,139,123,.22),rgba(111,87,174,.22));color:#e5fff8;font:9px 'DM Mono',monospace;letter-spacing:.8px;cursor:pointer}
+.ai-modal-assign:hover{border-color:#75e1cc;box-shadow:0 0 18px rgba(117,225,204,.13)}
