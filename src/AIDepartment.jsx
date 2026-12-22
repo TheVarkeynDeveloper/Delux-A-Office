@@ -252,7 +252,7 @@ export default function AIDepartment({ notify, apiBase }) {
           <p>20 uzman profili, tek komuta merkezi. Bir uzman seç; görev akışında yönetici, seçtiğin uzman ve kalite aşaması sırayla çalışsın.</p>
           <div className="ai-dept-hero-actions">
             <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
-            <span className="ai-dept-setup-note"><i /> {connection?.configured ? "Model yapılandırıldı" : "Model bağlantısı bekleniyor"}</span>
+            <span className="ai-dept-setup-note"><i /> {connection === null ? "Model bağlantısı kontrol ediliyor" : connection.configured ? "Model bağlantısı hazır" : "Model bağlantısı kullanılamıyor"}</span>
           </div>
         </div>
         <div className="ai-orbit-visual" aria-hidden="true">
@@ -273,7 +273,7 @@ export default function AIDepartment({ notify, apiBase }) {
         <div className="ai-stat-card"><span className="ai-stat-icon violet"><Users size={17} /></span><div><strong>20</strong><small>UZMAN PROFİLİ</small></div><b>01</b></div>
         <div className="ai-stat-card"><span className="ai-stat-icon cyan"><Layers3 size={17} /></span><div><strong>09</strong><small>UZMANLIK ALANI</small></div><b>02</b></div>
         <div className="ai-stat-card"><span className="ai-stat-icon green"><Activity size={17} /></span><div><strong>{busy ? 1 : 0}</strong><small>GERÇEK AKTİF GÖREV</small></div><b>03</b></div>
-        <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>{connection?.configured ? "Hazır" : "Beklemede"}</strong><small>MODEL BAĞLANTISI</small></div><b><i /> {connection?.configured ? "YAPILANDIRILDI" : "OFFLINE"}</b></div>
+        <div className="ai-stat-card ai-stat-connection"><span className="ai-stat-icon orange"><Cpu size={17} /></span><div><strong>{connection === null ? "Kontrol" : connection.configured ? "Hazır" : "Çevrimdışı"}</strong><small>MODEL BAĞLANTISI</small></div><b><i /> {connection === null ? "KONTROL EDİLİYOR" : connection.configured ? "HAZIR" : "OFFLINE"}</b></div>
       </section>
 
       <section className="ai-task-studio">
@@ -406,14 +406,14 @@ export default function AIDepartment({ notify, apiBase }) {
         </div>
 
         <div className="ai-system-card ai-model-card">
-          <div className="ai-section-heading compact"><div><span>04 / FREE MODEL ROUTER</span><h2>Ücretsiz model havuzu</h2></div><Cpu size={20} /></div>
-          <p>Görevler Cloudflare Workers AI modelini kullanır. Ücretsiz kota ve erişim değişebilir.</p>
+          <div className="ai-section-heading compact"><div><span>04 / SPECIALIST ROUTER</span><h2>Uzman profili yönlendirme</h2></div><Cpu size={20} /></div>
+          <p>Tek Workers AI modeli, seçtiğin uzman profilinin görev talimatlarıyla çalışır. Ayrı ayrı eğitilmiş 20 model değildir.</p>
           <div className="ai-model-list">
-            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Kodlama modelleri</b><small>Yazılım ve teknik görevler</small></span><em>WORKERS AI</em></div>
-            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Genel amaçlı modeller</b><small>Araştırma ve planlama</small></span><em>WORKERS AI</em></div>
-            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Hızlı yanıt modelleri</b><small>Sınıflandırma ve kısa işler</small></span><em>WORKERS AI</em></div>
+            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Yazılım profilleri</b><small>Python, frontend, backend ve web</small></span><em>PROFİL</em></div>
+            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Araştırma profilleri</b><small>Araştırma ve kaynak doğrulama</small></span><em>PROFİL</em></div>
+            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Ürün ve kalite profilleri</b><small>Planlama, tasarım ve test</small></span><em>PROFİL</em></div>
           </div>
-          <div className="ai-model-note"><Zap size={14} /> Ücretli sağlayıcıya otomatik geçiş yapılmayacak.</div>
+          <div className="ai-model-note"><Zap size={14} /> Tek model kullanılır; ücretli sağlayıcıya otomatik geçiş yapılmaz.</div>
         </div>
       </section>
 
