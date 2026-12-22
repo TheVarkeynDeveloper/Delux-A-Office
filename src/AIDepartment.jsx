@@ -119,6 +119,7 @@ export default function AIDepartment({ notify, apiBase }) {
   const [activeDepartment, setActiveDepartment] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedAgent, setSelectedAgent] = useState(null);
+  const [assignedAgent, setAssignedAgent] = useState(null);
   const [task, setTask] = useState("");
   const [prepared, setPrepared] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -150,6 +151,7 @@ export default function AIDepartment({ notify, apiBase }) {
 
   const chooseTemplate = (template) => {
     setTask(template.prompt);
+    setAssignedAgent(null);
     setPrepared(false);
     notify?.(template.title + " şablonu görev alanına eklendi.");
   };
@@ -169,7 +171,7 @@ export default function AIDepartment({ notify, apiBase }) {
         credentials: "include",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-        body: JSON.stringify({ task: task.trim() })
+        body: JSON.stringify({ task: task.trim(), agent_id: assignedAgent?.id || null })
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -235,7 +237,7 @@ export default function AIDepartment({ notify, apiBase }) {
         <div className="ai-dept-hero-copy">
           <div className="ai-dept-eyebrow"><span className="ai-dept-live-dot" /> DELUX INTELLIGENCE / TEAM CONTROL</div>
           <h1>AI <em>Departmanı</em></h1>
-          <p>20 uzman profili, tek komuta merkezi. Görevleri doğru ekibe hazırla, iş akışını ve model eşleştirmesini tek yerden yönet.</p>
+          <p>20 uzman profili, tek komuta merkezi. Bir uzman seç; görev akışında yönetici, seçtiğin uzman ve kalite aşaması sırayla çalışsın.</p>
           <div className="ai-dept-hero-actions">
             <button type="button" className="ai-dept-primary-link" onClick={() => document.getElementById("ai-team")?.scrollIntoView({ behavior: "smooth", block: "start" })}><Users size={16} /> Ekibi keşfet <ArrowRight size={15} /></button>
             <span className="ai-dept-setup-note"><i /> {connection?.configured ? "Model yapılandırıldı" : "Model bağlantısı bekleniyor"}</span>
@@ -271,6 +273,7 @@ export default function AIDepartment({ notify, apiBase }) {
           <div className="ai-task-compose">
             <label htmlFor="ai-task-input">GÖREV TANIMI</label>
             <textarea id="ai-task-input" value={task} onChange={(event) => { setTask(event.target.value); setPrepared(false); }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
+            {assignedAgent && <div className="ai-assigned-agent"><span><Bot size={13}/> SEÇİLİ UZMAN</span><b>{assignedAgent.name}</b><button type="button" onClick={() => setAssignedAgent(null)} aria-label="Uzman seçimini kaldır"><X size={13}/></button></div>}
             <div className="ai-task-compose-foot">
               <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır.</span>
               <button type="button" disabled={busy || !task.trim()} onClick={prepareDraft}>{busy ? "ÇALIŞIYOR..." : "GÖREVİ ÇALIŞTIR"} <ArrowRight size={15} /></button>
@@ -385,7 +388,7 @@ export default function AIDepartment({ notify, apiBase }) {
             <i><ArrowRight size={14} /></i>
             <div><span className="flow-number">04</span><b>Kontrol</b><small>Sonuç inceleme</small></div>
           </div>
-          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Yönetici, uzman ve kalite aşamaları aynı modelle sıralı çalışır.</small></div>
+          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Yönetici, seçilen uzman profili ve kalite aşaması aynı Workers AI modeliyle ayrı görev yönergeleri kullanarak sıralı çalışır.</small></div>
         </div>
 
         <div className="ai-system-card ai-model-card">
@@ -417,7 +420,8 @@ export default function AIDepartment({ notify, apiBase }) {
             <div className="ai-modal-subtitle">UZMANLIK ALANLARI</div>
             <div className="ai-skill-list">{chosenAgent.skills.map((skill) => <span key={skill}><CheckCircle2 size={13} /> {skill}</span>)}</div>
             <div className="ai-example-box"><small>ÖRNEK GÖREV</small><b>{chosenAgent.example}</b></div>
-            <div className="ai-modal-footer"><span><i /> PROFİL TASARLANDI</span><small>Model: görev türüne göre otomatik seçilecek</small></div>
+            <div className="ai-modal-footer"><span><i /> UZMAN PROFİLİ</span><small>Seçildiğinde bu uzman görev akışında gerçek model çağrısı alır.</small></div>
+            <button type="button" className="ai-modal-assign" onClick={() => { setAssignedAgent(chosenAgent); setSelectedAgent(null); document.getElementById("ai-task-input")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>BU UZMANLA GÖREV OLUŞTUR <ArrowRight size={14}/></button>
           </section>
         </div>
       )}
