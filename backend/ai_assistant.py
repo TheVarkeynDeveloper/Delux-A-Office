@@ -359,6 +359,18 @@ AGENT_PROFILES = {
 }
 
 
+def _department_stage_context(task: str, completed_stages: list[dict]) -> str:
+    """Build context with the original task and every completed stage, in order."""
+    context = "KULLANICI GÖREVİ:\n" + task
+    if completed_stages:
+        previous = "\n\n".join(
+            str(stage.get("name", "AI aşaması")) + " çıktısı:\n" + str(stage.get("result", ""))
+            for stage in completed_stages
+        )
+        context += "\n\nÖNCEKİ AŞAMALAR:\n" + previous
+    return context[:26000]
+
+
 async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = None) -> dict:
     """Verify the authenticated Worker gateway and a real model inference, with a short per-user cache."""
     now = time.monotonic()
@@ -514,12 +526,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                         if role["id"] == "quality" else ""
                     )
                 )
-                prior_stages = "\n\n".join(
-                    stage["name"] + " çıktısı:\n" + stage["result"] for stage in stages
-                )
-                stage_context = "KULLANICI GÖREVİ:\n" + task
-                if prior_stages:
-                    stage_context += "\n\nÖNCEKİ AŞAMALAR:\n" + prior_stages
+                stage_context = _department_stage_context(task, stages)
                 answer = await _workers_ai_complete(
                     session_cookie=cookie,
                     system_prompt=system_prompt,
@@ -631,10 +638,7 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
                     if name == "Kalite AI" else ""
                 )
             ),
-            user_content=(
-                "KULLANICI GÖREVİ:\n" + task + "\n\nÖNCEKİ AŞAMALAR:\n" +
-                "\n\n".join(stage["name"] + " çıktısı:\n" + stage["result"] for stage in stages)
-            )[:26000],
+            user_content=_department_stage_context(task, stages),
             max_tokens=1600,
         )
         stages.append({"name": name, "result": answer})
