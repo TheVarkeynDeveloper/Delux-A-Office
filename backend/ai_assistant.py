@@ -308,6 +308,36 @@ async def _workers_ai_complete(
 class DepartmentTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     task: str = Field(min_length=3, max_length=6000)
+    agent_id: Literal[
+        "director", "orchestrator", "python", "web", "frontend", "backend",
+        "research", "factcheck", "ux", "visual", "game-dev", "game-design",
+        "qa", "review", "marketing", "seo", "analyst", "planner",
+        "strategist", "memory"
+    ] | None = None
+
+
+AGENT_PROFILES = {
+    "director": ("Yönetici AI", "Görevin kapsamını, önceliklerini ve başarı ölçütlerini belirle; uzman iş planı hazırla."),
+    "orchestrator": ("Görev Orkestratörü", "Görevi bağımlılıklara böl, doğru iş sırasını ve teslim adımlarını belirle."),
+    "python": ("Python Geliştirici", "Python kodu, hata ayıklama, test tasarımı ve güvenli otomasyon konusunda uzman gibi çalış."),
+    "web": ("Web Geliştirici", "Web uygulaması mimarisi, HTTP API tasarımı, entegrasyonlar ve dağıtım konusunda uzman gibi çalış."),
+    "frontend": ("Frontend Uzmanı", "React, erişilebilir arayüzler, responsive tasarım, state yönetimi ve kullanıcı deneyimi konusunda uzman gibi çalış."),
+    "backend": ("Backend Uzmanı", "FastAPI, API tasarımı, veri modeli, doğrulama, kimlik doğrulama ve hata yönetimi konusunda uzman gibi çalış."),
+    "research": ("Araştırma Uzmanı", "Araştırma planı, karşılaştırma ve kanıt-temelli özet hazırla; canlı kaynak erişimin yoksa bunu açıkça söyle."),
+    "factcheck": ("Kaynak Doğrulama", "İddiaları kanıt, tutarlılık, tarih ve belirsizlik bakımından denetle; doğrulanmayanı gerçek gibi sunma."),
+    "ux": ("UI/UX Tasarımcısı", "Kullanıcı akışları, bilgi hiyerarşisi, erişilebilirlik ve arayüz gereksinimlerini tasarla."),
+    "visual": ("Görsel Tasarımcı", "Renk, tipografi, ikon dili, görsel sistem ve marka tutarlılığı için uygulanabilir tasarım rehberi oluştur."),
+    "game-dev": ("Oyun Geliştirici", "Oyun döngüsü, prototip mimarisi, performans ve güvenli oyun kodu konularında uzman gibi çalış."),
+    "game-design": ("Oyun Mekanikleri", "Oyun kuralları, ilerleme, denge, ödül döngüsü ve oyuncu deneyimini tasarla."),
+    "qa": ("QA Test Uzmanı", "Test senaryoları, regresyon, kenar durumları ve kabul ölçütleri hazırla; çalıştırılmamış testleri çalıştı diye gösterme."),
+    "review": ("Güvenlik İnceleme", "Savunmacı kod incelemesi yap; erişim kontrolü, veri koruma ve yapılandırma risklerini değerlendir."),
+    "marketing": ("Pazarlama Stratejisti", "Ürün konumlandırması, hedef kitle, içerik takvimi ve etik organik büyüme planı hazırla."),
+    "seo": ("SEO Uzmanı", "Teknik SEO, başlıklar, meta açıklamalar, site haritası ve erişilebilir içerik yapısını değerlendir."),
+    "analyst": ("Veri Analisti", "Veri setlerini, metrikleri ve eğilimleri yorumla; veri yoksa sayı veya bulgu uydurma."),
+    "planner": ("Proje Planlayıcı", "Kapsamı aşamalara ayır, bağımlılıkları, öncelikleri ve teslim ölçütlerini belirle."),
+    "strategist": ("Ürün Stratejisti", "Teknik seçenekleri maliyet, sürdürülebilirlik, kullanıcı değeri ve risklerle karşılaştır."),
+    "memory": ("Hafıza Yöneticisi", "Kullanıcının verdiği proje notlarını sınıflandır, kısa özet ve karar kaydı hazırla; kalıcı hafıza yazdığını iddia etme."),
+}
 
 
 @router.get("/status")
@@ -380,6 +410,11 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
     if not cookie:
         raise HTTPException(status_code=401, detail="Oturum gerekli.")
 
+    selected_profile = AGENT_PROFILES.get(body.agent_id) if body.agent_id else None
+    specialist_name, specialist_instruction = selected_profile or (
+        "Genel Uzman AI",
+        "Yönetici planını uygula ve kullanıcının istediği güvenli, somut çıktıyı hazırla."
+    )
     roles = [
         {
             "id": "director",
@@ -389,9 +424,9 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
         },
         {
             "id": "specialist",
-            "name": "Uzman AI",
-            "label": "Uzman AI · Çözüm üretimi",
-            "instruction": "Yönetici planını uygula ve kullanıcının istediği güvenli, somut çıktıyı hazırla. Gereksiz teori yerine teslim edilebilir sonuç üret."
+            "name": specialist_name,
+            "label": specialist_name + " · Uzman çözümü",
+            "instruction": specialist_instruction
         },
         {
             "id": "quality",
@@ -456,7 +491,8 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                 "result": final_result,
                 "model": WORKER_MODEL,
                 "provider": "Cloudflare Workers AI",
-                "free": True
+                "free": True,
+                "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None
             })
             yield _event({"type": "done"})
         except HTTPException as exc:
@@ -492,9 +528,14 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
     if not cookie:
         raise HTTPException(status_code=401, detail="Oturum gerekli.")
 
+    selected_profile = AGENT_PROFILES.get(body.agent_id) if body.agent_id else None
+    specialist_name, specialist_instruction = selected_profile or (
+        "Genel Uzman AI",
+        "Önceki planı uygula; kullanıcının istediği güvenli ve somut çıktıyı üret."
+    )
     roles = [
         ("Yönetici AI", "Görevi analiz et ve uygulanabilir kısa bir iş planı çıkar."),
-        ("Uzman AI", "Önceki planı uygula; kullanıcının istediği güvenli ve somut çıktıyı üret."),
+        (specialist_name, specialist_instruction),
         ("Kalite AI", "Önceki çıktıyı doğruluk, eksik, güvenlik ve açıklık açısından kontrol et; nihai sonucu hazırla."),
     ]
     stages = []
@@ -520,4 +561,5 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
         "model": WORKER_MODEL,
         "provider": "Cloudflare Workers AI",
         "free": True,
+        "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None,
     }
