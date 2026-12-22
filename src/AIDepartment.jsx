@@ -130,6 +130,7 @@ export default function AIDepartment({ notify, apiBase }) {
   const [activeBot, setActiveBot] = useState("");
   const [runStatus, setRunStatus] = useState("idle");
   const outputRef = useRef(null);
+  const taskAbortRef = useRef(null);
   useEffect(() => {
     let active = true;
     fetch(apiBase + "/api/v1/assistant/department-status", { credentials: "include", cache: "no-store" })
@@ -165,13 +166,16 @@ export default function AIDepartment({ notify, apiBase }) {
     setLiveStages([]);
     setActiveBot("Yönetici AI");
     setRunStatus("running");
+    const controller = new AbortController();
+    taskAbortRef.current = controller;
     try {
       const response = await fetch(apiBase + "/api/v1/assistant/department-task/stream", {
         method: "POST",
         credentials: "include",
         cache: "no-store",
         headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-        body: JSON.stringify({ task: task.trim(), agent_id: assignedAgent?.id || null })
+        body: JSON.stringify({ task: task.trim(), agent_id: assignedAgent?.id || null }),
+        signal: controller.signal
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -212,14 +216,22 @@ export default function AIDepartment({ notify, apiBase }) {
       setActiveBot("");
       requestAnimationFrame(() => outputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
     } catch (e) {
-      const message = e.message || "Bağlantı kurulamadı.";
-      setError(message);
-      setRunStatus("error");
+      if (e?.name === "AbortError") {
+        setError("Görev kullanıcı tarafından durduruldu.");
+        setRunStatus("stopped");
+      } else {
+        const message = e.message || "Bağlantı kurulamadı.";
+        setError(message);
+        setRunStatus("error");
+      }
       setActiveBot("");
     } finally {
+      taskAbortRef.current = null;
       setBusy(false);
     }
   };
+
+  const stopTask = () => taskAbortRef.current?.abort();
 
   const copyResult = async () => {
     if (!result?.result) return;
@@ -276,7 +288,9 @@ export default function AIDepartment({ notify, apiBase }) {
             {assignedAgent && <div className="ai-assigned-agent"><span><Bot size={13}/> SEÇİLİ UZMAN</span><b>{assignedAgent.name}</b><button type="button" onClick={() => setAssignedAgent(null)} aria-label="Uzman seçimini kaldır"><X size={13}/></button></div>}
             <div className="ai-task-compose-foot">
               <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır.</span>
-              <button type="button" disabled={busy || !task.trim()} onClick={prepareDraft}>{busy ? "ÇALIŞIYOR..." : "GÖREVİ ÇALIŞTIR"} <ArrowRight size={15} /></button>
+              {busy
+                ? <button type="button" className="ai-task-stop" onClick={stopTask}><X size={14}/> GÖREVİ DURDUR</button>
+                : <button type="button" disabled={!task.trim()} onClick={prepareDraft}>GÖREVİ ÇALIŞTIR <ArrowRight size={15} /></button>}
             </div>
             {error && <div className="ai-task-prepared" role="alert">{error}</div>}
           </div>
