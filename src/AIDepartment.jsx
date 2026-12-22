@@ -317,7 +317,7 @@ export default function AIDepartment({ notify, apiBase }) {
               <h3>Canlı çalışma alanı</h3>
               <p>Çalışan botu, tamamlanan aşamaları ve nihai yanıtı burada görürsün.</p>
             </div>
-            <div className={"ai-live-status " + (runStatus === "running" ? "is-running" : runStatus === "complete" ? "is-complete" : runStatus === "error" ? "is-error" : "")}>
+            <div className={"ai-live-status " + (runStatus === "running" ? "is-running" : runStatus === "complete" ? "is-complete" : runStatus === "error" ? "is-error" : runStatus === "stopped" ? "is-stopped" : "")}>
               <i /> {runStatus === "running" ? "ÇALIŞIYOR" : runStatus === "complete" ? "TAMAMLANDI" : runStatus === "error" ? "HATA" : runStatus === "stopped" ? "DURDURULDU" : "BEKLEMEDE"}
             </div>
           </header>
