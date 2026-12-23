@@ -273,7 +273,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
             if (index < 0) return [...current, next];
             return current.map((stage, stageIndex) => stageIndex === index ? next : stage);
           });
-          setActiveBot(eventData.status === "complete" ? "" : (eventData.name || eventData.bot || "AI Uzmanı"));
+          setActiveBot(eventData.status === "started" ? (eventData.name || eventData.bot || "AI Uzmanı") : "");
         } else if (eventData.type === "result") {
           receivedResult = eventData;
           setResult(eventData);
@@ -430,7 +430,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
               <div className="ai-live-agent-heading"><b>AI EKİBİ</b><small>{connection?.model || "@cf/zai-org/glm-4.7-flash"}</small></div>
               {[
                 { id: "director", name: "Yönetici AI", role: "Görev analizi", code: "BOT / 01" },
-                { id: "specialist", name: displayAgent?.name || "Genel Uzman AI", role: displayAgent ? "Seçilen uzman profili" : "Genel çözüm üretimi", code: "BOT / 02" },
+                { id: "specialist", name: liveStages.find(s => s.stage === "specialist")?.name || displayAgent?.name || "Otomatik uzman", role: displayAgent ? "Seçilen uzman profili" : "Yönetici yönlendirmesi", code: "BOT / 02" },
                 { id: "quality", name: "Kalite AI", role: "Son kontrol", code: "BOT / 03" }
               ].map((bot, index) => {
                 const stage = liveStages.find(item => item.stage === bot.id);
@@ -463,7 +463,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
           </div>
           {liveStages.length > 0 && <div className="ai-live-stage-log">
             {liveStages.map((stage, index) => <div className={"ai-live-log-row " + (stage.status === "started" ? "is-active" : stage.status === "failed" ? "is-error" : "is-complete")} key={stage.stage}>
-              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : stage.status === "failed" ? "Başarısız" : "Çalışıyor"}</small>
+              <i /> <b>{stage.label}</b><small>{stage.status === "complete" ? "Tamamlandı" : stage.status === "failed" ? "Başarısız" : "Çalışıyor"}</small>{stage.summary && <details><summary>Aşama çıktısı</summary><pre style={{whiteSpace:"pre-wrap", overflowWrap:"anywhere"}}>{stage.summary}</pre></details>}
             </div>)}
           </div>}
         </section>
@@ -506,12 +506,12 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
             <i><ArrowRight size={14} /></i>
             <div><span className="flow-number">04</span><b>Kontrol</b><small>Sonuç inceleme</small></div>
           </div>
-          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Yönetici, seçilen uzman profili ve kalite aşaması aynı Workers AI modeliyle ayrı görev yönergeleri kullanarak sıralı çalışır.</small></div>
+          <div className="ai-flow-foot"><span><i /> TASARIM AKIŞI</span><small>Yönetici, uzman ve kalite aşamaları aynı Workers AI modeliyle sıralı çalışır. Modelin iç düşünceleri değil, aşama durumları ve çıktıları gösterilir.</small></div>
         </div>
 
         <div className="ai-system-card ai-model-card">
           <div className="ai-section-heading compact"><div><span>04 / SPECIALIST ROUTER</span><h2>Uzman profili yönlendirme</h2></div><Cpu size={20} /></div>
-          <p>Tek Workers AI modeli, seçtiğin uzman profilinin görev talimatlarıyla çalışır. Ayrı ayrı eğitilmiş 20 model değildir.</p>
+          <p>Yönetici uygun uzman profilini otomatik seçer; istersen elle atayabilirsin. Şu an tek Workers AI modeli kullanılır.</p>
           <div className="ai-model-list">
             <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Yazılım profilleri</b><small>Python, frontend, backend ve web</small></span><em>PROFİL</em></div>
             <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Araştırma profilleri</b><small>Araştırma ve kaynak doğrulama</small></span><em>PROFİL</em></div>

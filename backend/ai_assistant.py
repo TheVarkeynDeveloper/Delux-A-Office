@@ -473,7 +473,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
             "id": "director",
             "name": "Yönetici AI",
             "label": "Yönetici AI · Görev analizi",
-            "instruction": "Kullanıcının hedefini analiz et. Kısa bir iş planı, gereksinimler ve başarı ölçütleri çıkar."
+            "instruction": "Kullanıcının hedefini analiz et. En uygun uzman profilini seç. Yalnızca JSON döndür: {\"agent_id\": \"profil_id\", \"plan\": \"kısa iş planı ve başarı ölçütleri\"}. Geçerli profil kimlikleri: python, web, frontend, backend, research, factcheck, ux, visual, game-dev, game-design, qa, marketing, seo, analyst, planner, strategist, memory. Kullanıcı uzman seçtiyse seçimini değiştirme."
         },
         {
             "id": "specialist",
@@ -534,6 +534,17 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     user_content=stage_context[:26000],
                     max_tokens=1600
                 )
+                if role["id"] == "director" and not body.agent_id:
+                    # The director selects a profile from a fixed allowlist; never execute model-provided instructions.
+                    import json
+                    try:
+                        route = json.loads(answer)
+                        chosen = route.get("agent_id") if isinstance(route, dict) else None
+                    except (ValueError, TypeError):
+                        chosen = None
+                    if isinstance(chosen, str) and chosen in AGENT_PROFILES and chosen not in {"director", "orchestrator", "review"}:
+                        specialist_name, specialist_instruction = AGENT_PROFILES[chosen]
+                        roles[1].update(name=specialist_name, label=specialist_name + " · Uzman çözümü", instruction=specialist_instruction)
                 stages.append({"name": role["name"], "stage": role["id"], "result": answer})
                 yield _event({
                     "type": "stage",
@@ -543,7 +554,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     "label": role["label"] + " · Tamamlandı",
                     "bot": role["name"],
                     "model": WORKER_MODEL,
-                    "summary": answer[:420]
+                    "summary": answer
                 })
                 active_stage = None
             final_result = stages[-1]["result"]
