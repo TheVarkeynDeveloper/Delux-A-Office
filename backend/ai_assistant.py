@@ -554,7 +554,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     "label": role["label"] + " · Tamamlandı",
                     "bot": role["name"],
                     "model": WORKER_MODEL,
-                    "summary": answer[:420]
+                    "summary": answer
                 })
                 active_stage = None
             final_result = stages[-1]["result"]
