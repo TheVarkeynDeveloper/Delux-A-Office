@@ -542,7 +542,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                         chosen = route.get("agent_id") if isinstance(route, dict) else None
                     except (ValueError, TypeError):
                         chosen = None
-                    if chosen in AGENT_PROFILES and chosen not in {"director", "orchestrator", "review"}:
+                    if isinstance(chosen, str) and chosen in AGENT_PROFILES and chosen not in {"director", "orchestrator", "review"}:
                         specialist_name, specialist_instruction = AGENT_PROFILES[chosen]
                         roles[1].update(name=specialist_name, label=specialist_name + " · Uzman çözümü", instruction=specialist_instruction)
                 stages.append({"name": role["name"], "stage": role["id"], "result": answer})
