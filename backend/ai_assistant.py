@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import time
 from collections import defaultdict, deque
@@ -323,10 +324,186 @@ async def _workers_ai_complete(
         raise HTTPException(status_code=502, detail="Workers AI bağlantısı kurulamadı.") from exc
 
 
+# Primary provider plus optional server-side fallback providers.
+# API keys are read only from Render environment variables and never sent to browsers.
+def _department_provider_catalog() -> list[dict]:
+    providers = [{
+        "id": "cloudflare",
+        "name": "Cloudflare Workers AI",
+        "configured": True,
+        "primary": True,
+        "free_tier": True,
+    }]
+    optional = [
+        ("groq", "Groq", "GROQ_API_KEY"),
+        ("gemini", "Google Gemini", "GEMINI_API_KEY"),
+        ("openrouter", "OpenRouter", "OPENROUTER_API_KEY"),
+    ]
+    for provider_id, name, env_key in optional:
+        providers.append({
+            "id": provider_id,
+            "name": name,
+            "configured": bool(os.getenv(env_key, "").strip()),
+            "primary": False,
+            "free_tier": True,
+        })
+    return providers
+
+
+def _department_provider_specs() -> list[dict]:
+    return [
+        {
+            "name": "Groq",
+            "key": os.getenv("GROQ_API_KEY", "").strip(),
+            "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip(),
+            "url": "https://api.groq.com/openai/v1/chat/completions",
+        },
+        {
+            "name": "Google Gemini",
+            "key": os.getenv("GEMINI_API_KEY", "").strip(),
+            "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
+            "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        },
+        {
+            "name": "OpenRouter",
+            "key": os.getenv("OPENROUTER_API_KEY", "").strip(),
+            "model": os.getenv("OPENROUTER_MODEL", "openrouter/free").strip(),
+            "url": "https://openrouter.ai/api/v1/chat/completions",
+        },
+    ]
+
+
+async def _openai_compatible_complete(
+    *,
+    provider_name: str,
+    url: str,
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    user_content: str,
+    max_tokens: int,
+    timeout_seconds: int = 24,
+) -> str:
+    """Call a fixed, allow-listed OpenAI-compatible provider endpoint."""
+    if not api_key:
+        raise HTTPException(status_code=503, detail=f"{provider_name} API anahtarı tanımlı değil.")
+    if not model:
+        raise HTTPException(status_code=503, detail=f"{provider_name} model adı tanımlı değil.")
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content[:26000]},
+        ],
+        "max_tokens": max(256, min(9000, int(max_tokens))),
+        "temperature": 0.25,
+    }
+    timeout = aiohttp.ClientTimeout(
+        total=max(8, min(45, int(timeout_seconds))),
+        connect=8,
+        sock_read=max(8, min(40, int(timeout_seconds))),
+    )
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    if provider_name == "OpenRouter":
+        headers["X-Title"] = "Delux Hack Tools AI Department"
+
+    try:
+        async with aiohttp.ClientSession(timeout=timeout, trust_env=False) as session:
+            async with session.post(url, headers=headers, json=payload) as response:
+                packet = await response.json(content_type=None)
+                if response.status != 200:
+                    # Do not expose provider response bodies or credentials in user-facing errors.
+                    raise HTTPException(
+                        status_code=503,
+                        detail=f"{provider_name} kullanılamıyor (HTTP {response.status}).",
+                    )
+                choices = packet.get("choices", []) if isinstance(packet, dict) else []
+                if not choices or not isinstance(choices[0], dict):
+                    raise HTTPException(status_code=503, detail=f"{provider_name} geçerli yanıt döndürmedi.")
+                choice = choices[0]
+                message = choice.get("message", {})
+                content = message.get("content", "") if isinstance(message, dict) else ""
+                if isinstance(content, list):
+                    content = "".join(
+                        part if isinstance(part, str) else part.get("text", "")
+                        for part in content if isinstance(part, (str, dict))
+                    )
+                if not isinstance(content, str) or not content.strip():
+                    raise HTTPException(status_code=503, detail=f"{provider_name} boş yanıt döndürdü.")
+                if choice.get("finish_reason") == "length":
+                    raise HTTPException(status_code=503, detail=f"{provider_name} yanıtı çıktı sınırında kesildi.")
+                return content.strip()
+    except HTTPException:
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=f"{provider_name} bağlantısı kurulamadı.") from exc
+
+
+async def _department_ai_complete(
+    *,
+    session_cookie: str,
+    system_prompt: str,
+    user_content: str,
+    max_tokens: int = 1600,
+    timeout_seconds: int = 90,
+) -> tuple[str, str, str]:
+    """Try the existing Cloudflare gateway first, then configured optional providers."""
+    primary_error: HTTPException | None = None
+    try:
+        answer = await _workers_ai_complete(
+            session_cookie=session_cookie,
+            system_prompt=system_prompt,
+            user_content=user_content,
+            max_tokens=max_tokens,
+            timeout_seconds=timeout_seconds,
+        )
+        return answer, "Cloudflare Workers AI", WORKER_MODEL
+    except HTTPException as exc:
+        # A missing/invalid Delux session is an authentication problem, not a model outage.
+        if exc.status_code in {401, 403}:
+            raise
+        primary_error = exc
+
+    configured = [spec for spec in _department_provider_specs() if spec["key"]]
+    if not configured:
+        raise primary_error or HTTPException(
+            status_code=503,
+            detail="Kullanılabilir AI sağlayıcısı yapılandırılmamış.",
+        )
+
+    provider_errors = []
+    for spec in configured:
+        try:
+            answer = await _openai_compatible_complete(
+                provider_name=spec["name"],
+                url=spec["url"],
+                api_key=spec["key"],
+                model=spec["model"],
+                system_prompt=system_prompt,
+                user_content=user_content,
+                max_tokens=max_tokens,
+                timeout_seconds=24,
+            )
+            return answer, spec["name"], spec["model"]
+        except HTTPException as exc:
+            provider_errors.append(exc.detail)
+
+    last_detail = provider_errors[-1] if provider_errors else "Yedek sağlayıcılar yanıt vermedi."
+    raise HTTPException(
+        status_code=503,
+        detail=f"Ana AI geçidi yanıt vermedi; yapılandırılmış yedek sağlayıcılar da kullanılamadı. {last_detail}",
+    )
+
+
 
 class DepartmentTaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    task: str = Field(min_length=3, max_length=6000)
+    task: str = Field(min_length=3, max_length=18000)
     agent_id: Literal[
         "director", "orchestrator", "python", "web", "frontend", "backend",
         "research", "factcheck", "ux", "visual", "game-dev", "game-design",
@@ -372,18 +549,19 @@ def _department_stage_context(task: str, completed_stages: list[dict]) -> str:
 
 
 async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = None) -> dict:
-    """Verify the authenticated Worker gateway and a real model inference, with a short per-user cache."""
+    """Run a real, short inference check and cache its result per signed-in user."""
     now = time.monotonic()
     async with _STATUS_CACHE_LOCK:
         cached = _STATUS_CACHE.get(user_id)
         if cached and cached[0] > now:
             result = dict(cached[1])
+            result["providers"] = _department_provider_catalog()
             if mode is not None:
                 result["mode"] = mode
             return result
 
     try:
-        answer = await _workers_ai_complete(
+        answer, provider, model = await _department_ai_complete(
             session_cookie=session_cookie,
             system_prompt="Yanıt olarak yalnızca DELUX_AI_READY yaz. Başka hiçbir karakter yazma.",
             user_content="Delux AI bağlantı testi.",
@@ -394,11 +572,12 @@ async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = N
         result = {
             "configured": ready,
             "inference": ready,
-            "model": WORKER_MODEL,
-            "provider": "Cloudflare Workers AI",
+            "model": model,
+            "provider": provider,
+            "providers": _department_provider_catalog(),
             "free": True,
             "message": (
-                "Oturum, AI geçidi ve gerçek model yanıtı doğrulandı."
+                "Oturum ve gerçek model yanıtı doğrulandı."
                 if ready else "AI bağlantı testi beklenen yanıtı alamadı."
             ),
         }
@@ -406,15 +585,16 @@ async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = N
         detail = exc.detail if isinstance(exc.detail, str) else ""
         message = {
             401: "AI geçidi oturumu doğrulayamadı. Yeniden giriş yap.",
-            429: "AI isteği sınırlandı. Biraz sonra tekrar dene.",
+            429: "AI istek sınırına ulaşıldı. Biraz sonra tekrar dene.",
             502: detail or "AI modeli geçerli yanıt üretmedi veya bağlantı koptu.",
-            503: detail or "AI modeli geçici olarak kullanılamıyor veya ücretsiz kota sınırına ulaşıldı.",
+            503: detail or "AI sağlayıcıları şu anda yanıt vermiyor veya ücretsiz kotaları dolu.",
         }.get(exc.status_code, detail or "AI bağlantı testi tamamlanamadı.")
         result = {
             "configured": False,
             "inference": False,
             "model": WORKER_MODEL,
-            "provider": "Cloudflare Workers AI",
+            "provider": "Çoklu AI sağlayıcı geçidi",
+            "providers": _department_provider_catalog(),
             "free": True,
             "message": message,
         }
@@ -495,8 +675,9 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
         try:
             yield _event({
                 "type": "meta",
-                "provider": "Cloudflare Workers AI",
+                "provider": "Çoklu AI sağlayıcı geçidi",
                 "model": WORKER_MODEL,
+                "providers": _department_provider_catalog(),
                 "free": True,
                 "stage_count": len(roles)
             })
@@ -528,13 +709,16 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     )
                 )
                 stage_context = _department_stage_context(task, stages)
-                answer = await _workers_ai_complete(
+                answer, provider, model = await _department_ai_complete(
                     session_cookie=cookie,
                     system_prompt=system_prompt,
                     user_content=stage_context[:26000],
-                    max_tokens=1600
+                    max_tokens=1600,
                 )
-                stages.append({"name": role["name"], "stage": role["id"], "result": answer})
+                stages.append({
+                    "name": role["name"], "stage": role["id"], "result": answer,
+                    "provider": provider, "model": model,
+                })
                 yield _event({
                     "type": "stage",
                     "stage": role["id"],
@@ -542,7 +726,8 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                     "name": role["name"],
                     "label": role["label"] + " · Tamamlandı",
                     "bot": role["name"],
-                    "model": WORKER_MODEL,
+                    "model": model,
+                    "provider": provider,
                     "summary": answer[:420]
                 })
                 active_stage = None
@@ -551,8 +736,9 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                 "type": "result",
                 "stages": stages,
                 "result": final_result,
-                "model": WORKER_MODEL,
-                "provider": "Cloudflare Workers AI",
+                "model": stages[-1]["model"],
+                "provider": ", ".join(dict.fromkeys(stage["provider"] for stage in stages)),
+                "providers_used": list(dict.fromkeys(stage["provider"] for stage in stages)),
                 "free": True,
                 "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None
             })
@@ -626,7 +812,7 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
     ]
     stages = []
     for name, instruction in roles:
-        answer = await _workers_ai_complete(
+        answer, provider, model = await _department_ai_complete(
             session_cookie=cookie,
             system_prompt=(
                 "Türkçe yanıt veren Delux AI uzmanısın. " + instruction + " "
@@ -642,13 +828,14 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
             user_content=_department_stage_context(task, stages),
             max_tokens=1600,
         )
-        stages.append({"name": name, "result": answer})
+        stages.append({"name": name, "result": answer, "provider": provider, "model": model})
 
     return {
         "stages": stages,
         "result": stages[-1]["result"],
-        "model": WORKER_MODEL,
-        "provider": "Cloudflare Workers AI",
+        "model": stages[-1]["model"],
+        "provider": ", ".join(dict.fromkeys(stage["provider"] for stage in stages)),
+        "providers_used": list(dict.fromkeys(stage["provider"] for stage in stages)),
         "free": True,
         "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None,
     }

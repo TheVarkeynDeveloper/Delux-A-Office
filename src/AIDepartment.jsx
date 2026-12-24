@@ -53,6 +53,20 @@ const TEMPLATES = [
 
 
 
+function formatDepartmentApiError(detail) {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    return detail.map(item => {
+      const location = Array.isArray(item?.loc)
+        ? item.loc.filter(part => part !== "body").join(".")
+        : "";
+      const message = item?.msg || "İstek doğrulama hatası";
+      return (location ? location + ": " : "") + message;
+    }).join(" · ");
+  }
+  return "Sunucu isteği doğrulayamadı. Görev metnini ve seçili uzmanı kontrol et.";
+}
+
 function parseDepartmentSseBlock(block) {
   const data = block.split("\n")
     .filter(line => line.startsWith("data:"))
@@ -234,14 +248,22 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(typeof data.detail === "string" ? data.detail : "Görev çalıştırılamadı (" + response.status + ").");
+        const error = new Error(formatDepartmentApiError(data.detail) || "Görev çalıştırılamadı (" + response.status + ").");
+        error.status = response.status;
+        throw error;
       }
       let streamError = "";
+      let streamErrorStatus = 0;
       let receivedResult = null;
       let streamDone = false;
       await readDepartmentEventStream(response, eventData => {
         if (eventData.type === "meta") {
-          setConnection(current => ({ ...(current || {}), model: eventData.model, provider: eventData.provider }));
+          setConnection(current => ({
+            ...(current || {}),
+            model: eventData.model,
+            provider: eventData.provider,
+            providers: eventData.providers || current?.providers,
+          }));
         } else if (eventData.type === "stage") {
           if (eventData.status === "complete") {
             setConnection(current => ({
@@ -249,7 +271,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
               configured: true,
               inference: true,
               model: eventData.model || current?.model,
-              provider: "Cloudflare Workers AI",
+              provider: eventData.provider || current?.provider,
               message: "Gerçek model yanıtı alındı."
             }));
           } else if (eventData.status === "failed") {
@@ -279,11 +301,16 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
           setResult(eventData);
         } else if (eventData.type === "error") {
           streamError = eventData.message || "AI görev akışı başarısız oldu.";
+          streamErrorStatus = Number(eventData.status) || 0;
         } else if (eventData.type === "done") {
           streamDone = true;
         }
       });
-      if (streamError) throw new Error(streamError);
+      if (streamError) {
+        const error = new Error(streamError);
+        error.status = streamErrorStatus;
+        throw error;
+      }
       if (!streamDone) throw new Error("AI görev akışı tamamlanmadan bağlantı kesildi.");
       if (!receivedResult?.result) throw new Error("AI son aşamadan yanıt döndürmedi.");
       setResult(receivedResult);
@@ -299,12 +326,14 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
         const message = e.message || "Bağlantı kurulamadı.";
         setError(message);
         setRunStatus("error");
-        setConnection(current => ({
-          ...(current || {}),
-          configured: false,
-          inference: false,
-          message
-        }));
+        if (!e.status || e.status >= 500) {
+          setConnection(current => ({
+            ...(current || {}),
+            configured: false,
+            inference: false,
+            message
+          }));
+        }
       }
       setActiveBot("");
     } finally {
@@ -378,7 +407,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
         <div className="ai-task-layout">
           <div className="ai-task-compose">
             <label htmlFor="ai-task-input">GÖREV TANIMI</label>
-            <textarea id="ai-task-input" value={task} onChange={(event) => {
+            <textarea id="ai-task-input" maxLength={18000} value={task} onChange={(event) => {
               setTask(event.target.value);
               setPrepared(false);
               if (!busy) {
@@ -391,10 +420,10 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
             }} placeholder="Örn. Delux sitesi için üyelerin kullanabileceği bir AI çalışma alanı tasarla..." />
             {assignedAgent && <div className="ai-assigned-agent"><span><Bot size={13}/> SEÇİLİ UZMAN</span><b>{assignedAgent.name}</b><button type="button" onClick={() => setAssignedAgent(null)} aria-label="Uzman seçimini kaldır"><X size={13}/></button></div>}
             <div className="ai-task-compose-foot">
-              <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır.</span>
+              <span><ShieldCheck size={14} /> Görev sunucuda üç aşamada çalışır. <small>{task.length.toLocaleString("tr-TR")} / 18.000</small></span>
               {busy
                 ? <button type="button" className="ai-task-stop" onClick={stopTask}><X size={14}/> GÖREVİ DURDUR</button>
-                : <button type="button" disabled={!task.trim()} onClick={prepareDraft}>GÖREVİ ÇALIŞTIR <ArrowRight size={15} /></button>}
+                : <button type="button" disabled={task.trim().length < 3} onClick={prepareDraft}>GÖREVİ ÇALIŞTIR <ArrowRight size={15} /></button>}
             </div>
             {error && <div className="ai-task-prepared" role="alert">{error}</div>}
           </div>
@@ -511,13 +540,17 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
 
         <div className="ai-system-card ai-model-card">
           <div className="ai-section-heading compact"><div><span>04 / SPECIALIST ROUTER</span><h2>Uzman profili yönlendirme</h2></div><Cpu size={20} /></div>
-          <p>Tek Workers AI modeli, seçtiğin uzman profilinin görev talimatlarıyla çalışır. Ayrı ayrı eğitilmiş 20 model değildir.</p>
+          <p>Görev yönlendiricisi önce Cloudflare Workers AI modelini dener; yapılandırılmış ücretsiz yedek API'lere yalnızca gerektiğinde geçer. 20 uzman profili ayrı eğitilmiş modeller değil, görev talimatlarıdır.</p>
           <div className="ai-model-list">
-            <div><span className="ai-model-icon code"><Code2 size={16} /></span><span><b>Yazılım profilleri</b><small>Python, frontend, backend ve web</small></span><em>PROFİL</em></div>
-            <div><span className="ai-model-icon research"><Search size={16} /></span><span><b>Araştırma profilleri</b><small>Araştırma ve kaynak doğrulama</small></span><em>PROFİL</em></div>
-            <div><span className="ai-model-icon fast"><Gauge size={16} /></span><span><b>Ürün ve kalite profilleri</b><small>Planlama, tasarım ve test</small></span><em>PROFİL</em></div>
+            {(connection?.providers || [{ id: "cloudflare", name: "Cloudflare Workers AI", configured: true }, { id: "groq", name: "Groq", configured: false }, { id: "gemini", name: "Google Gemini", configured: false }, { id: "openrouter", name: "OpenRouter", configured: false }]).map(provider => (
+              <div key={provider.id}>
+                <span className="ai-model-icon fast"><Cpu size={16} /></span>
+                <span><b>{provider.name}</b><small>{provider.configured ? "Sunucu tarafında yapılandırıldı" : "API anahtarı bekleniyor"}</small></span>
+                <em>{provider.configured ? "ETKİN" : "PASİF"}</em>
+              </div>
+            ))}
           </div>
-          <div className="ai-model-note"><Zap size={14} /> Tek model kullanılır; ücretli sağlayıcıya otomatik geçiş yapılmaz.</div>
+          <div className="ai-model-note"><Zap size={14} /> API anahtarları yalnızca Render sunucusunda tutulur; tarayıcıya gönderilmez. Ücretsiz katmanların kota sınırları olabilir.</div>
         </div>
       </section>
 

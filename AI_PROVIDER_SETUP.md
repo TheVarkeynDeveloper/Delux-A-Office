@@ -1,41 +1,53 @@
-# DELUX AI ve DELUX VIP AI — Ücretsiz Workers AI
+# DELUX AI Departmanı — Çoklu sağlayıcı yapısı
 
-Delux AI, Delux VIP AI ve AI Departmanı aynı sunucu tarafı Cloudflare Workers AI motorunu kullanır. Tarayıcıya model indirilmez; kullanıcının ekran kartı veya WebGPU desteği gerekmez.
+Delux AI Departmanı, tek bir sağlayıcıya bağımlı kalmamak için sunucu tarafında çoklu sağlayıcı yönlendirmesi kullanır.
 
-## Gerçek çalışma akışı
+## Çalışma sırası
 
 1. Kullanıcı Delux hesabıyla oturum açar.
-2. Ön yüz, deluxhacktools-api FastAPI servisine oturum çereziyle istek gönderir.
-3. API, oturum çerezini mevcut delux-game-ai Worker'ına iletir.
-4. Worker oturumu /api/v1/auth/me üzerinden doğrular ve env.AI bağlamasıyla @cf/zai-org/glm-4.7-flash modelini çağırır.
-5. AI sohbetinde Yönetici AI, Uzman AI ve Kalite AI rolleri üç ayrı model çağrısıyla sırayla çalışır. AI Departmanı görevleri de aynı üç aşamalı akışı kullanır.
+2. Delux FastAPI servisi oturum çerezini doğrular.
+3. Görev önce mevcut Cloudflare Workers AI geçidine gönderilir.
+4. Ana geçit geçici olarak yanıt vermezse ve ilgili gizli anahtar sunucuda tanımlıysa sırasıyla Groq, Google Gemini ve OpenRouter denenir.
+5. Yönetici AI görevi planlar, uzman AI çözüm üretir, Kalite AI sonucu gözden geçirir. Bu üç aşama gerçek model çağrısıdır; üç ayrı eğitilmiş model oldukları iddia edilmez.
+6. Canlı SSE olayları her aşamanın adını, durumunu, gerçek sağlayıcısını ve modelini arayüze iletir.
 
-Bu üç bot ayrı eğitilmiş modeller değildir; aynı gerçek Workers AI modelini farklı uzman talimatlarıyla çağıran üç ayrı görev aşamasıdır. Kullanıcı arayüzü her aşamanın başladığını ve tamamlandığını sunucudan gelen SSE olaylarıyla gösterir. Model sağlayıcısı bu dağıtımda tek tek token akışı sunmadığından yanıt metni aşamalar tamamlandıktan sonra görünür; aktif bot ve aşama durumları ise canlı güncellenir.
+## İsteğe bağlı sağlayıcılar
 
-## Sunucu yapılandırması
+| Sağlayıcı | Sunucu anahtarı | Varsayılan model |
+| --- | --- | --- |
+| Cloudflare Workers AI | Mevcut Worker yapılandırması | `@cf/zai-org/glm-4.7-flash` |
+| Groq | `GROQ_API_KEY` | `openai/gpt-oss-20b` |
+| Google Gemini | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` |
+| OpenRouter | `OPENROUTER_API_KEY` | `openrouter/free` |
 
-Bu akış için DELUX_AI_API_KEY veya OpenRouter hesabı gerekmez. Cloudflare Worker zaten bağlı AI kaynağını kullanır. Render API servisinde mevcut Delux oturum/veritabanı yapılandırması korunmalıdır. Worker, kullanıcının oturumunu doğrulamadan model çağrısı yapmaz.
+Groq, Gemini ve OpenRouter anahtarları isteğe bağlıdır. Anahtar eklenmediğinde sistem mevcut Cloudflare geçidiyle çalışmaya devam eder. Anahtar eklenirse Render servisinin Environment bölümünde sunucu taraflı secret olarak saklanmalıdır. API anahtarlarını GitHub'a, ön yüz koduna, sohbet alanına veya herkese açık loglara ekleme.
 
-Worker sağlık yanıtı model adını ve bu kodda bildirilen günlük ücretsiz neuron tahsisini döndürür. Ücretsiz kullanım günlük tahsis, hız sınırları ve Cloudflare hesap/ürün koşullarına bağlıdır; sınırsız veya kesintisiz hizmet garantisi değildir.
+Model adı gerektiğinde aşağıdaki sunucu ortam değişkenleriyle değiştirilebilir: `GROQ_MODEL`, `GEMINI_MODEL`, `OPENROUTER_MODEL`. Anahtar yoksa o sağlayıcıya istek gönderilmez. Hatalı kimlik doğrulama, kota aşımı veya sağlayıcı kesintisi otomatik olarak başarı sayılmaz; diğer yapılandırılmış sağlayıcılar denenir ve hiçbiri çalışmazsa görev başarısız olarak raporlanır.
 
-## Kullanım ve gizlilik
+## Ücretsiz kullanım sınırları
 
-- Delux hesabında açık oturum ve internet bağlantısı gerekir.
-- Sohbet geçmişi bu asistan uç noktası tarafından veritabanına kaydedilmez.
-- Yanıt üretmek için mesaj içeriği Delux API üzerinden Cloudflare Workers AI servisine iletilir.
-- Parola, oturum çerezi, API anahtarı veya başka gizli bilgi sohbet alanına yazılmamalıdır.
-- Kullanıcı kodu çalıştırılmaz. Kod incelemesinde çalıştırılmadığı açıkça belirtilir.
-- Zararlı yazılım, kimlik bilgisi hırsızlığı, izinsiz erişim, saldırı, güvenlik önlemlerini aşma veya zarar verme istekleri engellenir.
-- Canlı web araması bu sürümde yoktur. VIP profili daha ayrıntılı görev ve çıktı yönergesi kullanır; ayrı bir model veya sınırsız hizmet değildir.
+Bu kod hiçbir ücretli plana otomatik geçmez ve ödeme başlatmaz. Ücretsiz katmanların model erişimi, kota, hız sınırı ve hesap uygunluğu sağlayıcıya göre değişir; kesintisiz veya sınırsız ücretsiz kullanım garantisi yoktur. Özellikle OpenRouter ücretsiz model çağrıları günlük ve dakikalık sınırlara tabidir; Groq sınırları model ve hesaba göre değişir. Gemini erişimi de proje/model uygunluğu ve kota şartlarına bağlıdır.
 
-## Uç noktalar
+## 422 ve görev boyutu
 
-- GET /api/v1/assistant/status: Workers AI sağlık ve model bilgisi.
-- POST /api/v1/assistant/chat: standart/VIP sohbeti; üç gerçek model aşamasını SSE ile bildirir.
-- GET /api/v1/assistant/department-status: AI Departmanı model sağlık durumu.
-- POST /api/v1/assistant/department-task/stream: üç uzman aşamasını canlı durum olaylarıyla çalıştırır.
-- POST /api/v1/assistant/department-task: eski istemciler için JSON yanıtlı uyumluluk uç noktası.
+AI Departmanı görev alanı en fazla 18.000 karakter kabul eder. Sayaç sınırın aşılmasını ön yüzde gösterir; sunucu aynı sınırı ayrıca doğrular. API doğrulama hataları artık alan adı ve açıklamasıyla gösterilir. Geçersiz görev girdisi, model sağlayıcısı çevrimdışıymış gibi işaretlenmez.
 
-## Dağıtım
+## Gizlilik ve güvenlik
 
-Ön yüz ve API hfm-foundation dalından Render'a otomatik dağıtılır. delux-game-ai Worker'ı Cloudflare'da barındırılır. Worker değişikliklerinde AI binding, compatibility_date ve observability ayarları korunmalıdır.
+- API anahtarları yalnızca Render ortam değişkenlerinde tutulur; tarayıcıya gönderilmez.
+- Kullanıcı oturumu doğrulanmadan model çağrısı yapılmaz.
+- Görev sohbet geçmişi bu iş akışında veritabanına kaydedilmez.
+- Kullanıcı kodu çalıştırılmaz. Çalıştırılmamış testler başarılı diye sunulmaz.
+- Sistem zararlı yazılım, kimlik bilgisi hırsızlığı, izinsiz erişim, hizmet engelleme saldırıları, güvenlik önlemlerini aşma veya zarar verme isteklerinde yardımcı olmaz.
+- Harici işlem, deploy veya test yapıldığına dair iddia ancak gerçek araç sonucu varsa gösterilir.
+
+## API uç noktaları
+
+- `GET /api/v1/assistant/department-status`: gerçek model yanıtını test eder ve sağlayıcı yapılandırma durumlarını döndürür.
+- `POST /api/v1/assistant/department-task/stream`: üç aşamalı canlı görev akışı.
+- `POST /api/v1/assistant/department-task`: JSON yanıtlı uyumluluk uç noktası.
+- `POST /api/v1/assistant/chat`: mevcut standart/VIP sohbeti.
+
+## Dağıtım notu
+
+Render API ve statik site `hfm-foundation` dalını izler ve otomatik dağıtım açıktır. Bu değişiklikler API ve ön yüzü günceller; mevcut hesap veritabanı veya diğer modül ayarlarını değiştirmez.

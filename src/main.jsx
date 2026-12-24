@@ -269,6 +269,10 @@ function App() {
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
+    if (authState === "restoring") {
+      setToast("Güvenli oturum kontrolü sürüyor. Giriş seçenekleri birazdan etkinleşecek.");
+      return;
+    }
     setAccessType(entry);
     setPortal("transition");
     window.setTimeout(() => setPortal("login"), 820);
@@ -280,15 +284,21 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authState === "restoring") {
-      const timer = window.setInterval(() => {
-        setBootProgress(current => current >= 88 ? 88 : Math.min(88, current + Math.max(1, Math.ceil((88 - current) * 0.18))));
-      }, 200);
-      return () => window.clearInterval(timer);
-    }
-    setBootProgress(100);
-    const revealTimer = window.setTimeout(() => setBootReveal(true), 180);
-    return () => window.clearTimeout(revealTimer);
+    const progressTimer = window.setInterval(() => {
+      setBootProgress(current => Math.min(100, current + 14));
+    }, 90);
+    const revealTimer = window.setTimeout(() => {
+      setBootProgress(100);
+      setBootReveal(true);
+    }, 720);
+    return () => {
+      window.clearInterval(progressTimer);
+      window.clearTimeout(revealTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (authState !== "restoring") setBootProgress(100);
   }, [authState]);
 
   useEffect(() => {
@@ -311,6 +321,9 @@ function App() {
             signal: controller.signal
           });
           const data = await response.json().catch(() => ({}));
+          if (response.ok || response.status === 401 || response.status === 403) {
+            if (alive) setApiState("online");
+          }
           if (response.ok && data?.authenticated && data?.user) {
             if (alive) {
               setUser(data.user);
@@ -377,7 +390,9 @@ function App() {
         if (alive) retryTimer = window.setTimeout(checkApi, failedChecks ? 10000 : 30000);
       }
     };
-    void checkApi();
+    // The session check already wakes the API on first visit; avoid a duplicate
+    // cold-start request during the initial page load.
+    retryTimer = window.setTimeout(checkApi, 30000);
     return () => {
       alive = false;
       window.clearTimeout(retryTimer);
@@ -432,9 +447,7 @@ function App() {
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
-    ["delux-ai", "DELUX AI", Bot],
     ["ai-department", "AI DEPARTMANI", Cpu],
-    ["delux-vip-ai", "DELUX VIP AI", Crown],
     ["telegram-bots", "TG BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
     ["mc-server", "MC SERVER", Gamepad2],
@@ -468,6 +481,7 @@ function App() {
     return <><EntryGate
       screen={portal}
       access={accessType}
+      authPending={authState === "restoring"}
       onSelect={chooseAccess}
       onBack={() => { setPortal("welcome"); setAccessType(null); }}
       onAuthenticated={(signedInUser) => { setUser(signedInUser); setPortal("open"); setAuthState("authenticated"); }}
@@ -1169,7 +1183,7 @@ function BootScreen({ progress, authState, apiState }) {
   </main>;
 }
 
-function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
+function EntryGate({ screen, access, authPending = false, onSelect, onBack, onAuthenticated }) {
   const [clock, setClock] = useState(() => new Date());
   const [sitePing, setSitePing] = useState(null);
   const [mode, setMode] = useState("login");
@@ -1347,7 +1361,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
           const active = access?.id === option.id;
           return <button key={option.id}
             className={"entry-option accent-" + option.accent + (active ? " entry-option-selected" : "") + (screen === "transition" && !active ? " entry-option-dimmed" : "")}
-            onClick={() => onSelect(option)} disabled={screen !== "welcome"}
+            onClick={() => onSelect(option)} disabled={screen !== "welcome" || authPending}
             style={{"--entry-delay": (index * 90) + "ms"}}>
             <span className="entry-card-orbit entry-card-orbit-one"/><span className="entry-card-orbit entry-card-orbit-two"/>
             <div className="entry-option-top"><span className="entry-option-index">0{index+1}</span><span className="entry-option-label">{option.label}</span></div>
@@ -1358,7 +1372,7 @@ function EntryGate({ screen, access, onSelect, onBack, onAuthenticated }) {
           </button>;
         })}
       </div>
-      <div className="entry-footer-note"><LockKeyhole size={14}/> ŞİFRELİ ERİŞİM ARAYÜZÜ <span/> FOUR ACCESS LEVELS <span/> DELUX CORE</div>
+      <div className="entry-footer-note"><LockKeyhole size={14}/> {authPending ? "GÜVENLİ OTURUM DOĞRULANIYOR" : "ŞİFRELİ ERİŞİM ARAYÜZÜ"} <span/> {authPending ? "GİRİŞ SEÇENEKLERİ HAZIRLANIYOR" : "FOUR ACCESS LEVELS"} <span/> DELUX CORE</div>
       {screen === "transition" && <div className="entry-transition-label"><span className="entry-loading-orb"/><b>{chosen.title}</b><small>ERİŞİM EKRANI HAZIRLANIYOR</small></div>}
     </section> : <section className="entry-login-wrap">
       <button className="entry-back" onClick={onBack}><ArrowLeft size={16}/> ERİŞİM SEÇİMİNE DÖN</button>

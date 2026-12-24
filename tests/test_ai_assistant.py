@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from backend.ai_assistant import (
     AssistantChatRequest,
     _department_stage_context,
+    _department_ai_complete,
     _get_ai_status,
     AssistantMessage,
     AGENT_PROFILES,
@@ -84,6 +85,14 @@ class DepartmentTaskValidationTests(unittest.TestCase):
     def test_rejects_unknown_specialist_profile(self):
         with self.assertRaises(ValidationError):
             DepartmentTaskRequest(task="Bir görev hazırla.", agent_id="unknown-agent")
+
+    def test_accepts_longer_tasks_up_to_eighteen_thousand_characters(self):
+        request = DepartmentTaskRequest(task="x" * 12000)
+        self.assertEqual(len(request.task), 12000)
+
+    def test_rejects_tasks_over_eighteen_thousand_characters(self):
+        with self.assertRaises(ValidationError):
+            DepartmentTaskRequest(task="x" * 18001)
 
     def test_worker_uses_first_party_free_model_gateway(self):
         self.assertEqual(WORKER_MODEL, "@cf/zai-org/glm-4.7-flash")
@@ -188,8 +197,8 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
 
 
     async def test_chat_health_endpoint_requires_real_model_inference(self):
-        mock_inference = AsyncMock(return_value="DELUX_AI_READY")
-        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+        mock_inference = AsyncMock(return_value=("DELUX_AI_READY", "Cloudflare Workers AI", WORKER_MODEL))
+        with patch("backend.ai_assistant._department_ai_complete", new=mock_inference):
             result = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_ai")
             cached = await _get_ai_status("status-smoke-user", "opaque-test-session", "delux_vip_ai")
         self.assertTrue(result["configured"])
@@ -203,18 +212,18 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_chat_health_endpoint_preserves_worker_failure_detail(self):
         mock_inference = AsyncMock(side_effect=HTTPException(
-            status_code=502,
-            detail="Workers AI bağlantı zaman aşımına uğradı."
+            status_code=503,
+            detail="AI sağlayıcıları yanıt vermedi."
         ))
-        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+        with patch("backend.ai_assistant._department_ai_complete", new=mock_inference):
             result = await _get_ai_status("status-smoke-detail-user", "opaque-test-session")
         self.assertFalse(result["configured"])
         self.assertFalse(result["inference"])
         self.assertEqual(result["message"], "Workers AI bağlantı zaman aşımına uğradı.")
 
     async def test_chat_health_endpoint_does_not_report_ready_without_expected_inference(self):
-        mock_inference = AsyncMock(return_value="partial or unexpected output")
-        with patch("backend.ai_assistant._workers_ai_complete", new=mock_inference):
+        mock_inference = AsyncMock(return_value=("partial or unexpected output", "Cloudflare Workers AI", WORKER_MODEL))
+        with patch("backend.ai_assistant._department_ai_complete", new=mock_inference):
             result = await _get_ai_status("status-smoke-fail-user", "opaque-test-session")
         self.assertFalse(result["configured"])
         self.assertFalse(result["inference"])
@@ -248,6 +257,26 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
                 )
         self.assertEqual(error.exception.status_code, 502)
         self.assertIn("kesildi", error.exception.detail)
+
+    async def test_department_router_uses_groq_when_workers_ai_fails(self):
+        from unittest.mock import patch
+        fake_provider = AsyncMock(return_value="Groq yedek yanıtı")
+        worker_failure = AsyncMock(side_effect=HTTPException(
+            status_code=502, detail="Workers AI bağlantısı kurulamadı."
+        ))
+        with patch.dict("os.environ", {"GROQ_API_KEY": "test-groq-key"}, clear=False):
+            with patch("backend.ai_assistant._workers_ai_complete", new=worker_failure):
+                with patch("backend.ai_assistant._openai_compatible_complete", new=fake_provider):
+                    answer, provider, model = await _department_ai_complete(
+                        session_cookie="opaque-test-session",
+                        system_prompt="Güvenli test",
+                        user_content="Kısa test",
+                        max_tokens=300,
+                    )
+        self.assertEqual(answer, "Groq yedek yanıtı")
+        self.assertEqual(provider, "Groq")
+        self.assertEqual(model, "openai/gpt-oss-20b")
+        fake_provider.assert_awaited_once()
 
 
 if __name__ == "__main__":
