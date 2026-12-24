@@ -221,9 +221,11 @@ async def _wayback(
 ) -> tuple[list[dict], str]:
     params = [
         ("url", target_url),
+        ("matchType", "prefix"),
         ("output", "json"),
         ("fl", "timestamp,original,mimetype,statuscode,digest,length"),
         ("filter", "statuscode:200"),
+        ("filter", "mimetype:text/html"),
         ("from", since.strftime("%Y%m%d")),
         ("to", until.strftime("%Y%m%d")),
         ("collapse", "digest"),
@@ -291,7 +293,7 @@ def _commoncrawl_date(value: str | None) -> datetime | None:
 
 
 def select_commoncrawl_collections(
-    collections: list[dict], since: datetime, until: datetime, limit: int = 12
+    collections: list[dict], since: datetime, until: datetime, limit: int = 8
 ) -> list[dict]:
     """Choose indexes whose published crawl window intersects the requested period."""
     selected = []
@@ -321,12 +323,13 @@ async def _query_commoncrawl_collection(
     api = str(collection["cdx-api"])
     params = [
         ("url", target_url),
+        ("matchType", "prefix"),
         ("output", "json"),
         ("filter", "status:200"),
         ("filter", "mime:text/html"),
         ("from", since.strftime("%Y%m%d")),
         ("to", until.strftime("%Y%m%d")),
-        ("limit", str(MAX_RECORDS_PER_SOURCE)),
+        ("limit", "100"),
     ]
     _, lines = await _get_text(session, api, params)
     results = []
