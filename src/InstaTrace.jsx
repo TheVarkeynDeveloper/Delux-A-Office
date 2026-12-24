@@ -430,7 +430,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
           return <article className="it-result-card" key={item.id}>
             <div className="it-result-card-top"><span className="it-result-icon"><Icon size={17}/></span><small>0{index + 1}</small></div>
             <b>{item.title}</b><strong>{count}</strong><span className="it-result-description">{item.description}</span>
-            <span className="it-result-state"><i/> {item.id === "followers" || item.id === "following" ? (records.length ? (count ? "URL YAKALAMASI BULUNDU" : "URL YAKALAMASI YOK") : "TARAMA BEKLENİYOR") : records.length ? "KAYITLI METADATA" : "KAYIT BEKLENİYOR"}</span>
+            <span className="it-result-state"><i/> {item.id === "followers" || item.id === "following" ? (activeJobId && jobs.some(job => job.id === activeJobId && ["complete", "partial", "failed"].includes(job.status)) ? (count ? "URL YAKALAMASI BULUNDU" : "EŞLEŞEN YAKALAMA YOK") : activeJobId ? "TARAMA SÜRÜYOR" : "TARAMA BEKLENİYOR") : records.length ? "KAYITLI METADATA" : "KAYIT BEKLENİYOR"}</span>
           </article>;
         })}
       </div>
