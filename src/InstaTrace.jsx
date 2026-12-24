@@ -1,111 +1,207 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertCircle, ArrowUpRight, Camera, Check, CheckCircle2,
-  ChevronDown, Clock3, Database, Download, FileText, Fingerprint,
-  Globe2, Image, Instagram, Link2, ListChecks, LockKeyhole, Search,
-  ShieldCheck, SlidersHorizontal, Sparkles, Users, UserRound, UserPlus
+  ChevronDown, Clock3, Database, Download, FileText, Globe2, Image,
+  Instagram, Link2, ListChecks, LockKeyhole, Search, ShieldCheck,
+  SlidersHorizontal, Sparkles, Users, UserRound, UserPlus, Trash2
 } from "lucide-react";
 import "./insta-trace.css";
 
 const PERIODS = [
-  { id: "90", title: "0–90 GÜN", detail: "KISA SÜRER", tag: "HIZLI TARAMA" },
-  { id: "180", title: "0–180 GÜN", detail: "ORTA KAPSAM", tag: "GENİŞ ARŞİV" },
-  { id: "365", title: "0–365 GÜN", detail: "DAHA UZUN SÜREBİLİR", tag: "TAM DÖNEM" }
-];
-
-const RESULT_CARDS = [
-  { id: "followers", title: "TAKİPÇİ LİSTESİ", description: "Kaynağı bulunan tarihli listeler", icon: Users },
-  { id: "following", title: "TAKİP LİSTESİ", description: "Hesabın takip ettiği hesaplar", icon: UserPlus },
-  { id: "posts", title: "GÖNDERİLER", description: "Arşivlenmiş herkese açık gönderiler", icon: Image },
-  { id: "photos", title: "PROFİL FOTOĞRAFLARI", description: "Tarihli profil görüntüleri", icon: Camera },
-  { id: "profile", title: "PROFİL DEĞİŞİMLERİ", description: "Biyografi ve profil anlık görüntüleri", icon: Fingerprint },
-  { id: "timeline", title: "ZAMAN ÇİZELGESİ", description: "Kaynak ve tarih bazlı olaylar", icon: Clock3 }
+  { id: "90", title: "0–90 GÜN", detail: "SON 3 AY", tag: "KISA ARALIK" },
+  { id: "180", title: "0–180 GÜN", detail: "SON 6 AY", tag: "ORTA ARALIK" },
+  { id: "365", title: "0–365 GÜN", detail: "SON 12 AY", tag: "GENİŞ ARALIK" }
 ];
 
 const SOURCES = [
-  { name: "WAYBACK MACHINE", short: "WB", description: "Önceden kaydedilmiş web sayfaları", url: "https://web.archive.org/" },
-  { name: "ARQUIVO.PT", short: "AP", description: "Portekiz web arşivi", url: "https://arquivo.pt/" },
-  { name: "COMMON CRAWL", short: "CC", description: "Açık web tarama indeksleri", url: "https://index.commoncrawl.org/" },
-  { name: "HESAP VERİ DIŞA AKTARIMI", short: "OWN", description: "Hesap sahibinin sağladığı Instagram arşivi", url: "https://accountscenter.instagram.com/" }
+  { id: "wayback", name: "WAYBACK MACHINE", short: "WB", description: "Internet Archive CDX yakalama indeksi", url: "https://web.archive.org/" },
+  { id: "arquivo", name: "ARQUIVO.PT", short: "AP", description: "Arşivlenmiş URL sürüm geçmişi", url: "https://arquivo.pt/" },
+  { id: "commoncrawl", name: "COMMON CRAWL", short: "CC", description: "Açık web tarama indeksleri", url: "https://index.commoncrawl.org/" }
+];
+
+const RESULT_CARDS = [
+  { id: "all", title: "ARŞİV YAKALAMALARI", description: "Üç bağımsız arşiv indeksinden bulunan kayıtlar", icon: Database },
+  { id: "wayback", title: "WAYBACK KAYITLARI", description: "Internet Archive tarihli yakalamaları", icon: Clock3 },
+  { id: "arquivo", title: "ARQUIVO.PT KAYITLARI", description: "Arquivo.pt tarihçe kayıtları", icon: Globe2 },
+  { id: "commoncrawl", title: "COMMON CRAWL", description: "Açık web yakalama indeksi", icon: Search },
+  { id: "followers", title: "TAKİPÇİ GEÇMİŞİ", description: "Genel arşiv indeksleri bu listeyi sağlamaz", icon: Users },
+  { id: "following", title: "TAKİP GEÇMİŞİ", description: "Genel arşiv indeksleri bu listeyi sağlamaz", icon: UserPlus }
 ];
 
 function validTarget(mode, value) {
   const input = value.trim();
   if (mode === "username") return /^@?[A-Za-z0-9._]{1,30}$/.test(input);
-  return /^https?:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9._]{1,30}\/?(?:[?#].*)?$/i.test(input);
+  try {
+    const parsed = new URL(input);
+    return ["instagram.com", "www.instagram.com"].includes(parsed.hostname.toLowerCase())
+      && /^\/[A-Za-z0-9._]{1,30}\/?$/.test(parsed.pathname)
+      && !parsed.search && !parsed.hash;
+  } catch {
+    return false;
+  }
 }
 
 function Switch({ checked, onChange, label }) {
-  return <button
-    type="button"
-    className={"it-switch" + (checked ? " is-on" : "")}
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    onClick={() => onChange(!checked)}
-  ><span /></button>;
+  return <button type="button" className={"it-switch" + (checked ? " is-on" : "")}
+    role="switch" aria-checked={checked} aria-label={label}
+    onClick={() => onChange(!checked)}><span /></button>;
 }
 
-export default function InstaTrace({ user, notify }) {
+export default function InstaTrace({ user, notify, apiBase }) {
   const [inputMode, setInputMode] = useState("username");
   const [identity, setIdentity] = useState("");
   const [authorized, setAuthorized] = useState(false);
   const [periods, setPeriods] = useState({ "90": true, "180": false, "365": false });
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [options, setOptions] = useState({
-    archivedPages: true,
-    publicPosts: true,
-    ownerExport: false,
-    compareSnapshots: true,
-    includeProfileImages: true
-  });
   const [activeTab, setActiveTab] = useState("overview");
   const [formError, setFormError] = useState("");
+  const [jobs, setJobs] = useState([]);
+  const [records, setRecords] = useState([]);
+  const [sourceLogs, setSourceLogs] = useState([]);
+  const [activeJobId, setActiveJobId] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+  const [apiState, setApiState] = useState("connecting");
+  const [apiMessage, setApiMessage] = useState("API bağlantısı kontrol ediliyor.");
 
   const enabledPeriods = useMemo(() => PERIODS.filter(item => periods[item.id]), [periods]);
   const targetValid = validTarget(inputMode, identity);
   const activePeriodLabel = enabledPeriods.map(item => item.title).join(" · ") || "SEÇİLMEDİ";
+  const api = (apiBase || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 
-  const updateOption = (key, value) => setOptions(current => ({ ...current, [key]: value }));
+  const apiRequest = async (path, options = {}) => {
+    const response = await fetch(api + path, {
+      credentials: "include", cache: "no-store", ...options,
+      headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "INSTA TRACE API isteği başarısız.");
+    return data;
+  };
 
-  const preparePreview = () => {
-    if (!identity.trim()) {
-      setFormError("Kullanıcı adı veya Instagram profil URL'si zorunludur.");
-      return;
+  const loadWorkspace = async () => {
+    try {
+      const [sourceData, jobData] = await Promise.all([
+        apiRequest("/api/v1/insta-trace/sources"),
+        apiRequest("/api/v1/insta-trace/jobs")
+      ]);
+      setJobs(jobData.jobs || []);
+      setApiState("connected");
+      setApiMessage("Gerçek arşiv API'si ve veritabanı erişilebilir.");
+      if ((sourceData.sources || []).length !== 3) setApiMessage("API bağlı; kaynak yapılandırması kontrol edilmeli.");
+    } catch (error) {
+      setApiState("error");
+      setApiMessage(error.message || "API bağlantısı kurulamadı.");
     }
-    if (!targetValid) {
-      setFormError(inputMode === "username"
-        ? "Geçerli bir Instagram kullanıcı adı gir."
-        : "instagram.com alan adını içeren geçerli bir profil URL'si gir.");
-      return;
-    }
-    if (!authorized) {
-      setFormError("Devam etmek için hesap sahibi olduğunu veya açık izin aldığını onayla.");
-      return;
-    }
-    if (!enabledPeriods.length) {
-      setFormError("En az bir tarih aralığını etkinleştir.");
-      return;
-    }
+  };
+
+  useEffect(() => { loadWorkspace(); }, [api]);
+
+  const startScan = async () => {
+    if (!identity.trim()) return setFormError("Kullanıcı adı veya profil URL'si zorunludur.");
+    if (!targetValid) return setFormError("Geçerli bir Instagram kullanıcı adı veya tek profil URL'si gir.");
+    if (!authorized) return setFormError("Devam etmek için hesap sahibi olduğunu veya açık izin aldığını onayla.");
+    if (!enabledPeriods.length) return setFormError("En az bir tarih aralığı seç.");
+    if (apiState !== "connected") return setFormError("API bağlantısı hazır değil. Giriş durumunu ve API sağlığını kontrol et.");
+
     setFormError("");
-    notify?.("Arayüz yapılandırması tamamlandı. Gerçek tarama motoru bu aşamada henüz bağlı değil.");
+    setScanBusy(true);
+    setRecords([]);
+    setSourceLogs([]);
+    try {
+      const days = Math.max(...enabledPeriods.map(item => Number(item.id)));
+      const result = await apiRequest("/api/v1/insta-trace/scans", {
+        method: "POST",
+        body: JSON.stringify({ target: identity.trim(), days, authorized: true })
+      });
+      setActiveJobId(result.job.id);
+      setRecords(result.records || []);
+      setSourceLogs(result.source_logs || []);
+      setJobs(current => [result.job, ...current.filter(job => job.id !== result.job.id)].slice(0, 40));
+      setApiMessage(result.notice || "Arşiv sorgusu tamamlandı.");
+      notify?.((result.records || []).length + " gerçek arşiv kaydı veritabanına yazıldı.");
+    } catch (error) {
+      setFormError(error.message || "Arşiv taraması tamamlanamadı.");
+      setApiMessage(error.message || "Arşiv sorgusu başarısız.");
+    } finally {
+      setScanBusy(false);
+    }
   };
 
-  const togglePeriod = id => {
-    setPeriods(current => ({ ...current, [id]: !current[id] }));
+  const openSavedJob = async jobId => {
+    try {
+      const result = await apiRequest("/api/v1/insta-trace/jobs/" + jobId);
+      setActiveJobId(jobId);
+      setRecords(result.records || []);
+      setSourceLogs(result.source_logs || []);
+      setIdentity(result.job.target_username || "");
+      setInputMode("username");
+      setActiveTab("overview");
+      notify?.("Kaydedilmiş arşiv işi veritabanından yüklendi.");
+    } catch (error) {
+      setFormError(error.message);
+    }
   };
 
-  const noDataMessage = activeTab === "overview"
-    ? "Henüz sonuç yok. Bu sürüm arayüz aşamasındadır; veri kaynakları ve tarama motoru henüz bağlanmadı."
-    : "Bu bölümde henüz doğrulanmış kayıt bulunmuyor. Yalnızca kaynakta gerçekten mevcut olan veriler gösterilecek.";
+  const deleteSavedJob = async (event, jobId) => {
+    event.stopPropagation();
+    try {
+      await apiRequest("/api/v1/insta-trace/jobs/" + jobId, { method: "DELETE" });
+      setJobs(current => current.filter(job => job.id !== jobId));
+      if (activeJobId === jobId) {
+        setActiveJobId("");
+        setRecords([]);
+        setSourceLogs([]);
+      }
+      notify?.("Arşiv işi ve ona bağlı kayıtlar silindi.");
+    } catch (error) {
+      setFormError(error.message);
+    }
+  };
 
+  const downloadExport = async kind => {
+    if (!activeJobId) return;
+    try {
+      const response = await fetch(api + "/api/v1/insta-trace/jobs/" + activeJobId + "/export." + kind, {
+        credentials: "include", cache: "no-store"
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Dışa aktarma başarısız.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "insta-trace-" + (identity.trim().replace(/^@/, "") || "archive") + "." + kind;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      setFormError(error.message);
+    }
+  };
+
+  const togglePeriod = id => setPeriods(current => ({ ...current, [id]: !current[id] }));
+  const logFor = id => sourceLogs.find(log => log.source_id === id);
+  const followerTab = activeTab === "followers" || activeTab === "following";
+  const visibleRecords = followerTab ? [] : records.filter(row => {
+    if (activeTab === "wayback" || activeTab === "arquivo" || activeTab === "commoncrawl") return row.source_id === activeTab;
+    return true;
+  });
   const renderTabs = [
     ["overview", "GENEL BAKIŞ"],
-    ["followers", "TAKİPÇİLER"],
-    ["following", "TAKİP"],
-    ["posts", "GÖNDERİLER"],
-    ["profile", "PROFİL / TARİHÇE"]
+    ["wayback", "WAYBACK"],
+    ["arquivo", "ARQUIVO.PT"],
+    ["commoncrawl", "COMMON CRAWL"],
+    ["followers", "TAKİPÇİ GEÇMİŞİ"],
+    ["following", "TAKİP GEÇMİŞİ"]
   ];
+  const noDataMessage = followerTab
+    ? "Wayback, Arquivo.pt ve Common Crawl tarihsel takipçi/takip edilen listeleri sunmaz. Bu alanlar tahminle doldurulmaz."
+    : records.length
+      ? "Bulunan yakalamalar kaynak, tarih ve arşiv bağlantısıyla listeleniyor."
+      : "Seçilen tarih aralığında eşleşen arşiv kaydı bulunamadı. Bu, profilin geçmişte hiç içeriği olmadığı anlamına gelmez.";
 
   return <section className="insta-trace-page">
     <div className="it-ambient it-ambient-a" />
@@ -122,26 +218,25 @@ export default function InstaTrace({ user, notify }) {
       </div>
       <div className="it-header-status">
         <span className="it-status-dot" />
-        <div><b>ARAYÜZ HAZIR</b><small>API / TARAMA MOTORU BEKLİYOR</small></div>
+        <div><b>{apiState === "connected" ? "ARŞİV API BAĞLI" : apiState === "error" ? "API BAĞLANTI HATASI" : "API BAĞLANIYOR"}</b><small>{apiMessage}</small></div>
       </div>
     </header>
 
     <section className="it-hero">
       <div className="it-hero-copy">
         <div className="it-kicker"><Sparkles size={13} /> PROFILE HISTORY & ARCHIVE CONSOLE</div>
-        <h2>Bir profilin <em>zaman içindeki</em><br />izlerini tek panelde incele.</h2>
-        <p>Kullanıcı adı veya profil URL'si ile arşiv kapsamını hazırla. Yalnızca erişilebilir, tarihli ve kaynağı doğrulanabilen kayıtlar raporlanır.</p>
+        <h2>Gerçek arşivleri <em>tek yerde</em><br />ara, karşılaştır ve kaydet.</h2>
+        <p>Üç herkese açık web arşivinin tarihsel yakalama indekslerini sorgular. Sonuç yoksa sahte kayıt üretmez; bulunan her kayıt kaynağı ve UTC tarihiyle saklanır.</p>
         <div className="it-hero-pills">
           <span><ShieldCheck size={13} /> İZİNLİ KULLANIM</span>
-          <span><Database size={13} /> KAYNAK ODAKLI</span>
-          <span><Clock3 size={13} /> TARİHSEL KAYIT</span>
+          <span><Database size={13} /> KALICI KAYIT</span>
+          <span><Clock3 size={13} /> TARİHSEL METADATA</span>
         </div>
       </div>
       <div className="it-hero-art" aria-hidden="true">
-        <div className="it-orbit it-orbit-one" />
-        <div className="it-orbit it-orbit-two" />
+        <div className="it-orbit it-orbit-one" /><div className="it-orbit it-orbit-two" />
         <div className="it-hero-core"><Instagram size={42} /><span /></div>
-        <div className="it-art-label it-art-label-top">ARCHIVE / 01</div>
+        <div className="it-art-label it-art-label-top">ARCHIVE / 03</div>
         <div className="it-art-label it-art-label-bottom">TRACE SYSTEM</div>
       </div>
     </section>
@@ -152,182 +247,151 @@ export default function InstaTrace({ user, notify }) {
           <div><span className="it-section-index">01 / TARGET</span><h3>HEDEF HESAP</h3></div>
           <span className="it-required"><i /> ZORUNLU</span>
         </div>
-
         <div className="it-input-mode" role="group" aria-label="Giriş türü">
-          <button type="button" className={inputMode === "username" ? "active" : ""} onClick={() => { setInputMode("username"); setFormError(""); }}>
-            <UserRound size={15} /> KULLANICI ADI
-          </button>
-          <button type="button" className={inputMode === "url" ? "active" : ""} onClick={() => { setInputMode("url"); setFormError(""); }}>
-            <Link2 size={15} /> PROFİL URL'Sİ
-          </button>
+          <button type="button" className={inputMode === "username" ? "active" : ""} onClick={() => {setInputMode("username");setFormError("");}}><UserRound size={15}/> KULLANICI ADI</button>
+          <button type="button" className={inputMode === "url" ? "active" : ""} onClick={() => {setInputMode("url");setFormError("");}}><Link2 size={15}/> PROFİL URL'Sİ</button>
         </div>
-
         <label className="it-field-label" htmlFor="it-target">{inputMode === "username" ? "INSTAGRAM KULLANICI ADI" : "INSTAGRAM PROFİL BAĞLANTISI"} <b>*</b></label>
         <div className={"it-target-input" + (identity && !targetValid ? " has-error" : "")}>
-          {inputMode === "username" ? <Instagram size={18} /> : <Globe2 size={18} />}
-          <input
-            id="it-target"
-            type="text"
-            value={identity}
-            onChange={event => { setIdentity(event.target.value); setFormError(""); }}
+          {inputMode === "username" ? <Instagram size={18}/> : <Globe2 size={18}/>}
+          <input id="it-target" value={identity} onChange={event => {setIdentity(event.target.value);setFormError("");}}
             placeholder={inputMode === "username" ? "@kullaniciadi" : "https://www.instagram.com/kullanici/"}
-            autoComplete="off"
-            spellCheck="false"
-            maxLength={inputMode === "username" ? 31 : 180}
-            aria-invalid={Boolean(identity && !targetValid)}
-          />
-          {identity && targetValid && <CheckCircle2 size={17} className="it-valid-icon" />}
+            autoComplete="off" spellCheck="false" maxLength={inputMode === "username" ? 31 : 220}/>
+          {identity && targetValid && <CheckCircle2 size={17} className="it-valid-icon"/>}
         </div>
-        <div className="it-input-hint">
-          <span>{targetValid && identity ? "GİRİŞ BİÇİMİ GEÇERLİ" : "Kullanıcı adı veya tam profil bağlantısı gir."}</span>
-          <small>{inputMode === "username" ? "Örn. @ornekhesap" : "Yalnızca instagram.com profil URL'si"}</small>
-        </div>
+        <div className="it-input-hint"><span>{identity && targetValid ? "GİRİŞ BİÇİMİ GEÇERLİ" : "Kullanıcı adı veya tek profil URL'si gir."}</span><small>Yalnızca tek Instagram profil sayfası</small></div>
 
         <label className="it-consent">
-          <input type="checkbox" checked={authorized} onChange={event => { setAuthorized(event.target.checked); setFormError(""); }} />
-          <span className="it-consent-box"><Check size={13} /></span>
+          <input type="checkbox" checked={authorized} onChange={event => {setAuthorized(event.target.checked);setFormError("");}}/>
+          <span className="it-consent-box"><Check size={13}/></span>
           <span><b>Yetki onayı</b><small>Bu hesap bana aittir veya hesap sahibinden bu inceleme için açık izin aldım.</small></span>
         </label>
-
-        <div className="it-divider" />
+        <div className="it-divider"/>
         <div className="it-panel-heading it-period-heading">
           <div><span className="it-section-index">02 / TIME RANGE</span><h3>TARAMA ARALIĞI</h3></div>
           <span className="it-optional">İSTEĞE BAĞLI</span>
         </div>
-        <p className="it-muted-copy">İstediğin tarih pencerelerini aç. Birden fazlasını seçebilirsin.</p>
+        <p className="it-muted-copy">Bir veya daha fazla pencere seç. En geniş seçilen tarih aralığı sorgulanır.</p>
         <div className="it-period-list">
-          {PERIODS.map(item => (
-            <div className={"it-period-row" + (periods[item.id] ? " selected" : "")} key={item.id}>
-              <div className="it-period-main">
-                <span className="it-period-icon"><Clock3 size={16} /></span>
-                <span className="it-period-text"><b>{item.title}</b><small>{item.detail}</small></span>
-                <span className="it-period-tag">{item.tag}</span>
-              </div>
-              <Switch checked={Boolean(periods[item.id])} onChange={() => togglePeriod(item.id)} label={item.title + " aralığını aç veya kapat"} />
-            </div>
-          ))}
+          {PERIODS.map(item => <div className={"it-period-row" + (periods[item.id] ? " selected" : "")} key={item.id}>
+            <div className="it-period-main"><span className="it-period-icon"><Clock3 size={16}/></span><span className="it-period-text"><b>{item.title}</b><small>{item.detail}</small></span><span className="it-period-tag">{item.tag}</span></div>
+            <Switch checked={Boolean(periods[item.id])} onChange={() => togglePeriod(item.id)} label={item.title + " aralığı"}/>
+          </div>)}
         </div>
-
         <button type="button" className="it-advanced-toggle" onClick={() => setAdvancedOpen(value => !value)} aria-expanded={advancedOpen}>
-          <span><SlidersHorizontal size={15} /> GELİŞMİŞ SEÇENEKLER</span><ChevronDown size={16} className={advancedOpen ? "rotated" : ""}/>
+          <span><SlidersHorizontal size={15}/> KAYNAK VE KAPSAM BİLGİSİ</span><ChevronDown size={16} className={advancedOpen ? "rotated" : ""}/>
         </button>
         {advancedOpen && <div className="it-advanced-options">
-          {[
-            ["archivedPages", "Arşivlenmiş sayfaları tara", "Web arşivlerinde bulunan kayıtları kontrol et."],
-            ["publicPosts", "Arşivlenmiş herkese açık gönderiler", "Yalnızca arşivlenmiş ve erişilebilir sayfa kayıtları."],
-            ["ownerExport", "Hesap sahibi veri dışa aktarımı", "Kendi hesabından alınmış veri ZIP dosyası daha sonra eklenebilir."],
-            ["compareSnapshots", "Tarihsel görüntüleri karşılaştır", "Yalnızca iki veya daha fazla doğrulanabilir kayıt varsa."],
-            ["includeProfileImages", "Profil fotoğrafı anlık görüntüleri", "Arşivde gerçekten bulunan görsellerle sınırlıdır."]
-          ].map(([key, title, detail]) => (
-            <label className="it-option-row" key={key}>
-              <input type="checkbox" checked={options[key]} onChange={event => updateOption(key, event.target.checked)} />
-              <span><b>{title}</b><small>{detail}</small></span>
-            </label>
-          ))}
+          <div className="it-option-row"><CheckCircle2 size={16}/><span><b>Yalnızca gerçek arşiv indeksleri</b><small>Wayback CDX, Arquivo.pt versionHistory ve Common Crawl CDXJ.</small></span></div>
+          <div className="it-option-row"><LockKeyhole size={16}/><span><b>İçerik kazıma veya giriş yok</b><small>Instagram'a giriş yapılmaz; yalnızca arşiv servislerinden yakalama metadata'sı alınır.</small></span></div>
+          <div className="it-option-row"><Database size={16}/><span><b>Kalıcı ve kullanıcıya özel kayıt</b><small>Arşiv işi, kaynak logları ve yakalama metadata'sı mevcut Postgres veritabanına saklanır.</small></span></div>
         </div>}
-
-        {formError && <div className="it-form-error"><AlertCircle size={15} />{formError}</div>}
+        {formError && <div className="it-form-error"><AlertCircle size={15}/>{formError}</div>}
         <div className="it-submit-row">
-          <button type="button" className="it-start-button" onClick={preparePreview}>
-            <Search size={17} /> TARAMA AYARLARINI HAZIRLA <ArrowUpRight size={16}/>
+          <button type="button" className="it-start-button" onClick={startScan} disabled={scanBusy || apiState !== "connected"}>
+            <Search size={17}/> {scanBusy ? "ÜÇ ARŞİV KAYNAĞI SORGULANIYOR..." : "GERÇEK ARŞİV TARAMASINI BAŞLAT"} <ArrowUpRight size={16}/>
           </button>
-          <span><LockKeyhole size={12}/> GERÇEK TARAMA SONRAKİ AŞAMADA</span>
+          <span><LockKeyhole size={12}/> KAYITLAR HESABINA ÖZEL SAKLANIR</span>
         </div>
       </section>
 
       <aside className="it-panel it-scope-panel">
         <div className="it-panel-heading">
           <div><span className="it-section-index">03 / OVERVIEW</span><h3>İNCELEME ÖZETİ</h3></div>
-          <span className="it-preview-tag">UI PREVIEW</span>
+          <span className="it-preview-tag">{apiState === "connected" ? "API ONLINE" : apiState.toUpperCase()}</span>
         </div>
         <div className="it-target-preview">
           <div className="it-avatar-placeholder"><Instagram size={24}/></div>
-          <div className="it-target-preview-copy">
-            <b>{identity.trim() ? (inputMode === "username" ? identity.trim().replace(/^@/, "") : "PROFİL URL'Sİ GİRİLDİ") : "HEDEF HESAP BEKLENİYOR"}</b>
-            <small>{authorized ? "Yetki onayı verildi" : "Yetki onayı bekleniyor"}</small>
-          </div>
+          <div className="it-target-preview-copy"><b>{identity.trim() ? (inputMode === "username" ? identity.trim().replace(/^@/, "") : "PROFİL URL'Sİ GİRİLDİ") : "HEDEF HESAP BEKLENİYOR"}</b><small>{authorized ? "Yetki onayı verildi" : "Yetki onayı bekleniyor"}</small></div>
           <span className="it-preview-ring"><Activity size={15}/></span>
         </div>
         <div className="it-scope-summary">
           <div><span>SEÇİLEN TARİH ARALIĞI</span><b>{activePeriodLabel}</b></div>
-          <div><span>ETKİN TARAMA MODÜLÜ</span><b>{Object.values(options).filter(Boolean).length} / 5</b></div>
-          <div><span>VERİ KAYNAĞI DURUMU</span><b className="it-waiting-text">BAĞLANTI BEKLİYOR</b></div>
+          <div><span>SONUÇ KAYDI</span><b>{records.length} YAKALAMA</b></div>
+          <div><span>VERİTABANI DURUMU</span><b className={apiState === "connected" ? "it-waiting-text" : ""}>{apiState === "connected" ? "BAĞLI" : "KONTROL GEREKLİ"}</b></div>
         </div>
-        <div className="it-source-heading"><span>PLANLANAN KAYNAKLAR</span><small>BAĞLANTI DURUMU</small></div>
+        <div className="it-source-heading"><span>GERÇEK ARŞİV KAYNAKLARI</span><small>SORGULAMA DURUMU</small></div>
         <div className="it-source-list">
-          {SOURCES.map(source => (
-            <a className="it-source-row" key={source.short} href={source.url} target="_blank" rel="noreferrer">
+          {SOURCES.map(source => {
+            const log = logFor(source.id);
+            const label = !log ? "BEKLİYOR" : log.status === "ok" ? "KAYIT VAR" : log.status === "empty" ? "KAYIT YOK" : "HATA";
+            return <a className="it-source-row" key={source.id} href={source.url} target="_blank" rel="noreferrer">
               <span className="it-source-mark">{source.short}</span>
-              <span className="it-source-copy"><b>{source.name}</b><small>{source.description}</small></span>
-              <span className="it-source-state">BEKLİYOR</span>
-              <ArrowUpRight size={13}/>
-            </a>
-          ))}
+              <span className="it-source-copy"><b>{source.name}</b><small>{log ? log.message : source.description}</small></span>
+              <span className="it-source-state">{label}</span><ArrowUpRight size={13}/>
+            </a>;
+          })}
         </div>
-        <div className="it-scope-note"><ShieldCheck size={17}/><span><b>ŞEFFAF VERİ İLKESİ</b><small>Arşivde bulunmayan takipçi listeleri, gönderiler veya profil görüntüleri üretilemez. Her kayıt kaynak ve tarih bilgisiyle gösterilmelidir.</small></span></div>
+        <div className="it-scope-note"><ShieldCheck size={17}/><span><b>ŞEFFAF VERİ İLKESİ</b><small>Bu entegrasyon profil sayfasının arşiv yakalamalarını listeler. Takipçi listeleri, özel içerik ve Instagram'ın geçmiş verileri bu servislerden elde edilemez.</small></span></div>
       </aside>
     </div>
 
     <section className="it-panel it-results-panel">
       <div className="it-results-heading">
-        <div><span className="it-section-index">04 / RESULTS</span><h3>SONUÇ MERKEZİ</h3><p>Tarama tamamlandığında doğrulanmış kayıtlar bu alanda görüntülenecek.</p></div>
-        <div className="it-export-actions">
-          <button type="button" className="it-export-button" disabled title="PDF raporu tarama altyapısı bağlandığında kullanılabilir"><Download size={15}/> PDF RAPORU</button>
-          <span className="it-export-hint">DIŞA AKTARMA BEKLEMEDE</span>
-        </div>
+        <div><span className="it-section-index">04 / RESULTS</span><h3>ARŞİV SONUÇ MERKEZİ</h3><p>Veritabanına kaydedilmiş, kaynağı doğrulanabilir yakalama kayıtları.</p></div>
+        <div className="it-export-actions"><button type="button" className="it-export-button" disabled={!records.length} onClick={() => window.print()}><Download size={15}/> PDF / YAZDIR</button><span className="it-export-hint">KAYITLAR YÜKLENDİĞİNDE AKTİF</span></div>
       </div>
-
       <div className="it-result-cards">
         {RESULT_CARDS.map((item, index) => {
           const Icon = item.icon;
+          const count = item.id === "all" ? records.length : item.id === "followers" || item.id === "following" ? "—" : records.filter(row => row.source_id === item.id).length;
           return <article className="it-result-card" key={item.id}>
             <div className="it-result-card-top"><span className="it-result-icon"><Icon size={17}/></span><small>0{index + 1}</small></div>
-            <b>{item.title}</b>
-            <strong>—</strong>
-            <span className="it-result-description">{item.description}</span>
-            <span className="it-result-state"><i/> VERİ BEKLENİYOR</span>
+            <b>{item.title}</b><strong>{count}</strong><span className="it-result-description">{item.description}</span>
+            <span className="it-result-state"><i/> {item.id === "followers" || item.id === "following" ? "ARŞİVDE SUNULMAZ" : records.length ? "KAYITLI METADATA" : "KAYIT BEKLENİYOR"}</span>
           </article>;
         })}
       </div>
-
       <div className="it-results-toolbar">
-        <div className="it-result-tabs" role="tablist" aria-label="Sonuç bölümleri">
+        <div className="it-result-tabs" role="tablist" aria-label="Arşiv kaynakları">
           {renderTabs.map(([id, label]) => <button type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? "active" : ""} key={id} onClick={() => setActiveTab(id)}>{label}</button>)}
         </div>
-        <div className="it-results-count"><ListChecks size={14}/> 0 DOĞRULANMIŞ KAYIT</div>
+        <div className="it-results-count"><ListChecks size={14}/> {visibleRecords.length} KAYIT</div>
       </div>
-
-      <div className="it-empty-results" role="tabpanel">
+      {visibleRecords.length ? <div className="it-record-list" role="tabpanel">
+        {visibleRecords.map((row, index) => <article className="it-record-row" key={row.source_id + row.captured_at + index}>
+          <div className="it-record-date"><b>{new Date(row.captured_at).toLocaleDateString("tr-TR", {timeZone:"UTC"})}</b><small>{new Date(row.captured_at).toLocaleTimeString("tr-TR", {hour:"2-digit",minute:"2-digit",timeZone:"UTC"})} UTC</small></div>
+          <div className="it-record-info"><b>{SOURCES.find(source => source.id === row.source_id)?.name || row.source_id}</b><small>{row.mime_type || "MIME bilinmiyor"} · HTTP {row.status_code || "?"} · {row.content_length || "?"} byte</small><a href={row.archive_url} target="_blank" rel="noreferrer">ARŞİV KAYDINI AÇ <ArrowUpRight size={12}/></a></div>
+          <span className="it-record-verified">KAYNAKLI</span>
+        </article>)}
+      </div> : <div className="it-empty-results" role="tabpanel">
         <div className="it-empty-symbol"><FileText size={26}/></div>
-        <b>{activeTab === "overview" ? "SONUÇLAR HENÜZ OLUŞMADI" : renderTabs.find(item => item[0] === activeTab)?.[1] + " / VERİ BEKLENİYOR"}</b>
+        <b>{followerTab ? "BU KAYNAKLARDA TAKİP LİSTESİ BULUNMAZ" : "ARŞİV YAKALAMASI BEKLENİYOR"}</b>
         <p>{noDataMessage}</p>
-        <span><Database size={13}/> KAYNAK BAĞLANTILARI SONRAKİ GELİŞTİRME AŞAMASINDA EKLENECEK</span>
-      </div>
+        <span><Database size={13}/> YALNIZCA KAYNAKTAN GELEN TARİHLİ METADATA KAYDEDİLİR</span>
+      </div>}
     </section>
 
     <div className="it-bottom-grid">
       <section className="it-panel it-activity-panel">
-        <div className="it-panel-heading"><div><span className="it-section-index">05 / ACTIVITY</span><h3>CANLI İŞLEM AKIŞI</h3></div><span className="it-stream-state"><i/> BEKLEMEDE</span></div>
+        <div className="it-panel-heading"><div><span className="it-section-index">05 / ACTIVITY</span><h3>GERÇEK İŞLEM LOGLARI</h3></div><span className="it-stream-state"><i/> {sourceLogs.length ? "SON SORGULAMA TAMAMLANDI" : "HAZIR"}</span></div>
         <div className="it-terminal">
-          <div className="it-terminal-head"><span><i/><i/><i/></span><b>DELUX TRACE / CONSOLE</b><small>UI MODE</small></div>
+          <div className="it-terminal-head"><span><i/><i/><i/></span><b>DELUX TRACE / SOURCE LOG</b><small>LIVE DATA</small></div>
           <div className="it-terminal-lines">
-            <p><b>[SYSTEM]</b> INSTA TRACE arayüzü yüklendi.</p>
-            <p><b>[READY]</b> Hedef hesap ve tarih aralığı seçimi hazır.</p>
-            <p><b>[WAIT]</b> Gerçek veri kaynakları henüz bağlanmadı.</p>
-            <p className="muted"><b>[INFO]</b> Canlı tarama kayıtları bağlantı kurulduğunda burada listelenecek.</p>
+            <p><b>[SYSTEM]</b> Arşiv API durumu: {apiState.toUpperCase()}.</p>
+            <p><b>[DATABASE]</b> Bu hesapta {jobs.length} kayıtlı arşiv işi.</p>
+            {sourceLogs.length ? sourceLogs.map((log, index) => <p key={log.source_id + index}><b>[{log.status.toUpperCase()}]</b> {SOURCES.find(source => source.id === log.source_id)?.name || log.source_id}: {log.records_found} kayıt · {log.elapsed_ms} ms · {log.message}</p>) : <p><b>[WAIT]</b> Henüz arşiv taraması çalıştırılmadı.</p>}
+            <p className="muted"><b>[SCOPE]</b> Instagram'a giriş yapılmaz; takipçi/takip edilen listesi çıkarılmaz.</p>
             <div className="it-terminal-cursor"><span/> <i/></div>
           </div>
         </div>
       </section>
+
       <section className="it-panel it-report-panel">
         <div className="it-panel-heading"><div><span className="it-section-index">06 / REPORT</span><h3>RAPOR VE DIŞA AKTARIM</h3></div><FileText size={18}/></div>
-        <div className="it-report-option"><span className="it-report-option-icon"><FileText size={17}/></span><span><b>PDF RAPORU</b><small>Özet, kaynaklar ve kayıt tarihleri</small></span><span className="it-coming-soon">SONRA</span></div>
-        <div className="it-report-option"><span className="it-report-option-icon"><Database size={17}/></span><span><b>JSON VERİSİ</b><small>Yapılandırılmış arşiv çıktısı</small></span><span className="it-coming-soon">SONRA</span></div>
-        <div className="it-report-option"><span className="it-report-option-icon"><Download size={17}/></span><span><b>CSV LİSTESİ</b><small>Uygun kayıtların tablo çıktısı</small></span><span className="it-coming-soon">SONRA</span></div>
-        <p className="it-report-footnote"><LockKeyhole size={13}/> Henüz veri toplanmadığı için indirme işlemleri kapalıdır.</p>
+        <button type="button" className="it-report-option it-report-action" disabled={!activeJobId || !records.length} onClick={() => window.print()}><span className="it-report-option-icon"><FileText size={17}/></span><span><b>PDF / YAZDIR</b><small>Tarayıcıdan PDF olarak kaydet</small></span><span className="it-coming-soon">{records.length ? "HAZIR" : "KAYIT YOK"}</span></button>
+        <button type="button" className="it-report-option it-report-action" disabled={!activeJobId} onClick={() => downloadExport("json")}><span className="it-report-option-icon"><Database size={17}/></span><span><b>JSON VERİSİ</b><small>Veritabanındaki arşiv işinin tamamı</small></span><span className="it-coming-soon">İNDİR</span></button>
+        <button type="button" className="it-report-option it-report-action" disabled={!activeJobId} onClick={() => downloadExport("csv")}><span className="it-report-option-icon"><Download size={17}/></span><span><b>CSV LİSTESİ</b><small>Kaynak ve tarih bazlı kayıt tablosu</small></span><span className="it-coming-soon">İNDİR</span></button>
+        <p className="it-report-footnote"><LockKeyhole size={13}/> İndirmeler sadece giriş yapan hesabın kendi arşiv işlerine erişir.</p>
+        <div className="it-saved-jobs"><b>KAYITLI ARŞİV İŞLERİ · {jobs.length}</b>
+          {jobs.length ? jobs.slice(0, 8).map(job => <div className="it-saved-job" key={job.id}>
+            <button type="button" onClick={() => openSavedJob(job.id)}><span>{job.target_username}</span><small>{new Date(job.created_at).toLocaleString("tr-TR")} · {job.records_count} kayıt · {job.status}</small></button>
+            <button type="button" aria-label="Arşiv işini sil" onClick={event => deleteSavedJob(event, job.id)}><Trash2 size={14}/></button>
+          </div>) : <small>Henüz kaydedilmiş arşiv işi yok.</small>}
+        </div>
       </section>
     </div>
 
-    <footer className="it-footer"><span>DELUX HACK TOOLS <b>·</b> INSTA TRACE</span><span>PUBLIC ARCHIVE METADATA <i/> OWNER-AUTHORIZED DATA</span></footer>
+    <footer className="it-footer"><span>DELUX HACK TOOLS <b>·</b> INSTA TRACE</span><span>REAL PUBLIC ARCHIVE METADATA <i/> POSTGRES PERSISTENCE</span></footer>
   </section>;
 }

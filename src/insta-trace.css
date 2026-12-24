@@ -240,3 +240,36 @@
  .it-terminal-cursor i{animation:none}
  .it-start-button,.it-source-row,.it-period-row{transition:none}
 }
+
+
+/* INSTA TRACE live archive results */
+.it-record-list{display:grid;gap:10px;margin-top:16px}
+.it-record-row{display:grid;grid-template-columns:120px minmax(0,1fr) auto;align-items:center;gap:16px;padding:15px 17px;border:1px solid rgba(255,72,92,.18);border-radius:12px;background:rgba(23,13,19,.65)}
+.it-record-date b,.it-record-info b{display:block;color:#fff;font-size:12px;letter-spacing:.04em}
+.it-record-date small,.it-record-info small{display:block;margin-top:5px;color:#a99ba2;font-size:10px}
+.it-record-info a{display:inline-flex;align-items:center;gap:5px;margin-top:8px;color:#ff8794;font-size:10px;font-weight:800;text-decoration:none;letter-spacing:.08em}
+.it-record-verified{padding:6px 8px;border:1px solid rgba(73,221,162,.25);border-radius:20px;color:#69e8b1;font-size:9px;font-weight:800;letter-spacing:.08em}
+.it-report-action{width:100%;font:inherit;text-align:left;cursor:pointer}
+.it-report-action:disabled{opacity:.42;cursor:not-allowed}
+.it-saved-jobs{margin-top:18px;padding-top:15px;border-top:1px solid rgba(255,255,255,.08)}
+.it-saved-jobs> b{display:block;margin-bottom:10px;color:#e7dce1;font-size:10px;letter-spacing:.1em}
+.it-saved-jobs>small{color:#988990;font-size:11px}
+.it-saved-job{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.it-saved-job>button:first-child{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.it-saved-job>button:first-child span,.it-saved-job>button:first-child small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it-saved-job>button:first-child span{color:#fff;font-size:11px;font-weight:800}
+.it-saved-job>button:first-child small{margin-top:3px;color:#a99ba2;font-size:9px}
+.it-saved-job>button:last-child{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(255,72,92,.2);border-radius:8px;background:rgba(255,72,92,.07);color:#ff8997;cursor:pointer}
+.it-option-row{display:flex;align-items:flex-start;gap:10px}
+.it-option-row>svg{flex:none;color:#ff8794;margin-top:2px}
+.it-record-list:empty{display:none}
+@media(max-width:680px){
+  .it-record-row{grid-template-columns:1fr;gap:10px}
+  .it-record-verified{justify-self:start}
+}
+@media print{
+  .it-ambient,.it-hero-art,.it-start-button,.it-report-panel,.it-saved-jobs,.it-input-mode,.it-advanced-toggle{display:none!important}
+  .insta-trace-page{background:#fff!important;color:#111!important}
+  .it-panel,.it-record-row,.it-results-panel{break-inside:avoid;background:#fff!important;color:#111!important;border-color:#ddd!important;box-shadow:none!important}
+  .it-record-info b,.it-record-date b,.it-panel h3,.it-record-info small,.it-record-date small{color:#111!important}
+}
