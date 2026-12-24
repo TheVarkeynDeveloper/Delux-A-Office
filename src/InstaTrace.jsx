@@ -287,8 +287,13 @@ export default function InstaTrace({ user, notify, apiBase }) {
     ["followers", "TAKİPÇİ SAYFASI"],
     ["following", "TAKİP EDİLEN SAYFASI"]
   ];
+  const relationshipSearchRunning = activeJobId && jobs.some(
+    job => job.id === activeJobId && ["queued", "running"].includes(job.status)
+  );
   const noDataMessage = followerTab
-    ? "Arşiv indekslerinde bu profilin /" + relationshipKind + "/ sayfasına ait bir URL yakalaması bulunamadı. Kayıt bulunursa yalnızca yakalama tarihi, kaynak ve arşiv bağlantısı gösterilir; sayfa içindeki kişi adları otomatik çıkarılmaz."
+    ? relationshipSearchRunning
+      ? "Arşiv sorgusu devam ediyor. /" + relationshipKind + "/ sayfasına ait bir URL yakalaması bulunursa tarih ve kaynak bilgisi burada görünecek."
+      : "Arşiv indekslerinde bu profilin /" + relationshipKind + "/ sayfasına ait bir URL yakalaması bulunamadı. Kayıt bulunursa yalnızca yakalama tarihi, kaynak ve arşiv bağlantısı gösterilir; sayfa içindeki kişi adları otomatik çıkarılmaz."
     : records.length
       ? "Bulunan yakalamalar kaynak, tarih ve arşiv bağlantısıyla listeleniyor."
       : "Seçilen tarih aralığında eşleşen arşiv kaydı bulunamadı. Bu, profilin geçmişte hiç içeriği olmadığı anlamına gelmez.";
