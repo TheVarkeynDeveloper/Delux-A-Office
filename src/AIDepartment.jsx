@@ -487,7 +487,7 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
                   busy ? <div className="ai-live-placeholder"><span className="ai-live-spinner" /><b>{activeBot || "AI ekibi"} çalışıyor</b><p>Üç uzman sırayla gerçek model isteği gönderiyor. Her aşama tamamlandığında bu panel güncellenir.</p></div> :
                   <div className="ai-live-placeholder"><Bot size={28} /><b>AI yanıtın burada görünecek</b><p>Bir görev yazıp “Görevi çalıştır” düğmesine bastığında canlı bot durumu ve nihai cevap bu alanda belirecek.</p></div>}
               </div>
-              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.agent?.name || (displayAgent?.name || "GENEL UZMAN")} · {result.free ? "ÜCRETSİZ MODEL" : "MODEL"}</span></div>}
+              {result?.provider && <div className="ai-live-answer-footer"><span><i /> {result.provider}</span><span>{result.agent?.name || (displayAgent?.name || "GENEL UZMAN")} · {result.free ? "ÜCRETSİZ KOTA" : "ÜCRET OLABİLİR"}</span></div>}
             </div>
           </div>
           {liveStages.length > 0 && <div className="ai-live-stage-log">
