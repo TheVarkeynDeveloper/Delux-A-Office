@@ -65,7 +65,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
 
   const enabledPeriods = useMemo(() => PERIODS.filter(item => periods[item.id]), [periods]);
   const activeJobIds = useMemo(
-    () => jobs.filter(job => job.status === "queued" || job.status === "running").map(job => job.id).join(","),
+    () => jobs.filter(job => job.status === "queued" || job.status === "running").slice(0, 1).map(job => job.id).join(","),
     [jobs]
   );
   const targetValid = validTarget(inputMode, identity);
@@ -112,7 +112,12 @@ export default function InstaTrace({ user, notify, apiBase }) {
           const result = await apiRequest("/api/v1/insta-trace/jobs/" + jobId);
           if (cancelled) return;
           setJobs(current => current.map(job => job.id === jobId ? { ...job, ...result.job } : job));
-          if (activeJobId === jobId) {
+          if (!activeJobId) {
+            setActiveJobId(jobId);
+            setIdentity(result.job.target_username || "");
+            setInputMode("username");
+          }
+          if (activeJobId === jobId || !activeJobId) {
             setRecords(result.records || []);
             setSourceLogs(result.source_logs || []);
             setApiMessage(
@@ -127,7 +132,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
       }
     };
     pollActiveJobs();
-    const timer = window.setInterval(pollActiveJobs, 1800);
+    const timer = window.setInterval(pollActiveJobs, 4000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -157,13 +162,21 @@ export default function InstaTrace({ user, notify, apiBase }) {
       notify?.("Arşiv taraması kuyruğa alındı; sonuçlar geldikçe otomatik kaydedilecek.");
       // The durable worker may outlive this page. The active-job polling effect
       // continues after refresh; this foreground wait only controls the button.
+      let jobFinished = false;
       for (let attempt = 0; attempt < 180; attempt += 1) {
-        await new Promise(resolve => window.setTimeout(resolve, 1000));
-        const progress = await apiRequest("/api/v1/insta-trace/jobs/" + result.job.id);
+        await new Promise(resolve => window.setTimeout(resolve, 1500));
+        let progress;
+        try {
+          progress = await apiRequest("/api/v1/insta-trace/jobs/" + result.job.id);
+        } catch {
+          // Keep the durable queue running through a temporary browser/API reconnect.
+          continue;
+        }
         setRecords(progress.records || []);
         setSourceLogs(progress.source_logs || []);
         setJobs(current => current.map(job => job.id === result.job.id ? { ...job, ...progress.job } : job));
         if (!["queued", "running"].includes(progress.job.status)) {
+          jobFinished = true;
           setApiMessage(progress.job.last_error || "Arşiv taraması tamamlandı.");
           notify?.(
             progress.job.status === "complete" ? (progress.job.records_count + " arşiv kaydı bulundu.")
@@ -175,6 +188,9 @@ export default function InstaTrace({ user, notify, apiBase }) {
         setApiMessage(progress.job.status === "queued"
           ? "Tarama sırada; kalıcı kuyrukta bekliyor."
           : "Kaynaklar taranıyor; bulunan kayıtlar anlık kaydediliyor.");
+      }
+      if (!jobFinished) {
+        setApiMessage("Tarama arka planda devam ediyor. Sayfayı yenilesen de kayıtlı iş kuyruğunda kalır.");
       }
     } catch (error) {
       setFormError(error.message || "Arşiv taraması başlatılamadı.");
