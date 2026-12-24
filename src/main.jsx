@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { createRoot } from "react-dom/client";
 import {
   Bot, Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
-  CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen,
+  CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen, Instagram,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, Moon, Sun, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap
 } from "lucide-react";
@@ -13,6 +13,7 @@ const AssistantWorkspace = React.lazy(() => import("./AssistantWorkspace.jsx"));
 const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
+const InstaTrace = React.lazy(() => import("./InstaTrace.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -95,6 +96,7 @@ const PAGE_LOADING_META = {
   "vip-features": { label: "VIP ÖZELLİKLERİ", title: "VIP ALANINA BAĞLANILIYOR", description: "Üyelik ayrıcalıkları ve özel araçlar hazırlanıyor.", tone: "gold" },
   "telegram-bots": { label: "TG BOT OLUŞTUR", title: "TG BOT PANELİ AÇILIYOR", description: "Bot bağlantıları ve yönetim araçları hazırlanıyor.", tone: "turquoise" },
   "proxy-operations": { label: "PROXY İŞLEMLERİ", title: "PROXY MERKEZİ AÇILIYOR", description: "Proxy durumları ve bağlantı bilgileri hazırlanıyor.", tone: "orange" },
+  "insta-trace": { label: "INSTA TRACE", title: "INSTA TRACE ARAYÜZÜ AÇILIYOR", description: "Tarihsel profil arşivi çalışma alanı hazırlanıyor.", tone: "red" },
   "game-create": { label: "OYUN GELİŞTİRME", title: "OYUN ALANINA BAĞLANILIYOR", description: "Oyun geliştirme araçları hazırlanıyor.", tone: "blue" },
   "anonymous-chat": { label: "ANONİM SOHBET", title: "ANONİM SOHBETE BAĞLANILIYOR", description: "Güvenli bağlantı kuruluyor, canlı sohbet akışı hazırlanıyor.", tone: "orange" },
   "tools-platform": { label: "TOOL MERKEZİ", title: "TOOL MERKEZİ AÇILIYOR", description: "Araç listesi ve çalışma panelleri hazırlanıyor.", tone: "green" },
@@ -450,6 +452,7 @@ function App() {
     ["ai-department", "AI DEPARTMANI", Cpu],
     ["telegram-bots", "TG BOT OLUŞTUR", Bot],
     ["proxy-operations", "PROXY İŞLEMLERİ", Network],
+    ["insta-trace", "INSTA TRACE", Instagram],
     ["mc-server", "MC SERVER", Gamepad2],
     ["mc-server-cheats", "MC SERVER HİLELERİ", Crosshair],
     ["steam-games", "STEAM GAMES", Gamepad2],
@@ -503,6 +506,7 @@ function App() {
           "anonymous-chat": "nav-anonymous-orange ",
           "game-create": "nav-game-create ",
           "proxy-operations": "nav-proxy-operations ",
+          "insta-trace": "nav-insta-trace ",
           "delux-ai": "nav-delux-ai ",
           "delux-vip-ai": "nav-delux-vip-ai ",
           "ai-department": "nav-ai-department ",
@@ -555,6 +559,7 @@ function App() {
         {page === "ai-department" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AIDepartment apiBase={API_BASE} notify={setToast}/></React.Suspense>} 
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
+        {page === "insta-trace" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><InstaTrace user={user} notify={setToast}/></React.Suspense>}
         {page === "home" && <HomePage apiState={apiState} openTool={openTool} setPage={setPage} canViewLocal={canViewLocal} navItems={nav}/> }
         {page === "tools" && <ToolsPage tools={visibleTools} search={search} setSearch={setSearch} category={category} setCategory={setCategory} selected={selected} setSelected={setSelected} notify={setToast}/>}
         {page === "local" && canViewLocal && <LocalDataPage notify={setToast}/>}
