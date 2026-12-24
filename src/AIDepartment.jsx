@@ -545,12 +545,12 @@ export default function AIDepartment({ notify, apiBase = DEFAULT_API_BASE }) {
             {(connection?.providers || [{ id: "cloudflare", name: "Cloudflare Workers AI", configured: true }, { id: "groq", name: "Groq", configured: false }, { id: "gemini", name: "Google Gemini", configured: false }, { id: "openrouter", name: "OpenRouter", configured: false }]).map(provider => (
               <div key={provider.id}>
                 <span className="ai-model-icon fast"><Cpu size={16} /></span>
-                <span><b>{provider.name}</b><small>{provider.configured ? "Sunucu tarafında yapılandırıldı" : "API anahtarı bekleniyor"}</small></span>
-                <em>{provider.configured ? "ETKİN" : "PASİF"}</em>
+                <span><b>{provider.name}</b><small>{provider.requires_opt_in ? "Anahtar var; ücretli kullanım kilitli" : provider.configured ? "Sunucu tarafında yapılandırıldı" : provider.key_present ? "Etkinleştirme bekleniyor" : "API anahtarı bekleniyor"}</small></span>
+                <em>{provider.configured ? "ETKİN" : provider.requires_opt_in ? "KİLİTLİ" : "PASİF"}</em>
               </div>
             ))}
           </div>
-          <div className="ai-model-note"><Zap size={14} /> API anahtarları yalnızca Render sunucusunda tutulur; tarayıcıya gönderilmez. Ücretsiz katmanların kota sınırları olabilir.</div>
+          <div className="ai-model-note"><Zap size={14} /> OpenRouter yalnızca ücretsiz model yönlendiricisini kullanır. Groq/Gemini faturalı projelerde ayrıca açık izin olmadan çağrılmaz; tüm API anahtarları Render'da gizli tutulur.</div>
         </div>
       </section>
 
