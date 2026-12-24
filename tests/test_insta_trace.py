@@ -34,6 +34,11 @@ class InstaTraceTargetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_target("https://www.instagram.com/sample_user/?__a=1")
 
+    def test_malformed_port_is_rejected_without_server_error(self):
+        with self.assertRaises(ValueError):
+            normalize_target("https://instagram.com:not-a-port/sample_user/")
+
+
     def test_archive_url_host_allowlist(self):
         self.assertIsNone(_clean_archive_url("https://evil.example/record", {"arquivo.pt"}))
         self.assertEqual(
@@ -76,6 +81,14 @@ class InstaTraceTargetTests(unittest.TestCase):
                 "https://www.instagram.com/sample_user/?token=private#section", target
             ),
             "https://www.instagram.com/sample_user/",
+        )
+
+    def test_profile_capture_rejects_encoded_path_traversal(self):
+        target = "https://www.instagram.com/sample_user/"
+        self.assertIsNone(
+            _clean_capture_url(
+                "https://www.instagram.com/sample_user/%2e%2e/another_user/", target
+            )
         )
 
     def test_archive_url_rejects_userinfo_and_nonstandard_port(self):
