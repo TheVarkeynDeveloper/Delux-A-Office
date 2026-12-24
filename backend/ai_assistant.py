@@ -601,7 +601,7 @@ async def _get_ai_status(user_id: str, session_cookie: str, mode: str | None = N
             "model": model,
             "provider": provider,
             "providers": _department_provider_catalog(),
-            "free": True,
+            "free": provider in {"Cloudflare Workers AI", "OpenRouter Free Router"},
             "message": (
                 "Oturum ve gerçek model yanıtı doğrulandı."
                 if ready else "AI bağlantı testi beklenen yanıtı alamadı."
@@ -765,7 +765,7 @@ async def department_task_stream(body: DepartmentTaskRequest, request: Request, 
                 "model": stages[-1]["model"],
                 "provider": ", ".join(dict.fromkeys(stage["provider"] for stage in stages)),
                 "providers_used": list(dict.fromkeys(stage["provider"] for stage in stages)),
-                "free": True,
+                "free": all(stage["provider"] in {"Cloudflare Workers AI", "OpenRouter Free Router"} for stage in stages),
                 "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None
             })
             yield _event({"type": "done"})
@@ -862,6 +862,6 @@ async def department_task(body: DepartmentTaskRequest, request: Request, user=De
         "model": stages[-1]["model"],
         "provider": ", ".join(dict.fromkeys(stage["provider"] for stage in stages)),
         "providers_used": list(dict.fromkeys(stage["provider"] for stage in stages)),
-        "free": True,
+        "free": all(stage["provider"] in {"Cloudflare Workers AI", "OpenRouter Free Router"} for stage in stages),
         "agent": {"id": body.agent_id, "name": specialist_name} if body.agent_id else None,
     }
