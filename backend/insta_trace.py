@@ -795,7 +795,7 @@ async def list_jobs(user=Depends(current_user)):
     }
 
 
-@router.post("/scans")
+@router.post("/scans", status_code=202)
 async def create_scan(request: Request, payload: ScanRequest, user=Depends(current_user)):
     _check_origin(request)
     if payload.authorized is not True:
