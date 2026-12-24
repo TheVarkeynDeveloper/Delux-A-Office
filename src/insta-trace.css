@@ -74,7 +74,7 @@
 .it-consent input:focus-visible+.it-consent-box{outline:2px solid #ff8bac;outline-offset:2px}
 .it-consent>span:last-child{display:grid;gap:4px}
 .it-consent b{color:#f4ddeb;font-size:9px}
-.it-consent small{color:#ad96a7;font-size:8px;line-height:1.55}
+.it-consent small{color:#d5bfcc;font-size:9px;font-weight:600;line-height:1.7}
 .it-divider{height:1px;margin:19px 0 17px;background:linear-gradient(90deg,#9c385e55,#65406d22,transparent)}
 .it-period-heading{margin-bottom:7px}
 .it-muted-copy{margin:0 0 12px;color:#a48e9e;font-size:8px;line-height:1.55}

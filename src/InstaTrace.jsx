@@ -24,8 +24,8 @@ const RESULT_CARDS = [
   { id: "wayback", title: "WAYBACK KAYITLARI", description: "Internet Archive tarihli yakalamaları", icon: Clock3 },
   { id: "arquivo", title: "ARQUIVO.PT KAYITLARI", description: "Arquivo.pt tarihçe kayıtları", icon: Globe2 },
   { id: "commoncrawl", title: "COMMON CRAWL", description: "Açık web yakalama indeksi", icon: Search },
-  { id: "followers", title: "TAKİPÇİ GEÇMİŞİ", description: "Genel arşiv indeksleri bu listeyi sağlamaz", icon: Users },
-  { id: "following", title: "TAKİP GEÇMİŞİ", description: "Genel arşiv indeksleri bu listeyi sağlamaz", icon: UserPlus }
+  { id: "followers", title: "TAKİPÇİ SAYFASI KAYITLARI", description: "Arşivde bulunmuş /followers/ URL yakalamaları", icon: Users },
+  { id: "following", title: "TAKİP EDİLEN SAYFASI KAYITLARI", description: "Arşivde bulunmuş /following/ URL yakalamaları", icon: UserPlus }
 ];
 
 function validTarget(mode, value) {
@@ -36,6 +36,18 @@ function validTarget(mode, value) {
     return ["instagram.com", "www.instagram.com"].includes(parsed.hostname.toLowerCase())
       && /^\/[A-Za-z0-9._]{1,30}\/?$/.test(parsed.pathname)
       && !parsed.search && !parsed.hash;
+  } catch {
+    return false;
+  }
+}
+
+function isRelationshipArchiveCapture(row, kind) {
+  try {
+    const parts = decodeURIComponent(new URL(row.original_url).pathname)
+      .split("/").filter(Boolean).map(part => part.toLowerCase());
+    // Match only the exact /{username}/followers/ or /{username}/following/ path.
+    const route = parts.slice(1);
+    return route.length === 1 && route[0] === kind;
   } catch {
     return false;
   }
@@ -259,7 +271,11 @@ export default function InstaTrace({ user, notify, apiBase }) {
   const togglePeriod = id => setPeriods(current => ({ ...current, [id]: !current[id] }));
   const logFor = id => sourceLogs.find(log => log.source_id === id);
   const followerTab = activeTab === "followers" || activeTab === "following";
-  const visibleRecords = followerTab ? [] : records.filter(row => {
+  const relationshipKind = activeTab === "followers" ? "followers" : "following";
+  const relationshipRecords = followerTab
+    ? records.filter(row => isRelationshipArchiveCapture(row, relationshipKind))
+    : [];
+  const visibleRecords = followerTab ? relationshipRecords : records.filter(row => {
     if (activeTab === "wayback" || activeTab === "arquivo" || activeTab === "commoncrawl") return row.source_id === activeTab;
     return true;
   });
@@ -268,11 +284,16 @@ export default function InstaTrace({ user, notify, apiBase }) {
     ["wayback", "WAYBACK"],
     ["arquivo", "ARQUIVO.PT"],
     ["commoncrawl", "COMMON CRAWL"],
-    ["followers", "TAKİPÇİ GEÇMİŞİ"],
-    ["following", "TAKİP GEÇMİŞİ"]
+    ["followers", "TAKİPÇİ SAYFASI"],
+    ["following", "TAKİP EDİLEN SAYFASI"]
   ];
+  const relationshipSearchRunning = activeJobId && jobs.some(
+    job => job.id === activeJobId && ["queued", "running"].includes(job.status)
+  );
   const noDataMessage = followerTab
-    ? "Wayback, Arquivo.pt ve Common Crawl tarihsel takipçi/takip edilen listeleri sunmaz. Bu alanlar tahminle doldurulmaz."
+    ? relationshipSearchRunning
+      ? "Arşiv sorgusu devam ediyor. /" + relationshipKind + "/ sayfasına ait bir URL yakalaması bulunursa tarih ve kaynak bilgisi burada görünecek."
+      : "Arşiv indekslerinde bu profilin /" + relationshipKind + "/ sayfasına ait bir URL yakalaması bulunamadı. Kayıt bulunursa yalnızca yakalama tarihi, kaynak ve arşiv bağlantısı gösterilir; sayfa içindeki kişi adları otomatik çıkarılmaz."
     : records.length
       ? "Bulunan yakalamalar kaynak, tarih ve arşiv bağlantısıyla listeleniyor."
       : "Seçilen tarih aralığında eşleşen arşiv kaydı bulunamadı. Bu, profilin geçmişte hiç içeriği olmadığı anlamına gelmez.";
@@ -338,7 +359,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
         <label className="it-consent">
           <input type="checkbox" checked={authorized} onChange={event => {setAuthorized(event.target.checked);setFormError("");}}/>
           <span className="it-consent-box"><Check size={13}/></span>
-          <span><b>Yetki onayı</b><small>Bu hesap bana aittir veya hesap sahibinden bu inceleme için açık izin aldım.</small></span>
+          <span><b>KULLANIM VE YETKİ ONAYI</b><small>Yalnızca bana ait veya açık izin aldığım hesaplarda işlem yapacağım. Yetkisiz kullanım ve sağladığım verilerden doğan sorumluluk bana aittir. Bu onay yasal yükümlülükleri ortadan kaldırmaz.</small></span>
         </label>
         <div className="it-divider"/>
         <div className="it-panel-heading it-period-heading">
@@ -396,7 +417,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
             </a>;
           })}
         </div>
-        <div className="it-scope-note"><ShieldCheck size={17}/><span><b>ŞEFFAF VERİ İLKESİ</b><small>Bu entegrasyon profil sayfasının arşiv yakalamalarını listeler. Takipçi listeleri, özel içerik ve Instagram'ın geçmiş verileri bu servislerden elde edilemez.</small></span></div>
+        <div className="it-scope-note"><ShieldCheck size={17}/><span><b>ARŞİV KANITI / VERİ SINIRI</b><small>Profilin herkese açık arşiv indekslerinde bulunmuş /followers/ ve /following/ URL yakalamaları ayrı sekmelerde tarih ve kaynak bağlantısıyla gösterilir. Bu kayıt, sayfa içeriğinin veya kişi listesinin arşivlendiğini garanti etmez; kişi adları çıkarılmaz ve eksik geçmiş üretilmez.</small></span></div>
       </aside>
     </div>
 
@@ -408,11 +429,14 @@ export default function InstaTrace({ user, notify, apiBase }) {
       <div className="it-result-cards">
         {RESULT_CARDS.map((item, index) => {
           const Icon = item.icon;
-          const count = item.id === "all" ? records.length : item.id === "followers" || item.id === "following" ? "—" : records.filter(row => row.source_id === item.id).length;
+          const count = item.id === "all" ? records.length
+            : item.id === "followers" || item.id === "following"
+              ? records.filter(row => isRelationshipArchiveCapture(row, item.id)).length
+              : records.filter(row => row.source_id === item.id).length;
           return <article className="it-result-card" key={item.id}>
             <div className="it-result-card-top"><span className="it-result-icon"><Icon size={17}/></span><small>0{index + 1}</small></div>
             <b>{item.title}</b><strong>{count}</strong><span className="it-result-description">{item.description}</span>
-            <span className="it-result-state"><i/> {item.id === "followers" || item.id === "following" ? "ARŞİVDE SUNULMAZ" : records.length ? "KAYITLI METADATA" : "KAYIT BEKLENİYOR"}</span>
+            <span className="it-result-state"><i/> {item.id === "followers" || item.id === "following" ? (activeJobId && jobs.some(job => job.id === activeJobId && ["complete", "partial", "failed"].includes(job.status)) ? (count ? "URL YAKALAMASI BULUNDU" : "EŞLEŞEN YAKALAMA YOK") : activeJobId ? "TARAMA SÜRÜYOR" : "TARAMA BEKLENİYOR") : records.length ? "KAYITLI METADATA" : "KAYIT BEKLENİYOR"}</span>
           </article>;
         })}
       </div>
@@ -425,12 +449,12 @@ export default function InstaTrace({ user, notify, apiBase }) {
       {visibleRecords.length ? <div className="it-record-list" role="tabpanel">
         {visibleRecords.map((row, index) => <article className="it-record-row" key={row.source_id + row.captured_at + index}>
           <div className="it-record-date"><b>{new Date(row.captured_at).toLocaleDateString("tr-TR", {timeZone:"UTC"})}</b><small>{new Date(row.captured_at).toLocaleTimeString("tr-TR", {hour:"2-digit",minute:"2-digit",timeZone:"UTC"})} UTC</small></div>
-          <div className="it-record-info"><b>{SOURCES.find(source => source.id === row.source_id)?.name || row.source_id}</b><small>{row.mime_type || "MIME bilinmiyor"} · HTTP {row.status_code || "?"} · {row.content_length || "?"} byte</small><a href={row.archive_url} target="_blank" rel="noreferrer">ARŞİV KAYDINI AÇ <ArrowUpRight size={12}/></a></div>
+          <div className="it-record-info"><b>{followerTab ? (relationshipKind === "followers" ? "ARŞİVLENMİŞ TAKİPÇİ SAYFASI URL'Sİ" : "ARŞİVLENMİŞ TAKİP EDİLEN SAYFASI URL'Sİ") : (SOURCES.find(source => source.id === row.source_id)?.name || row.source_id)}</b><small>{row.mime_type || "MIME bilinmiyor"} · HTTP {row.status_code || "?"} · {row.content_length || "?"} byte</small><a href={row.archive_url} target="_blank" rel="noreferrer">ARŞİV KAYDINI AÇ <ArrowUpRight size={12}/></a></div>
           <span className="it-record-verified">KAYNAKLI</span>
         </article>)}
       </div> : <div className="it-empty-results" role="tabpanel">
         <div className="it-empty-symbol"><FileText size={26}/></div>
-        <b>{followerTab ? "BU KAYNAKLARDA TAKİP LİSTESİ BULUNMAZ" : "ARŞİV YAKALAMASI BEKLENİYOR"}</b>
+        <b>{followerTab ? (relationshipRecords.length ? "ARŞİVDE SAYFA YAKALAMALARI BULUNDU" : "ARŞİVDE EŞLEŞEN SAYFA YAKALAMASI YOK") : "ARŞİV YAKALAMASI BEKLENİYOR"}</b>
         <p>{noDataMessage}</p>
         <span><Database size={13}/> YALNIZCA KAYNAKTAN GELEN TARİHLİ METADATA KAYDEDİLİR</span>
       </div>}
@@ -445,7 +469,7 @@ export default function InstaTrace({ user, notify, apiBase }) {
             <p><b>[SYSTEM]</b> Arşiv API durumu: {apiState.toUpperCase()}.</p>
             <p><b>[DATABASE]</b> Bu hesapta {jobs.length} kayıtlı arşiv işi.</p>
             {sourceLogs.length ? sourceLogs.map((log, index) => <p key={log.source_id + index}><b>[{log.status.toUpperCase()}]</b> {SOURCES.find(source => source.id === log.source_id)?.name || log.source_id}: {log.records_found} kayıt · {log.elapsed_ms} ms · {log.message}</p>) : <p><b>[WAIT]</b> Henüz arşiv taraması çalıştırılmadı.</p>}
-            <p className="muted"><b>[SCOPE]</b> Instagram'a giriş yapılmaz; takipçi/takip edilen listesi çıkarılmaz.</p>
+            <p className="muted"><b>[SCOPE]</b> Yalnızca arşivlenmiş profil URL'leri; kişi listesi ayrıştırılmaz, eksik tarihçe tahmin edilmez.</p>
             <div className="it-terminal-cursor"><span/> <i/></div>
           </div>
         </div>
