@@ -14,7 +14,7 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, unquote, urlparse, urlsplit, urlunsplit
 from uuid import UUID, uuid4
 
 import aiohttp
@@ -30,7 +30,11 @@ ALLOWED_DAYS = {90, 180, 365}
 MAX_RECORDS_PER_SOURCE = 250
 MAX_TOTAL_RECORDS = 1000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-HTTP_TIMEOUT = aiohttp.ClientTimeout(total=14, connect=5, sock_read=8)
+MAX_COMMONCRAWL_INDEXES = 32
+MAX_JOB_ATTEMPTS = 3
+WORKER_POLL_SECONDS = 1.5
+STALE_JOB_MINUTES = 10
+HTTP_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=5, sock_read=10)
 USER_AGENT = "Delux-InstaTrace-ArchiveIndexer/1.0 (+https://deluxhacktools.onrender.com)"
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 
@@ -73,12 +77,19 @@ def normalize_target(value: str) -> tuple[str, str]:
             raise ValueError("Instagram kullanıcı adı biçimi geçersiz.")
         username = raw
     else:
-        parsed = urlparse(raw)
-        if parsed.scheme not in {"http", "https"}:
+        try:
+            parsed = urlsplit(raw)
+            host = (parsed.hostname or "").lower()
+            port = parsed.port
+        except ValueError:
+            raise ValueError("Profil URL'si geçerli biçimde değil.") from None
+        if any(ord(char) < 32 for char in raw) or "\\" in raw:
+            raise ValueError("Profil URL'si geçerli biçimde değil.")
+        if parsed.scheme.lower() not in {"http", "https"}:
             raise ValueError("Yalnızca Instagram profil bağlantısı kullanılabilir.")
-        if (parsed.hostname or "").lower() not in {"instagram.com", "www.instagram.com"}:
+        if host not in {"instagram.com", "www.instagram.com"}:
             raise ValueError("Bağlantı instagram.com alan adına ait olmalı.")
-        if parsed.username or parsed.password or parsed.port:
+        if parsed.username is not None or parsed.password is not None or port is not None:
             raise ValueError("Profil bağlantısında ek adres bilgisi kullanılamaz.")
         path = parsed.path.strip("/")
         parts = [part for part in path.split("/") if part]
@@ -143,28 +154,119 @@ async def init_insta_trace() -> None:
             CREATE INDEX IF NOT EXISTS insta_trace_records_job_idx
             ON delux_trace.records(job_id, captured_at DESC)
         """)
+        await conn.execute("""
+            ALTER TABLE delux_trace.jobs
+            ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_trace.jobs
+            ADD COLUMN IF NOT EXISTS started_at timestamptz
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_trace.jobs
+            ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_trace.jobs
+            ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_trace.jobs
+            ADD COLUMN IF NOT EXISTS last_error varchar(500)
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS insta_trace_queue_idx
+            ON delux_trace.jobs(status, next_attempt_at, created_at)
+        """)
+        await conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS insta_trace_source_logs_unique_idx
+            ON delux_trace.source_logs(job_id, source_id)
+        """)
+        await conn.execute("""
+            UPDATE delux_trace.jobs
+            SET status='queued', updated_at=now()
+            WHERE status='running' AND started_at IS NULL
+        """)
+        await conn.execute("""
+            UPDATE delux_trace.jobs
+            SET status='failed', finished_at=now(), started_at=NULL, updated_at=now(),
+                last_error='Yeniden deneme sınırı aşıldı; yeni tarama başlatılmalı.'
+            WHERE status IN ('queued','running')
+              AND attempts >= 3
+              AND (status='queued' OR COALESCE(started_at, created_at) < now() - interval '10 minutes')
+        """)
 
 
 def _parse_timestamp(value: str | None) -> datetime | None:
-    if not value:
+    raw = str(value or "")
+    if not re.fullmatch(r"\d{14}", raw):
         return None
     try:
-        parsed = datetime.strptime(str(value)[:14], "%Y%m%d%H%M%S")
+        parsed = datetime.strptime(raw, "%Y%m%d%H%M%S")
         return parsed.replace(tzinfo=timezone.utc)
     except (TypeError, ValueError):
         return None
 
 
 def _clean_archive_url(value: str | None, allowed_hosts: set[str]) -> str | None:
-    if not value:
+    """Accept only HTTPS archive links on an exact provider allow-list."""
+    if not value or len(value) > 3000:
         return None
     try:
-        parsed = urlparse(value)
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
     except ValueError:
         return None
-    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in allowed_hosts:
+    if (
+        parsed.scheme.lower() != "https"
+        or host not in allowed_hosts
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 443)
+        or not parsed.path.startswith("/")
+        or "\\" in value
+        or any(ord(char) < 32 for char in value)
+    ):
         return None
-    return value[:3000]
+    return urlunsplit(("https", host, parsed.path, parsed.query, ""))
+
+
+def _clean_capture_url(value: str | None, target_url: str) -> str | None:
+    """Keep only this Instagram profile and its own URL subtree; remove query data."""
+    if not value or len(value) > 3000:
+        return None
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+        target = urlsplit(target_url)
+        target_parts = [part for part in unquote(target.path).split("/") if part]
+        capture_path = unquote(parsed.path)
+    except ValueError:
+        return None
+    if (
+        parsed.scheme.lower() not in {"http", "https"}
+        or host not in {"instagram.com", "www.instagram.com"}
+        or parsed.username is not None
+        or parsed.password is not None
+        or port not in (None, 80, 443)
+        or not target_parts
+        or "\\" in value
+        or any(ord(char) < 32 for char in value)
+    ):
+        return None
+    target_username = target_parts[0].casefold()
+    decoded_parts = [part for part in capture_path.split("/") if part]
+    if any(part in {".", ".."} for part in decoded_parts):
+        return None
+    path = capture_path.rstrip("/")
+    profile_root = "/" + target_username
+    if path.casefold() != profile_root and not path.casefold().startswith(profile_root + "/"):
+        return None
+    # Queries can contain tracking identifiers or other user-supplied values.
+    canonical_host = "www.instagram.com"
+    return urlunsplit(("https", canonical_host, parsed.path or "/", "", ""))
 
 
 async def _read_text(response: aiohttp.ClientResponse) -> str:
@@ -175,11 +277,22 @@ async def _read_text(response: aiohttp.ClientResponse) -> str:
 
 
 async def _get_text(session: aiohttp.ClientSession, url: str, params=None) -> tuple[int, str]:
-    async with session.get(url, params=params, allow_redirects=False) as response:
-        body = await _read_text(response)
-        if response.status != 200:
-            raise RuntimeError(f"HTTP {response.status}")
-        return response.status, body
+    """Make a bounded GET with one retry for temporary upstream throttling/errors."""
+    for attempt in range(2):
+        async with session.get(url, params=params, allow_redirects=False) as response:
+            if response.status == 200:
+                return response.status, await _read_text(response)
+            retryable = response.status == 429 or response.status in {500, 502, 503, 504}
+            if retryable and attempt == 0:
+                retry_after = response.headers.get("Retry-After", "")
+                try:
+                    delay = max(0.25, min(float(retry_after), 2.0))
+                except (TypeError, ValueError):
+                    delay = 0.5
+            else:
+                raise RuntimeError(f"Arşiv kaynağı HTTP {response.status}.")
+        await asyncio.sleep(delay)
+    raise RuntimeError("Arşiv kaynağı tekrar denemeden sonra da yanıt vermedi.")
 
 
 def _within_range(captured_at: datetime | None, since: datetime, until: datetime) -> bool:
@@ -195,20 +308,28 @@ def _record(
     status_code=None,
     digest=None,
     content_length=None,
-    since=None,
-    until=None,
+    *,
+    since: datetime,
+    until: datetime,
+    target_url: str,
 ):
     if not captured_at or not _within_range(captured_at, since, until):
         return None
-    if not original_url or not original_url.startswith("http"):
-        return None
-    if not archive_url:
+    clean_original = _clean_capture_url(original_url, target_url)
+    archive_hosts = {
+        "wayback": {"web.archive.org"},
+        "arquivo": {"arquivo.pt"},
+        "commoncrawl": {"index.commoncrawl.org"},
+    }
+    allowed_hosts = archive_hosts.get(source_id, set())
+    clean_archive = _clean_archive_url(archive_url, allowed_hosts)
+    if not clean_original or not clean_archive:
         return None
     return {
         "source_id": source_id,
         "captured_at": captured_at,
-        "original_url": original_url[:3000],
-        "archive_url": archive_url[:3000],
+        "original_url": clean_original,
+        "archive_url": clean_archive,
         "mime_type": str(mime_type or "")[:160] or None,
         "status_code": int(status_code) if str(status_code or "").isdigit() else None,
         "digest": str(digest or "")[:100] or None,
@@ -241,11 +362,13 @@ async def _wayback(
         if not isinstance(row, list) or len(row) < 6:
             continue
         captured = _parse_timestamp(row[0])
-        original = row[1]
+        original = _clean_capture_url(row[1], target_url)
+        if not original:
+            continue
         archive = f"https://web.archive.org/web/{row[0]}/{original}"
         item = _record(
             "wayback", captured, original, archive, row[2], row[3], row[4], row[5],
-            since, until,
+            since=since, until=until, target_url=target_url,
         )
         if item:
             records.append(item)
@@ -275,7 +398,7 @@ async def _arquivo(
         item = _record(
             "arquivo", _parse_timestamp(stamp), original, archive,
             row.get("mimeType"), row.get("statusCode"), row.get("digest"),
-            row.get("contentLength"), since, until,
+            row.get("contentLength"), since=since, until=until, target_url=target_url,
         )
         if item:
             records.append(item)
@@ -293,7 +416,7 @@ def _commoncrawl_date(value: str | None) -> datetime | None:
 
 
 def select_commoncrawl_collections(
-    collections: list[dict], since: datetime, until: datetime, limit: int = 12
+    collections: list[dict], since: datetime, until: datetime, limit: int = MAX_COMMONCRAWL_INDEXES
 ) -> list[dict]:
     """Choose indexes whose published crawl window intersects the requested period."""
     selected = []
@@ -302,12 +425,17 @@ def select_commoncrawl_collections(
         end = _commoncrawl_date(collection.get("to"))
         collection_id = str(collection.get("id") or "")
         api = str(collection.get("cdx-api") or "")
-        parsed = urlparse(api)
+        try:
+            parsed = urlsplit(api)
+        except ValueError:
+            continue
+        safe_api = _clean_archive_url(api, {"index.commoncrawl.org"})
         if (
             not start or not end
             or not collection_id or not re.fullmatch(r"[A-Za-z0-9-]{1,80}", collection_id)
-            or parsed.scheme != "https"
-            or parsed.hostname != "index.commoncrawl.org"
+            or not safe_api
+            or parsed.path != f"/{collection_id}-index"
+            or parsed.query
         ):
             continue
         if start <= until and end >= since:
@@ -329,7 +457,7 @@ async def _query_commoncrawl_collection(
         ("filter", "mime:text/html"),
         ("from", since.strftime("%Y%m%d")),
         ("to", until.strftime("%Y%m%d")),
-        ("limit", "100"),
+        ("limit", "50"),
     ]
     _, lines = await _get_text(session, api, params)
     results = []
@@ -351,7 +479,8 @@ async def _query_commoncrawl_collection(
         item = _record(
             "commoncrawl", captured, row.get("url") or target_url,
             archive_index_url, row.get("mime"), row.get("status"),
-            row.get("digest"), row.get("length"), since, until,
+            row.get("digest"), row.get("length"),
+            since=since, until=until, target_url=target_url,
         )
         if item:
             results.append(item)
@@ -419,6 +548,216 @@ async def _run_source(source_id, session, target_url, since, until):
     }
 
 
+_WORKER_TASK: asyncio.Task | None = None
+_WORKER_STOP = asyncio.Event()
+
+
+async def _claim_next_job():
+    """Claim one queued or abandoned job atomically across API instances."""
+    async with _db().acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow(
+                """
+                SELECT id,user_id,target_username,target_url,period_days,attempts
+                FROM delux_trace.jobs
+                WHERE attempts < $1
+                  AND (
+                    (status='queued' AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
+                    OR
+                    (status='running' AND COALESCE(started_at, created_at) < now() - make_interval(mins => $2))
+                  )
+                ORDER BY created_at ASC
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """,
+                MAX_JOB_ATTEMPTS, STALE_JOB_MINUTES,
+            )
+            if not row:
+                return None
+            await conn.execute(
+                """
+                UPDATE delux_trace.jobs
+                SET status='running', started_at=now(), updated_at=now(),
+                    attempts=attempts+1, next_attempt_at=NULL, last_error=NULL
+                WHERE id=$1
+                """,
+                row["id"],
+            )
+            return dict(row)
+
+
+async def _persist_source_result(job_id, user_id, records, log) -> bool:
+    """Persist each source independently so the UI can show progress as it arrives."""
+    async with _db().acquire() as conn:
+        async with conn.transaction():
+            job = await conn.fetchrow(
+                "SELECT id FROM delux_trace.jobs WHERE id=$1 AND user_id=$2 FOR UPDATE",
+                job_id, user_id,
+            )
+            if not job:
+                return False
+            for record in records:
+                await conn.execute(
+                    """
+                    INSERT INTO delux_trace.records
+                      (job_id,user_id,source_id,captured_at,original_url,archive_url,
+                       mime_type,status_code,digest,content_length)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                    ON CONFLICT (job_id,source_id,captured_at,original_url) DO NOTHING
+                    """,
+                    job_id, user_id, record["source_id"], record["captured_at"],
+                    record["original_url"], record["archive_url"], record["mime_type"],
+                    record["status_code"], record["digest"], record["content_length"],
+                )
+            await conn.execute(
+                "DELETE FROM delux_trace.source_logs WHERE job_id=$1 AND source_id=$2",
+                job_id, log["source_id"],
+            )
+            await conn.execute(
+                """
+                INSERT INTO delux_trace.source_logs
+                  (job_id,source_id,status,records_found,elapsed_ms,message)
+                VALUES ($1,$2,$3,$4,$5,$6)
+                """,
+                job_id, log["source_id"], log["status"], log["records_found"],
+                log["elapsed_ms"], log["message"],
+            )
+            await conn.execute(
+                """
+                UPDATE delux_trace.jobs
+                SET records_count=(
+                    SELECT count(*) FROM delux_trace.records WHERE job_id=$1
+                ), updated_at=now()
+                WHERE id=$1
+                """,
+                job_id,
+            )
+            return True
+
+
+async def _finish_job(job_id, user_id, source_logs) -> None:
+    failures = sum(1 for item in source_logs if item["status"] == "error")
+    successes = len(source_logs) - failures
+    status = "complete" if failures == 0 else ("partial" if successes else "failed")
+    await _db().execute(
+        """
+        UPDATE delux_trace.jobs
+        SET status=$3, finished_at=now(), started_at=NULL, updated_at=now(),
+            last_error=CASE WHEN $3='failed' THEN 'Tüm arşiv kaynakları başarısız oldu.' ELSE NULL END
+        WHERE id=$1 AND user_id=$2 AND status='running'
+        """,
+        job_id, user_id, status,
+    )
+
+
+async def _process_job(job) -> None:
+    job_id = job["id"]
+    user_id = job["user_id"]
+    target_url = job["target_url"]
+    until = datetime.now(timezone.utc)
+    since = until - timedelta(days=job["period_days"])
+    connector = aiohttp.TCPConnector(limit=8, ttl_dns_cache=300)
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json, text/plain;q=0.9"}
+    tasks = []
+    source_logs = []
+    try:
+        async with aiohttp.ClientSession(
+            connector=connector, timeout=HTTP_TIMEOUT, headers=headers, trust_env=False
+        ) as session:
+            tasks = [
+                asyncio.create_task(_run_source(source_id, session, target_url, since, until))
+                for source_id in ("wayback", "arquivo", "commoncrawl")
+            ]
+            for completed in asyncio.as_completed(tasks):
+                source_id, records, log = await completed
+                source_logs.append(log)
+                still_exists = await _persist_source_result(job_id, user_id, records, log)
+                if not still_exists:
+                    for task in tasks:
+                        if not task.done():
+                            task.cancel()
+                    break
+        await _finish_job(job_id, user_id, source_logs)
+    except asyncio.CancelledError:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        await _db().execute(
+            """
+            UPDATE delux_trace.jobs
+            SET status=CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
+                started_at=NULL,
+                next_attempt_at=CASE WHEN attempts < $3 THEN now() ELSE NULL END,
+                finished_at=CASE WHEN attempts < $3 THEN NULL ELSE now() END,
+                updated_at=now(),
+                last_error='Worker yeniden başlatıldığı için iş kesildi; tekrar kuyruğa alındı.'
+            WHERE id=$1 AND user_id=$2 AND status='running'
+            """,
+            job_id, user_id, MAX_JOB_ATTEMPTS,
+        )
+        raise
+    except Exception as exc:
+        # Keep user-facing diagnostics non-sensitive; store only a bounded exception class.
+        error_label = type(exc).__name__[:80]
+        await _db().execute(
+            """
+            UPDATE delux_trace.jobs
+            SET status=CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
+                started_at=NULL,
+                next_attempt_at=CASE WHEN attempts < $3
+                    THEN now() + make_interval(secs => LEAST(120, 15 * attempts))
+                    ELSE NULL END,
+                finished_at=CASE WHEN attempts < $3 THEN NULL ELSE now() END,
+                updated_at=now(), last_error=$4
+            WHERE id=$1 AND user_id=$2 AND status='running'
+            """,
+            job_id, user_id, MAX_JOB_ATTEMPTS, f"İşleme hatası: {error_label}",
+        )
+
+
+async def _worker_loop() -> None:
+    while not _WORKER_STOP.is_set():
+        try:
+            job = await _claim_next_job()
+            if job:
+                await _process_job(job)
+                continue
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # A transient database fault must not terminate the worker permanently.
+            pass
+        try:
+            await asyncio.wait_for(_WORKER_STOP.wait(), timeout=WORKER_POLL_SECONDS)
+        except asyncio.TimeoutError:
+            continue
+
+
+def start_insta_trace_worker() -> None:
+    global _WORKER_TASK
+    if _WORKER_TASK is None or _WORKER_TASK.done():
+        _WORKER_STOP.clear()
+        _WORKER_TASK = asyncio.create_task(_worker_loop(), name="insta-trace-worker")
+
+
+async def stop_insta_trace_worker() -> None:
+    global _WORKER_TASK
+    _WORKER_STOP.set()
+    if _WORKER_TASK is not None:
+        try:
+            await asyncio.wait_for(_WORKER_TASK, timeout=8)
+        except asyncio.TimeoutError:
+            _WORKER_TASK.cancel()
+            try:
+                await _WORKER_TASK
+            except asyncio.CancelledError:
+                pass
+        finally:
+            _WORKER_TASK = None
+
+
 @router.get("/sources")
 async def list_sources(user=Depends(current_user)):
     return {"sources": SOURCES, "scope": "public_archive_metadata_only"}
@@ -429,7 +768,7 @@ async def list_jobs(user=Depends(current_user)):
     rows = await _db().fetch(
         """
         SELECT j.id, j.target_username, j.target_url, j.period_days, j.status,
-               j.records_count, j.created_at, j.finished_at
+               j.records_count, j.created_at, j.finished_at, j.attempts, j.last_error
         FROM delux_trace.jobs j
         WHERE j.user_id=$1
         ORDER BY j.created_at DESC
@@ -446,6 +785,8 @@ async def list_jobs(user=Depends(current_user)):
                 "period_days": row["period_days"],
                 "status": row["status"],
                 "records_count": row["records_count"],
+                "attempts": row["attempts"],
+                "last_error": row["last_error"],
                 "created_at": row["created_at"].isoformat(),
                 "finished_at": row["finished_at"].isoformat() if row["finished_at"] else None,
             }
@@ -454,7 +795,7 @@ async def list_jobs(user=Depends(current_user)):
     }
 
 
-@router.post("/scans")
+@router.post("/scans", status_code=202)
 async def create_scan(request: Request, payload: ScanRequest, user=Depends(current_user)):
     _check_origin(request)
     if payload.authorized is not True:
@@ -466,110 +807,45 @@ async def create_scan(request: Request, payload: ScanRequest, user=Depends(curre
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
-    recent = await _db().fetchval(
-        """
-        SELECT count(*) FROM delux_trace.jobs
-        WHERE user_id=$1 AND created_at > now() - interval '24 hours'
-        """,
-        user["id"],
-    )
-    if int(recent or 0) >= 10:
-        raise HTTPException(status_code=429, detail="24 saat içinde en fazla 10 arşiv sorgusu açılabilir.")
-
     job_id = uuid4()
-    until = datetime.now(timezone.utc)
-    since = until - timedelta(days=payload.days)
-    await _db().execute(
-        """
-        INSERT INTO delux_trace.jobs
-          (id,user_id,target_username,target_url,period_days,status)
-        VALUES ($1,$2,$3,$4,$5,'running')
-        """,
-        job_id, user["id"], username, target_url, payload.days,
-    )
-
-    connector = aiohttp.TCPConnector(limit=6, ttl_dns_cache=300)
-    headers = {"User-Agent": USER_AGENT, "Accept": "application/json, text/plain;q=0.9"}
-    async with aiohttp.ClientSession(
-        connector=connector, timeout=HTTP_TIMEOUT, headers=headers, trust_env=False
-    ) as session:
-        completed = await asyncio.gather(
-            *[
-                _run_source(source_id, session, target_url, since, until)
-                for source_id in ("wayback", "arquivo", "commoncrawl")
-            ]
-        )
-
-    all_records = []
-    source_logs = []
-    for source_id, records, log in completed:
-        source_logs.append(log)
-        all_records.extend(records)
-    # De-duplicate identical archive captures returned by a provider.
-    unique = {}
-    for record in all_records:
-        key = (record["source_id"], record["captured_at"], record["original_url"])
-        unique[key] = record
-    stored_records = list(unique.values())[:MAX_TOTAL_RECORDS]
-
     async with _db().acquire() as conn:
         async with conn.transaction():
-            for record in stored_records:
-                await conn.execute(
-                    """
-                    INSERT INTO delux_trace.records
-                      (job_id,user_id,source_id,captured_at,original_url,archive_url,
-                       mime_type,status_code,digest,content_length)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-                    ON CONFLICT (job_id,source_id,captured_at,original_url) DO NOTHING
-                    """,
-                    job_id, user["id"], record["source_id"], record["captured_at"],
-                    record["original_url"], record["archive_url"], record["mime_type"],
-                    record["status_code"], record["digest"], record["content_length"],
-                )
-            for log in source_logs:
-                await conn.execute(
-                    """
-                    INSERT INTO delux_trace.source_logs
-                      (job_id,source_id,status,records_found,elapsed_ms,message)
-                    VALUES ($1,$2,$3,$4,$5,$6)
-                    """,
-                    job_id, log["source_id"], log["status"], log["records_found"],
-                    log["elapsed_ms"], log["message"],
-                )
+            # Serialize quota checks for the same account to prevent parallel-request bypass.
+            await conn.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))",
+                str(user["id"]),
+            )
+            recent = await conn.fetchval(
+                """
+                SELECT count(*) FROM delux_trace.jobs
+                WHERE user_id=$1 AND created_at > now() - interval '24 hours'
+                """,
+                user["id"],
+            )
+            if int(recent or 0) >= 10:
+                raise HTTPException(status_code=429, detail="24 saat içinde en fazla 10 arşiv sorgusu açılabilir.")
+            await conn.execute(
+                """
+                INSERT INTO delux_trace.jobs
+                  (id,user_id,target_username,target_url,period_days,status)
+                VALUES ($1,$2,$3,$4,$5,'queued')
+                """,
+                job_id, user["id"], username, target_url, payload.days,
+            )
 
-    failures = sum(1 for item in source_logs if item["status"] == "error")
-    successes = 3 - failures
-    status = "complete" if failures == 0 else ("partial" if successes else "failed")
-    await _db().execute(
-        """
-        UPDATE delux_trace.jobs
-        SET status=$2, records_count=$3, finished_at=now()
-        WHERE id=$1 AND user_id=$4
-        """,
-        job_id, status, len(stored_records), user["id"],
-    )
     return {
         "job": {
             "id": str(job_id),
             "target_username": username,
             "target_url": target_url,
             "period_days": payload.days,
-            "status": status,
-            "records_count": len(stored_records),
+            "status": "queued",
+            "records_count": 0,
+            "attempts": 0,
         },
-        "records": [
-            {
-                **record,
-                "captured_at": record["captured_at"].isoformat(),
-            }
-            for record in stored_records
-        ],
-        "source_logs": source_logs,
-        "notice": (
-            "Bu sonuçlar arşiv indekslerinde bulunan sayfa yakalama kayıtlarıdır. "
-            "Takipçi/takip edilen listelerini veya Instagram'ın geçmiş hesap verilerini göstermez."
-        ),
+        "records": [],
+        "source_logs": [],
+        "notice": "Tarama kuyruğa alındı. Kaynaklar sırayla sorgulanacak; sonuçlar geldikçe kaydedilir.",
     }
 
 
@@ -581,7 +857,8 @@ async def get_job(job_id: str, user=Depends(current_user)):
         raise HTTPException(status_code=400, detail="Arşiv işi kimliği geçersiz.") from None
     job = await _db().fetchrow(
         """
-        SELECT id,target_username,target_url,period_days,status,records_count,created_at,finished_at
+        SELECT id,target_username,target_url,period_days,status,records_count,created_at,
+               finished_at,attempts,last_error
         FROM delux_trace.jobs WHERE id=$1 AND user_id=$2
         """,
         parsed_id, user["id"],
@@ -612,6 +889,8 @@ async def get_job(job_id: str, user=Depends(current_user)):
             "period_days": job["period_days"],
             "status": job["status"],
             "records_count": job["records_count"],
+            "attempts": job["attempts"],
+            "last_error": job["last_error"],
             "created_at": job["created_at"].isoformat(),
             "finished_at": job["finished_at"].isoformat() if job["finished_at"] else None,
         },
@@ -649,7 +928,10 @@ async def export_json(job_id: str, user=Depends(current_user)):
     return Response(
         content=body,
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="insta-trace-{data["job"]["target_username"]}.json"', "Cache-Control": "no-store"},
+        headers={
+            "Content-Disposition": f'attachment; filename="insta-trace-{data["job"]["target_username"]}.json"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -669,14 +951,17 @@ async def export_csv(job_id: str, user=Depends(current_user)):
             row.get("digest"), row.get("content_length"),
         ]
         writer.writerow([
-            ("'" + value if isinstance(value, str) and value.startswith(("=", "+", "-", "@")) else value)
+            ("'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")) else value)
             for value in cells
         ])
     filename = f'insta-trace-{data["job"]["target_username"]}.csv'
     return Response(
         content=output.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
