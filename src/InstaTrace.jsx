@@ -64,10 +64,11 @@ export default function InstaTrace({ user, notify, apiBase }) {
   const [apiMessage, setApiMessage] = useState("API bağlantısı kontrol ediliyor.");
 
   const enabledPeriods = useMemo(() => PERIODS.filter(item => periods[item.id]), [periods]);
-  const activeJobIds = useMemo(
-    () => jobs.filter(job => job.status === "queued" || job.status === "running").slice(0, 1).map(job => job.id).join(","),
-    [jobs]
-  );
+  const activeJobIds = useMemo(() => {
+    const active = jobs.filter(job => job.status === "queued" || job.status === "running");
+    const selected = active.find(job => job.id === activeJobId) || active[active.length - 1];
+    return selected ? selected.id : "";
+  }, [jobs, activeJobId]);
   const targetValid = validTarget(inputMode, identity);
   const activePeriodLabel = enabledPeriods.map(item => item.title).join(" · ") || "SEÇİLMEDİ";
   const api = (apiBase || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
