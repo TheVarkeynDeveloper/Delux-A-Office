@@ -187,6 +187,14 @@ async def init_insta_trace() -> None:
             SET status='queued', updated_at=now()
             WHERE status='running' AND started_at IS NULL
         """)
+        await conn.execute("""
+            UPDATE delux_trace.jobs
+            SET status='failed', finished_at=now(), started_at=NULL, updated_at=now(),
+                last_error='Yeniden deneme sınırı aşıldı; yeni tarama başlatılmalı.'
+            WHERE status IN ('queued','running')
+              AND attempts >= 3
+              AND (status='queued' OR COALESCE(started_at, created_at) < now() - interval '10 minutes')
+        """)
 
 
 def _parse_timestamp(value: str | None) -> datetime | None:
@@ -249,6 +257,9 @@ def _clean_capture_url(value: str | None, target_url: str) -> str | None:
     ):
         return None
     target_username = target_parts[0].casefold()
+    decoded_parts = [part for part in capture_path.split("/") if part]
+    if any(part in {".", ".."} for part in decoded_parts):
+        return None
     path = capture_path.rstrip("/")
     profile_root = "/" + target_username
     if path.casefold() != profile_root and not path.casefold().startswith(profile_root + "/"):
@@ -553,7 +564,7 @@ async def _claim_next_job():
                   AND (
                     (status='queued' AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
                     OR
-                    (status='running' AND COALESCE(started_at, created_at) < now() - ($2::text || ' minutes')::interval)
+                    (status='running' AND COALESCE(started_at, created_at) < now() - make_interval(mins => $2))
                   )
                 ORDER BY created_at ASC
                 LIMIT 1
@@ -676,11 +687,15 @@ async def _process_job(job) -> None:
         await _db().execute(
             """
             UPDATE delux_trace.jobs
-            SET status='queued', started_at=NULL, next_attempt_at=now(),
-                updated_at=now(), last_error='Worker yeniden başlatıldığı için iş kuyruğa alındı.'
+            SET status=CASE WHEN attempts < $3 THEN 'queued' ELSE 'failed' END,
+                started_at=NULL,
+                next_attempt_at=CASE WHEN attempts < $3 THEN now() ELSE NULL END,
+                finished_at=CASE WHEN attempts < $3 THEN NULL ELSE now() END,
+                updated_at=now(),
+                last_error='Worker yeniden başlatıldığı için iş kesildi; tekrar kuyruğa alındı.'
             WHERE id=$1 AND user_id=$2 AND status='running'
             """,
-            job_id, user_id,
+            job_id, user_id, MAX_JOB_ATTEMPTS,
         )
         raise
     except Exception as exc:
