@@ -8,6 +8,7 @@ from backend.ai_assistant import (
     AssistantChatRequest,
     _department_stage_context,
     _department_ai_complete,
+    _department_provider_specs,
     _get_ai_status,
     AssistantMessage,
     AGENT_PROFILES,
@@ -264,7 +265,7 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         worker_failure = AsyncMock(side_effect=HTTPException(
             status_code=502, detail="Workers AI bağlantısı kurulamadı."
         ))
-        with patch.dict("os.environ", {"GROQ_API_KEY": "test-groq-key"}, clear=False):
+        with patch.dict("os.environ", {"GROQ_API_KEY": "test-groq-key", "GROQ_ALLOW_BILLABLE": "true"}, clear=False):
             with patch("backend.ai_assistant._workers_ai_complete", new=worker_failure):
                 with patch("backend.ai_assistant._openai_compatible_complete", new=fake_provider):
                     answer, provider, model = await _department_ai_complete(
@@ -277,6 +278,14 @@ class WorkersAIGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(provider, "Groq")
         self.assertEqual(model, "openai/gpt-oss-20b")
         fake_provider.assert_awaited_once()
+
+    async def test_groq_key_alone_does_not_enable_billable_fallback(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"GROQ_API_KEY": "test-groq-key"}, clear=False):
+            with patch.dict("os.environ", {"GROQ_ALLOW_BILLABLE": ""}):
+                specs = _department_provider_specs()
+        groq = next(item for item in specs if item["name"] == "Groq")
+        self.assertEqual(groq["key"], "")
 
 
 if __name__ == "__main__":
