@@ -326,48 +326,74 @@ async def _workers_ai_complete(
 
 # Primary provider plus optional server-side fallback providers.
 # API keys are read only from Render environment variables and never sent to browsers.
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _department_provider_catalog() -> list[dict]:
-    providers = [{
-        "id": "cloudflare",
-        "name": "Cloudflare Workers AI",
-        "configured": True,
-        "primary": True,
-        "free_tier": True,
-    }]
-    optional = [
-        ("groq", "Groq", "GROQ_API_KEY"),
-        ("gemini", "Google Gemini", "GEMINI_API_KEY"),
-        ("openrouter", "OpenRouter", "OPENROUTER_API_KEY"),
-    ]
-    for provider_id, name, env_key in optional:
-        providers.append({
-            "id": provider_id,
-            "name": name,
-            "configured": bool(os.getenv(env_key, "").strip()),
+    groq_key = bool(os.getenv("GROQ_API_KEY", "").strip())
+    gemini_key = bool(os.getenv("GEMINI_API_KEY", "").strip())
+    openrouter_key = bool(os.getenv("OPENROUTER_API_KEY", "").strip())
+    groq_allowed = _env_flag("GROQ_ALLOW_BILLABLE")
+    gemini_allowed = _env_flag("GEMINI_ALLOW_BILLABLE")
+    return [
+        {
+            "id": "cloudflare",
+            "name": "Cloudflare Workers AI",
+            "configured": True,
+            "primary": True,
+            "free_tier": True,
+        },
+        {
+            "id": "groq",
+            "name": "Groq",
+            "configured": groq_key and groq_allowed,
+            "key_present": groq_key,
+            "requires_opt_in": groq_key and not groq_allowed,
+            "primary": False,
+            "free_tier": False,
+        },
+        {
+            "id": "gemini",
+            "name": "Google Gemini",
+            "configured": gemini_key and gemini_allowed,
+            "key_present": gemini_key,
+            "requires_opt_in": gemini_key and not gemini_allowed,
+            "primary": False,
+            "free_tier": "model/project dependent",
+        },
+        {
+            "id": "openrouter",
+            "name": "OpenRouter Free Router",
+            "configured": openrouter_key,
+            "key_present": openrouter_key,
+            "requires_opt_in": False,
             "primary": False,
             "free_tier": True,
-        })
-    return providers
+        },
+    ]
 
 
 def _department_provider_specs() -> list[dict]:
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     return [
         {
             "name": "Groq",
-            "key": os.getenv("GROQ_API_KEY", "").strip(),
+            "key": groq_key if _env_flag("GROQ_ALLOW_BILLABLE") else "",
             "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip(),
             "url": "https://api.groq.com/openai/v1/chat/completions",
         },
         {
             "name": "Google Gemini",
-            "key": os.getenv("GEMINI_API_KEY", "").strip(),
+            "key": gemini_key if _env_flag("GEMINI_ALLOW_BILLABLE") else "",
             "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
             "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         },
         {
-            "name": "OpenRouter",
+            "name": "OpenRouter Free Router",
             "key": os.getenv("OPENROUTER_API_KEY", "").strip(),
-            "model": os.getenv("OPENROUTER_MODEL", "openrouter/free").strip(),
+            "model": "openrouter/free",
             "url": "https://openrouter.ai/api/v1/chat/completions",
         },
     ]
