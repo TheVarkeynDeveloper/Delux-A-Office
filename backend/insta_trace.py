@@ -77,12 +77,19 @@ def normalize_target(value: str) -> tuple[str, str]:
             raise ValueError("Instagram kullanıcı adı biçimi geçersiz.")
         username = raw
     else:
-        parsed = urlparse(raw)
-        if parsed.scheme not in {"http", "https"}:
+        try:
+            parsed = urlsplit(raw)
+            host = (parsed.hostname or "").lower()
+            port = parsed.port
+        except ValueError:
+            raise ValueError("Profil URL'si geçerli biçimde değil.") from None
+        if any(ord(char) < 32 for char in raw) or "\\" in raw:
+            raise ValueError("Profil URL'si geçerli biçimde değil.")
+        if parsed.scheme.lower() not in {"http", "https"}:
             raise ValueError("Yalnızca Instagram profil bağlantısı kullanılabilir.")
-        if (parsed.hostname or "").lower() not in {"instagram.com", "www.instagram.com"}:
+        if host not in {"instagram.com", "www.instagram.com"}:
             raise ValueError("Bağlantı instagram.com alan adına ait olmalı.")
-        if parsed.username or parsed.password or parsed.port:
+        if parsed.username is not None or parsed.password is not None or port is not None:
             raise ValueError("Profil bağlantısında ek adres bilgisi kullanılamaz.")
         path = parsed.path.strip("/")
         parts = [part for part in path.split("/") if part]
@@ -407,12 +414,17 @@ def select_commoncrawl_collections(
         end = _commoncrawl_date(collection.get("to"))
         collection_id = str(collection.get("id") or "")
         api = str(collection.get("cdx-api") or "")
-        parsed = urlparse(api)
+        try:
+            parsed = urlsplit(api)
+        except ValueError:
+            continue
+        safe_api = _clean_archive_url(api, {"index.commoncrawl.org"})
         if (
             not start or not end
             or not collection_id or not re.fullmatch(r"[A-Za-z0-9-]{1,80}", collection_id)
-            or parsed.scheme != "https"
-            or parsed.hostname != "index.commoncrawl.org"
+            or not safe_api
+            or parsed.path != f"/{collection_id}-index"
+            or parsed.query
         ):
             continue
         if start <= until and end >= since:
@@ -544,8 +556,8 @@ async def _claim_next_job():
                     (status='running' AND COALESCE(started_at, created_at) < now() - ($2::text || ' minutes')::interval)
                   )
                 ORDER BY created_at ASC
-                FOR UPDATE SKIP LOCKED
                 LIMIT 1
+                FOR UPDATE SKIP LOCKED
                 """,
                 MAX_JOB_ATTEMPTS, STALE_JOB_MINUTES,
             )
