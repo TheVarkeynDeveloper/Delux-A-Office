@@ -45,8 +45,9 @@ function isRelationshipArchiveCapture(row, kind) {
   try {
     const parts = decodeURIComponent(new URL(row.original_url).pathname)
       .split("/").filter(Boolean).map(part => part.toLowerCase());
-    // The first path segment is the profile name; only its own sub-routes count.
-    return parts.slice(1).includes(kind);
+    // Match only the exact /{username}/followers/ or /{username}/following/ path.
+    const route = parts.slice(1);
+    return route.length === 1 && route[0] === kind;
   } catch {
     return false;
   }
