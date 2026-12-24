@@ -280,6 +280,81 @@ async def _arquivo(
     return records, "Arquivo.pt versionHistory sorgusu tamamlandı."
 
 
+def _commoncrawl_date(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def select_commoncrawl_collections(
+    collections: list[dict], since: datetime, until: datetime, limit: int = 12
+) -> list[dict]:
+    """Choose indexes whose published crawl window intersects the requested period."""
+    selected = []
+    for collection in collections:
+        start = _commoncrawl_date(collection.get("from"))
+        end = _commoncrawl_date(collection.get("to"))
+        collection_id = str(collection.get("id") or "")
+        api = str(collection.get("cdx-api") or "")
+        parsed = urlparse(api)
+        if (
+            not start or not end
+            or not collection_id or not re.fullmatch(r"[A-Za-z0-9-]{1,80}", collection_id)
+            or parsed.scheme != "https"
+            or parsed.hostname != "index.commoncrawl.org"
+        ):
+            continue
+        if start <= until and end >= since:
+            selected.append(collection)
+    selected.sort(key=lambda item: str(item.get("to") or ""), reverse=True)
+    return selected[:limit]
+
+
+async def _query_commoncrawl_collection(
+    session, collection, target_url, since, until
+) -> tuple[list[dict], bool]:
+    collection_id = str(collection["id"])
+    api = str(collection["cdx-api"])
+    params = [
+        ("url", target_url),
+        ("output", "json"),
+        ("filter", "status:200"),
+        ("filter", "mime:text/html"),
+        ("from", since.strftime("%Y%m%d")),
+        ("to", until.strftime("%Y%m%d")),
+        ("limit", str(MAX_RECORDS_PER_SOURCE)),
+    ]
+    _, lines = await _get_text(session, api, params)
+    results = []
+    archive_index_url = (
+        "https://index.commoncrawl.org/"
+        + quote(collection_id, safe="-")
+        + "-index?url="
+        + quote(target_url, safe="")
+        + "&output=json"
+    )
+    for line in lines.splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        captured = _parse_timestamp(str(row.get("timestamp") or ""))
+        item = _record(
+            "commoncrawl", captured, row.get("url") or target_url,
+            archive_index_url, row.get("mime"), row.get("status"),
+            row.get("digest"), row.get("length"), since, until,
+        )
+        if item:
+            results.append(item)
+    return results, True
+
+
 async def _commoncrawl(
     session, target_url, since, until
 ) -> tuple[list[dict], str]:
@@ -287,49 +362,30 @@ async def _commoncrawl(
     collections = json.loads(body)
     if not isinstance(collections, list):
         raise ValueError("Common Crawl indeks listesi beklenen biçimde değil.")
-    selected = collections[:3]
-    records = []
-    queried = 0
-    for collection in selected:
-        if len(records) >= MAX_RECORDS_PER_SOURCE:
-            break
-        api = collection.get("cdx-api")
-        collection_id = str(collection.get("id") or "")
-        if not api or not collection_id:
-            continue
-        params = {
-            "url": target_url,
-            "output": "json",
-            "filter": ["status:200", "mime:text/html"],
-            "from": since.strftime("%Y%m%d"),
-            "to": until.strftime("%Y%m%d"),
-            "limit": str(min(100, MAX_RECORDS_PER_SOURCE - len(records))),
-        }
-        try:
-            _, lines = await _get_text(session, api, params)
-            queried += 1
-            for line in lines.splitlines():
-                if not line.strip():
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                stamp = str(row.get("timestamp") or "")
-                archive = f"{api}?url={quote(target_url, safe='')}"
-                item = _record(
-                    "commoncrawl", _parse_timestamp(stamp), row.get("url") or target_url,
-                    archive, row.get("mime"), row.get("status"), row.get("digest"),
-                    row.get("length"), since, until,
+    selected = select_commoncrawl_collections(collections, since, until)
+    if not selected:
+        return [], "Common Crawl yayınlanmış indekslerinde bu tarih aralığını kapsayan tarama yok."
+
+    semaphore = asyncio.Semaphore(4)
+
+    async def run_one(collection):
+        async with semaphore:
+            try:
+                return await _query_commoncrawl_collection(
+                    session, collection, target_url, since, until
                 )
-                if item:
-                    records.append(item)
-        except Exception:
-            # Keep one unavailable crawl collection from aborting the other collections.
-            continue
-    if queried == 0:
-        raise RuntimeError("Common Crawl indekslerine ulaşılamadı.")
-    return records[:MAX_RECORDS_PER_SOURCE], f"{queried} Common Crawl indeksinde arama yapıldı."
+            except Exception:
+                return [], False
+
+    outcomes = await asyncio.gather(*(run_one(item) for item in selected))
+    successful = sum(1 for _records, ok in outcomes if ok)
+    records = [record for batch, _ok in outcomes for record in batch]
+    if successful == 0:
+        raise RuntimeError("Common Crawl indekslerine erişilemedi.")
+    records.sort(key=lambda item: item["captured_at"], reverse=True)
+    return records[:MAX_RECORDS_PER_SOURCE], (
+        f"{successful}/{len(selected)} tarihçe ile eşleşen Common Crawl indeksi sorgulandı."
+    )
 
 
 async def _run_source(source_id, session, target_url, since, until):
