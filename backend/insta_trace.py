@@ -293,7 +293,7 @@ def _commoncrawl_date(value: str | None) -> datetime | None:
 
 
 def select_commoncrawl_collections(
-    collections: list[dict], since: datetime, until: datetime, limit: int = 8
+    collections: list[dict], since: datetime, until: datetime, limit: int = 12
 ) -> list[dict]:
     """Choose indexes whose published crawl window intersects the requested period."""
     selected = []
