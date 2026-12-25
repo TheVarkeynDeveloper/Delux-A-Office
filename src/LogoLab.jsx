@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from "react";
+import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw} from "lucide-react";
 import "./logo-lab.css";
 
@@ -103,6 +103,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
  const [aiOpen,setAiOpen]=useState(false),[brandName,setBrandName]=useState(""),[prompt,setPrompt]=useState("");
  const [concepts,setConcepts]=useState([]),[selectedConcept,setSelectedConcept]=useState(0),[aiBusy,setAiBusy]=useState(false),[aiError,setAiError]=useState("");
  const [mockupMode,setMockupMode]=useState("none"),[pdfBusy,setPdfBusy]=useState(false);
+ const dragRef=useRef(null);
  const canUseAI=["vip","admin","developer"].includes(user?.role);
  const selected=items.find(x=>x.id===selectedId)||null;
  const activeConcept=concepts[selectedConcept]||null;
@@ -255,6 +256,32 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   const a=document.createElement("a");a.href=u;a.download=(brandName||"delux-logo")+"-"+(activeConcept.name||"concept").toLowerCase()+".svg";a.click();URL.revokeObjectURL(u);
  };
  const preview=useMemo(()=>makeSvg(items,true),[items]);
+ const beginCanvasDrag=e=>{
+  const layer=e.target.closest?.("[data-layer-id]");
+  if(!layer||!e.currentTarget.contains(layer))return;
+  const layerId=layer.getAttribute("data-layer-id"),item=items.find(x=>x.id===layerId);
+  if(!item)return;
+  const rect=e.currentTarget.getBoundingClientRect();
+  dragRef.current={id:layerId,startX:e.clientX,startY:e.clientY,originX:item.x,originY:item.y,rect,initial:items,moved:false};
+  setSelectedId(layerId);
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+  e.preventDefault();
+ };
+ const moveCanvasDrag=e=>{
+  const drag=dragRef.current;if(!drag)return;
+  const dx=(e.clientX-drag.startX)*900/drag.rect.width,dy=(e.clientY-drag.startY)*620/drag.rect.height;
+  if(Math.abs(dx)+Math.abs(dy)>1)drag.moved=true;
+  if(!drag.moved)return;
+  setItems(current=>current.map(item=>item.id===drag.id?{...item,x:Math.max(0,Math.min(900,drag.originX+dx)),y:Math.max(0,Math.min(620,drag.originY+dy))}:item));
+  setSaved(false);
+ };
+ const endCanvasDrag=e=>{
+  const drag=dragRef.current;if(!drag)return;
+  if(drag.moved){setHistory(h=>[...h.slice(-29),drag.initial]);setFuture([]);}
+  dragRef.current=null;
+  if(e.currentTarget.hasPointerCapture?.(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+ };
+
  return <div className="logo-lab-page">
   <header className="logo-lab-head">
    <div><div className="logo-lab-kicker">✦ DELUX CREATIVE SYSTEM / 01</div><h1>LOGO <em>LAB</em></h1><p>Marka kimliği tasarla. Dört AI konseptini karşılaştır, katmanları düzenle ve dışa aktar.</p></div>
@@ -277,14 +304,14 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
    <section className="ll-canvas-panel">
     <div className="ll-canvas-label"><span>CANVAS <b>900 × 620</b></span><span>SVG VECTOR</span></div>
     <div className="ll-canvas" style={{background:transparent?"repeating-conic-gradient(#292b3c 0% 25%,#1b1d2b 0% 50%) 50%/22px 22px":background}}>
-     <svg viewBox="0 0 900 620" role="img" aria-label="Logo tasarım tuvali">
+     <svg viewBox="0 0 900 620" role="img" aria-label="Logo tasarım tuvali" onPointerDown={beginCanvasDrag} onPointerMove={moveCanvasDrag} onPointerUp={endCanvasDrag} onPointerCancel={endCanvasDrag}>
       {items.map(o=>o.type==="svg"
-       ?<g key={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} transform={"translate("+(o.x-450)+" "+(o.y-310)+") scale("+(o.scale||1)+")"} opacity={o.opacity??1} style={{cursor:"pointer"}} dangerouslySetInnerHTML={{__html:o.markup}}/>
-       :<g key={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} style={{cursor:"pointer"}}>{o.type==="text"?<text x={o.x} y={o.y} textAnchor="middle" fill={o.fill} fontSize={o.fontSize} fontWeight={o.fontWeight||600} letterSpacing={o.letterSpacing||0} opacity={o.opacity??1}>{o.text}</text>:o.type==="rect"?<rect x={o.x-o.w/2} y={o.y-o.h/2} width={o.w} height={o.h} rx={o.rx||0} fill={o.fill} opacity={o.opacity??1}/>:<circle cx={o.x} cy={o.y} r={o.r||40} fill={o.fill} stroke={o.stroke||"none"} strokeWidth={o.strokeWidth||0} opacity={o.opacity??1}/>}</g>
+       ?<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} transform={"translate("+(o.x-450)+" "+(o.y-310)+") scale("+(o.scale||1)+")"} opacity={o.opacity??1} style={{cursor:"pointer"}} dangerouslySetInnerHTML={{__html:o.markup}}/>
+       :<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} style={{cursor:"grab",touchAction:"none"}}>{o.type==="text"?<text x={o.x} y={o.y} textAnchor="middle" fill={o.fill} fontSize={o.fontSize} fontWeight={o.fontWeight||600} letterSpacing={o.letterSpacing||0} opacity={o.opacity??1}>{o.text}</text>:o.type==="rect"?<rect x={o.x-o.w/2} y={o.y-o.h/2} width={o.w} height={o.h} rx={o.rx||0} fill={o.fill} opacity={o.opacity??1}/>:<circle cx={o.x} cy={o.y} r={o.r||40} fill={o.fill} stroke={o.stroke||"none"} strokeWidth={o.strokeWidth||0} opacity={o.opacity??1}/>}</g>
       )}
      </svg>
     </div>
-    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"} · CTRL+D ÇOĞALT · DEL SİL · CTRL+S KAYDET</span></footer>
+    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"} · SÜRÜKLE TAŞI · CTRL+D ÇOĞALT · DEL SİL · CTRL+S KAYDET</span></footer>
     <div className="ll-mockup-controls"><b>3D / MOCKUP</b><button className={mockupMode==="metal"?"on":""} onClick={()=>setMockupMode(v=>v==="metal"?"none":"metal")}><Box size={14}/> Metal tabela</button><button className={mockupMode==="card"?"on":""} onClick={()=>setMockupMode(v=>v==="card"?"none":"card")}>Kartvizit</button><button className={mockupMode==="app"?"on":""} onClick={()=>setMockupMode(v=>v==="app"?"none":"app")}>Uygulama ikonu</button></div>
    </section>
 
