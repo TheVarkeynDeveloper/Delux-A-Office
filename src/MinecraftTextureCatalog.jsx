@@ -66,7 +66,7 @@ function ItemPreview({ entry, activeTextureData, rotation, onPointerDown, onPoin
   </div>;
 }
 
-export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, onSaveCurrent, notify }) {
+export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, onSaveCurrent, saving=false, notify }) {
   const [catalog, setCatalog] = useState({ blocks: [], items: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -221,7 +221,7 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
     chooseEntry(navigationEntries[nextIndex]);
   }
   async function saveAndNext() {
-    if (!current || !onSaveCurrent) return;
+    if (!current || !onSaveCurrent || saving) return;
     const saved = await onSaveCurrent();
     if (saved !== false) navigateSelection(1);
   }
@@ -285,8 +285,8 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
         </div>
         <div className="ts-catalog-nav">
           <button type="button" onClick={()=>navigateSelection(-1)} disabled={!current||navigationEntries.length<2}>‹ ÖNCEKİ</button>
-          <button type="button" className="save-next" onClick={saveAndNext} disabled={!current||!onSaveCurrent}>
-            <Save size={13}/> KAYDET & SONRAKİ <ArrowRight size={13}/>
+          <button type="button" className="save-next" onClick={saveAndNext} disabled={!current||!onSaveCurrent||saving}>
+            <Save size={13}/> {saving?"KAYDEDİLİYOR":"KAYDET & SONRAKİ"} <ArrowRight size={13}/>
           </button>
           <button type="button" onClick={()=>navigateSelection(1)} disabled={!current||navigationEntries.length<2}>SONRAKİ ›</button>
         </div>

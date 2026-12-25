@@ -338,7 +338,7 @@ export default function TextureStudio({user,notify}) {
   const saveTexture=async()=>{
     if(!canvasRef.current)return false;
     const safe=safeName(name).split("/").pop(),assetPath=String(path||"").trim();
-    if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")||assetPath.includes("\\\\")){
+    if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")||assetPath.includes("\\")){
       say("Dosya yolu assets/minecraft/textures/ altında güvenli bir PNG yolu olmalı.",true);return false;
     }
     const existing=assets.find(x=>(x.version||version)===version&&x.path===assetPath);
@@ -544,7 +544,7 @@ export default function TextureStudio({user,notify}) {
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
     </section>
 
-    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} onSaveCurrent={saveTexture} notify={notify}/>
+    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} onSaveCurrent={saveTexture} saving={assetSaving} notify={notify}/>
 
     <div className="ts-main-grid">
       <aside className="ts-left-panel">
