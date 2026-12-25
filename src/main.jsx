@@ -14,6 +14,7 @@ const GameCreate = React.lazy(() => import("./GameCreate.jsx"));
 const TelegramControl = React.lazy(() => import("./TelegramControl.jsx"));
 const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 const InstaTrace = React.lazy(() => import("./InstaTrace.jsx"));
+const TextureStudio = React.lazy(() => import("./TextureStudio.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -105,6 +106,7 @@ const PAGE_LOADING_META = {
   "delux-ai": { label: "DELUX AI", title: "DELUX AI AÇILIYOR", description: "Standart ücretsiz kod analiz motoru hazırlanıyor.", tone: "blue" },
   "delux-vip-ai": { label: "DELUX VIP AI", title: "DELUX VIP AI AÇILIYOR", description: "Gelişmiş ücretsiz kod analiz motoru hazırlanıyor.", tone: "violet" },
   "ai-department": { label: "AI DEPARTMANI", title: "AI DEPARTMANI AÇILIYOR", description: "Uzman profilleri ve görev komuta merkezi hazırlanıyor.", tone: "violet" },
+  "texture-studio": { label: "MINECRAFT TEXTURE STUDIO", title: "TEXTURE LAB AÇILIYOR", description: "Minecraft kaynak paketi editörü hazırlanıyor.", tone: "green" },
   "mc-server": { label: "MC SERVER", title: "MC SERVER ALANI AÇILIYOR", description: "Minecraft sunucu yönetimi için gerekli alan hazırlanıyor.", tone: "green" },
   "mc-server-cheats": { label: "MC SERVER ARAÇLARI", title: "MC SERVER ARAÇLARI YÜKLENİYOR", description: "Minecraft sunucu araçları hazırlanıyor.", tone: "green" },
   "steam-games": { label: "STEAM GAMES", title: "STEAM GAMES ALANI AÇILIYOR", description: "Steam oyun içerikleri ve araçları hazırlanıyor.", tone: "blue" },
@@ -446,6 +448,7 @@ function App() {
     ["home", "Ana Sayfa", LayoutDashboard],
     ["anonymous-chat", "ANONİM SOHBET", MessageSquareText],
     ["game-create", "GAME CREATE", Gamepad2],
+    ["texture-studio", "MINECRAFT TEXTURE STUDIO", ImagePlus],
     ["tools-platform", "TOOLLAR", Wrench],
     ["termux-tools", "TERMUX TOOLLARI", Terminal],
     ["python-tools", "PYTHON TOOLLARI", Code2],
@@ -557,6 +560,7 @@ function App() {
         {page === "delux-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "delux-vip-ai" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AssistantWorkspace mode="delux_vip_ai" user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "ai-department" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><AIDepartment apiBase={API_BASE} notify={setToast}/></React.Suspense>} 
+        {page === "texture-studio" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TextureStudio user={user} notify={setToast}/></React.Suspense>}
         {page === "game-create" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><GameCreate apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "telegram-bots" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><TelegramControl apiBase={API_BASE} notify={setToast}/></React.Suspense>}
         {page === "insta-trace" && <React.Suspense fallback={workspaceLoading ? null : <SectionLoading page={page} selected={selected}/>}><InstaTrace user={user} apiBase={API_BASE} notify={setToast}/></React.Suspense>}

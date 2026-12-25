@@ -1,0 +1,469 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Brush, Eraser, PaintBucket, Pipette, Undo2, Redo2, Download, Sparkles, Upload,
+  Save, Trash2, Layers3, LockKeyhole, CheckCircle2, Grid3X3, ImagePlus,
+  FolderOpen, RefreshCw, Palette, WandSparkles, FileArchive, ShieldCheck
+} from "lucide-react";
+import "./texture-studio.css";
+
+const API = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
+const STORE_KEY = "dht.texture-studio.v1";
+const FORMATS = {
+  "1.8":1,"1.8.1":1,"1.8.2":1,"1.8.3":1,"1.8.4":1,"1.8.5":1,"1.8.6":1,"1.8.7":1,"1.8.8":1,"1.8.9":1,
+  "1.9":2,"1.9.1":2,"1.9.2":2,"1.9.3":2,"1.9.4":2,"1.10":2,"1.10.1":2,"1.10.2":2,
+  "1.11":3,"1.11.1":3,"1.11.2":3,"1.12":3,"1.12.1":3,"1.12.2":3,
+  "1.13":4,"1.13.1":4,"1.13.2":4,"1.14":4,"1.14.1":4,"1.14.2":4,"1.14.3":4,"1.14.4":4,
+  "1.15":5,"1.15.1":5,"1.15.2":5,"1.16":5,"1.16.1":5,"1.16.2":6,"1.16.3":6,"1.16.4":6,"1.16.5":6,
+  "1.17":7,"1.17.1":7,"1.18":8,"1.18.1":8,"1.18.2":8,
+  "1.19":9,"1.19.1":9,"1.19.2":9,"1.19.3":12,"1.19.4":13,
+  "1.20":15,"1.20.1":15,"1.20.2":18,"1.20.3":22,"1.20.4":22,"1.20.5":32,"1.20.6":32,
+  "1.21":34,"1.21.1":34,"1.21.2":42,"1.21.3":42,"1.21.4":46,"1.21.5":55,"1.21.6":63,"1.21.7":64,"1.21.8":64,"1.21.9":69,"1.21.10":69,"1.21.11":75,
+  "26.1":84,"26.1.1":84,"26.1.2":84,"26.2":88,"26.3":97.1,"26.4":104,"26.4.1":104
+};
+const VERSIONS = Object.keys(FORMATS);
+const CATEGORIES = [
+  {id:"block",label:"Bloklar",desc:"Zemin, cevher, taş ve yapı dokuları.",icon:"▦"},
+  {id:"item",label:"Eşyalar",desc:"Kılıç, alet ve envanter görselleri.",icon:"◇"},
+  {id:"gui",label:"Arayüz",desc:"Envanter ve oyun arayüzü dokuları.",icon:"▤"},
+  {id:"crosshair",label:"Crosshair",desc:"Oyun içi nişangâh tasarımı.",icon:"＋"}
+];
+const COLORS = ["#52d88b","#d5f2e2","#263c34","#efb84b","#5d9df4","#bb8cff","#f37a86","#f3f3f3","#222831"];
+
+function compare(a,b) {
+  const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number);
+  for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p-q;}
+  return 0;
+}
+function safeName(value) {
+  return String(value||"custom_texture").normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase().replace(/[^a-z0-9/_-]+/g,"_").replace(/\/+/g,"/").replace(/^\/+|\/+$/g,"").slice(0,72)||"custom_texture";
+}
+function texturePath(kind,name,version) {
+  const root="assets/minecraft/textures/",n=safeName(name).split("/").pop();
+  if(kind==="block")return root+(compare(version,"1.13")>=0?"block/":"blocks/")+n+".png";
+  if(kind==="item")return root+(compare(version,"1.13")>=0?"item/":"items/")+n+".png";
+  if(kind==="crosshair")return root+(compare(version,"1.20.2")>=0?"gui/sprites/hud/crosshair.png":"gui/icons.png");
+  return root+"gui/"+n+".png";
+}
+function packMetadata(version,description) {
+  const value=FORMATS[version]??1;
+  const pack={description:String(description||"Delux Texture Studio").slice(0,120)};
+  if(compare(version,"1.21.9")>=0) {
+    const parts=String(value).split(".");
+    pack.min_format=[Number(parts[0]),Number(parts[1]||0)];
+    pack.max_format=[Number(parts[0]),Number(parts[1]||0)];
+  } else {
+    pack.pack_format=value;
+    if(compare(version,"1.20.2")>=0)pack.supported_formats={min_inclusive:value,max_inclusive:value};
+  }
+  return JSON.stringify({pack},null,2);
+}
+function readLocal() {
+  try{return JSON.parse(localStorage.getItem(STORE_KEY)||"null");}catch{return null;}
+}
+function id() { return globalThis.crypto?.randomUUID?.()||("dht-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)); }
+function fromDataUrl(value) {
+  const raw=atob(String(value).split(",")[1]||"");
+  const bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
+function crc32(bytes) {
+  let crc=0xFFFFFFFF;
+  for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc&1)?(0xEDB88320^(crc>>>1)):(crc>>>1);}
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function makeZip(files) {
+  const encoder=new TextEncoder(),local=[],central=[];
+  let offset=0,centralBytes=0;
+  const u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n>>>0,true);
+  for(const file of files) {
+    const name=encoder.encode(file.name),data=file.bytes;
+    if(data.length>0xFFFFFFFF||offset>0xFFFFFFFF)throw new Error("ZIP dosya boyutu sınırını aştı.");
+    const sum=crc32(data),lh=new Uint8Array(30+name.length),lv=new DataView(lh.buffer);
+    u32(lv,0,0x04034B50);u16(lv,4,20);u16(lv,6,0x0800);u16(lv,8,0);u16(lv,10,0);u16(lv,12,0x0021);
+    u32(lv,14,sum);u32(lv,18,data.length);u32(lv,22,data.length);u16(lv,26,name.length);u16(lv,28,0);lh.set(name,30);
+    local.push(lh,data);
+    const ch=new Uint8Array(46+name.length),cv=new DataView(ch.buffer);
+    u32(cv,0,0x02014B50);u16(cv,4,20);u16(cv,6,20);u16(cv,8,0x0800);u16(cv,10,0);u16(cv,12,0);u16(cv,14,0x0021);
+    u32(cv,16,sum);u32(cv,20,data.length);u32(cv,24,data.length);u16(cv,28,name.length);u16(cv,30,0);u16(cv,32,0);
+    u16(cv,34,0);u16(cv,36,0);u32(cv,38,0);u32(cv,42,offset);ch.set(name,46);central.push(ch);
+    offset+=lh.length+data.length;centralBytes+=ch.length;
+  }
+  if(files.length>65535)throw new Error("Pakette çok fazla dosya var.");
+  const end=new Uint8Array(22),ev=new DataView(end.buffer);
+  u32(ev,0,0x06054B50);u16(ev,4,0);u16(ev,6,0);u16(ev,8,files.length);u16(ev,10,files.length);
+  u32(ev,12,centralBytes);u32(ev,16,offset);u16(ev,20,0);
+  return new Blob([...local,...central,end],{type:"application/zip"});
+}
+function imageFromUrl(source) {
+  return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("Görsel açılamadı."));image.src=source;});
+}
+function formatBytes(value) {
+  if(value<1024)return value+" B";
+  if(value<1024*1024)return (value/1024).toFixed(1)+" KB";
+  return (value/1024/1024).toFixed(2)+" MB";
+}
+
+export default function TextureStudio({user,notify}) {
+  const saved=useMemo(()=>readLocal(),[]);
+  const canvasRef=useRef(null),gridRef=useRef(null);
+  const drawing=useRef(false),lastPoint=useRef(null),history=useRef([]),redoStack=useRef([]),resizeDraft=useRef(null);
+  const [projectId,setProjectId]=useState(()=>saved?.projectId||id());
+  const [projectName,setProjectName]=useState(()=>saved?.projectName||"Yeni Texture Pack");
+  const [description,setDescription]=useState(()=>saved?.description||"Delux ile hazırlanmış özel Minecraft kaynak paketi.");
+  const [version,setVersion]=useState(()=>FORMATS[saved?.version]?saved.version:"1.8");
+  const [resolution,setResolution]=useState(()=>[16,32,64,128].includes(Number(saved?.resolution))?Number(saved.resolution):16);
+  const [kind,setKind]=useState(()=>CATEGORIES.some(x=>x.id===saved?.kind)?saved.kind:"block");
+  const [tool,setTool]=useState("pen"),[color,setColor]=useState(()=>/^#[0-9a-f]{6}$/i.test(saved?.color||"")?saved.color:"#52d88b");
+  const [name,setName]=useState(()=>saved?.name||"custom_block");
+  const [path,setPath]=useState(()=>saved?.path||texturePath(saved?.kind||"block",saved?.name||"custom_block",saved?.version||"1.8"));
+  const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets:[]);
+  const [atlas,setAtlas]=useState(()=>saved?.atlas||"");
+  const [draft,setDraft]=useState(()=>saved?.draft||"");
+  const [gridVisible,setGridVisible]=useState(true);
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [projects,setProjects]=useState([]);
+  const [selectedProject,setSelectedProject]=useState("");
+  const [aiConfigured,setAiConfigured]=useState(false);
+  const [aiMessage,setAiMessage]=useState("");
+  const isVip=["vip","admin","developer"].includes(user?.role);
+  const selectedCategory=CATEGORIES.find(x=>x.id===kind)||CATEGORIES[0];
+
+  const say=useCallback((message,isError=false)=>{
+    setNotice(message);
+    if(notify)notify(message);
+    if(isError)setAiMessage(message);
+  },[notify]);
+
+  const updateGrid=useCallback(()=>{
+    const layer=gridRef.current;if(!layer)return;
+    layer.width=resolution;layer.height=resolution;
+    const context=layer.getContext("2d");context.clearRect(0,0,resolution,resolution);
+    if(!gridVisible)return;
+    context.strokeStyle="rgba(125,160,135,.38)";context.lineWidth=Math.max(.06,1/resolution);
+    context.beginPath();
+    for(let i=0;i<=resolution;i++){context.moveTo(i,0);context.lineTo(i,resolution);context.moveTo(0,i);context.lineTo(resolution,i);}
+    context.stroke();
+  },[resolution,gridVisible]);
+
+  const loadDraft=useCallback(async(dataUrl)=>{
+    if(!dataUrl||!canvasRef.current)return;
+    const image=await imageFromUrl(dataUrl),ctx=canvasRef.current.getContext("2d",{willReadFrequently:true});
+    ctx.clearRect(0,0,resolution,resolution);ctx.imageSmoothingEnabled=false;ctx.drawImage(image,0,0,resolution,resolution);
+    setDraft(canvasRef.current.toDataURL("image/png"));
+    updateGrid();
+  },[resolution,updateGrid]);
+
+  useEffect(()=>{
+    const canvas=canvasRef.current;if(!canvas)return;
+    canvas.width=resolution;canvas.height=resolution;
+    const context=canvas.getContext("2d",{willReadFrequently:true});context.clearRect(0,0,resolution,resolution);
+    updateGrid();
+    const pending=resizeDraft.current;resizeDraft.current=null;
+    if(pending)loadDraft(pending).catch(()=>{});
+    else if(draft)loadDraft(draft).catch(()=>{});
+  },[resolution]);
+
+  useEffect(()=>{updateGrid();},[updateGrid]);
+
+  useEffect(()=>{
+    try {
+      localStorage.setItem(STORE_KEY,JSON.stringify({
+        projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft
+      }));
+    } catch {
+      setNotice("Yerel kayıt alanı doldu. Paketi ZIP olarak indirip eski dokuları azalt.");
+    }
+  },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft]);
+
+  useEffect(()=>{
+    let live=true;
+    fetch(API+"/api/v1/texture-studio/status",{credentials:"include"})
+      .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"AI durumu okunamadı.");return data;})
+      .then(data=>{if(live)setAiConfigured(Boolean(data.ai_configured));})
+      .catch(()=>{if(live)setAiConfigured(false);});
+    if(user) {
+      fetch(API+"/api/v1/texture-studio/projects",{credentials:"include"})
+        .then(async response=>response.ok?response.json():{projects:[]})
+        .then(data=>{if(live)setProjects(Array.isArray(data.projects)?data.projects:[]);})
+        .catch(()=>{if(live)setProjects([]);});
+    } else setProjects([]);
+    return ()=>{live=false;};
+  },[user?.username,user?.role]);
+
+  const snapshot=()=>{
+    if(!canvasRef.current)return;
+    history.current.push(canvasRef.current.toDataURL("image/png"));
+    if(history.current.length>40)history.current.shift();
+    redoStack.current=[];
+  };
+  const pointAt=event=>{
+    const rect=canvasRef.current.getBoundingClientRect();
+    return {x:Math.max(0,Math.min(resolution-1,Math.floor((event.clientX-rect.left)/rect.width*resolution))),
+      y:Math.max(0,Math.min(resolution-1,Math.floor((event.clientY-rect.top)/rect.height*resolution)))};
+  };
+  const paint=(ctx,p,erase)=>{
+    ctx.globalCompositeOperation=erase?"destination-out":"source-over";ctx.fillStyle=erase?"rgba(0,0,0,0)":color;
+    ctx.fillRect(p.x,p.y,1,1);ctx.globalCompositeOperation="source-over";
+  };
+  const line=(ctx,a,b,erase)=>{
+    let x=a.x,y=a.y,dx=Math.abs(b.x-a.x),sx=a.x<b.x?1:-1,dy=-Math.abs(b.y-a.y),sy=a.y<b.y?1:-1,err=dx+dy;
+    while(true){paint(ctx,{x,y},erase);if(x===b.x&&y===b.y)break;const e2=2*err;if(e2>=dy){err+=dy;x+=sx;}if(e2<=dx){err+=dx;y+=sy;}}
+  };
+  const fillAt=start=>{
+    const ctx=canvasRef.current.getContext("2d",{willReadFrequently:true}),image=ctx.getImageData(0,0,resolution,resolution),pixels=image.data;
+    const startIndex=(start.y*resolution+start.x)*4,target=[pixels[startIndex],pixels[startIndex+1],pixels[startIndex+2],pixels[startIndex+3]];
+    const hex=color.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    const next=tool==="eraser"?[0,0,0,0]:hex?[parseInt(hex[1],16),parseInt(hex[2],16),parseInt(hex[3],16),255]:[82,216,139,255];
+    if(target.every((value,index)=>value===next[index]))return;
+    const seen=new Uint8Array(resolution*resolution),queue=[start.y*resolution+start.x];seen[queue[0]]=1;
+    for(let cursor=0;cursor<queue.length;cursor++){
+      const position=queue[cursor],index=position*4;
+      if(pixels[index]!==target[0]||pixels[index+1]!==target[1]||pixels[index+2]!==target[2]||pixels[index+3]!==target[3])continue;
+      pixels[index]=next[0];pixels[index+1]=next[1];pixels[index+2]=next[2];pixels[index+3]=next[3];
+      const x=position%resolution,y=Math.floor(position/resolution),neighbors=[];
+      if(x>0)neighbors.push(position-1);if(x<resolution-1)neighbors.push(position+1);
+      if(y>0)neighbors.push(position-resolution);if(y<resolution-1)neighbors.push(position+resolution);
+      for(const value of neighbors)if(!seen[value]){seen[value]=1;queue.push(value);}
+    }
+    ctx.putImageData(image,0,0);
+  };
+  const onPointerDown=event=>{
+    if(event.button!==0&&event.button!==2)return;
+    event.preventDefault();canvasRef.current.setPointerCapture?.(event.pointerId);
+    const point=pointAt(event),ctx=canvasRef.current.getContext("2d",{willReadFrequently:true}),erase=event.button===2||tool==="eraser";
+    if(tool==="picker"){
+      const pixel=ctx.getImageData(point.x,point.y,1,1).data;
+      if(pixel[3])setColor("#"+[pixel[0],pixel[1],pixel[2]].map(v=>v.toString(16).padStart(2,"0")).join(""));
+      return;
+    }
+    snapshot();
+    if(tool==="fill"){fillAt(point);setDraft(canvasRef.current.toDataURL("image/png"));return;}
+    drawing.current=true;lastPoint.current=point;paint(ctx,point,erase);
+  };
+  const onPointerMove=event=>{
+    if(!drawing.current||!lastPoint.current)return;
+    event.preventDefault();const point=pointAt(event);
+    line(canvasRef.current.getContext("2d"),lastPoint.current,point,event.buttons===2||tool==="eraser");
+    lastPoint.current=point;
+  };
+  const onPointerUp=()=>{
+    if(!drawing.current)return;
+    drawing.current=false;lastPoint.current=null;
+    if(canvasRef.current)setDraft(canvasRef.current.toDataURL("image/png"));
+  };
+  const undo=async()=>{
+    if(!history.current.length)return;
+    redoStack.current.push(canvasRef.current.toDataURL("image/png"));
+    await loadDraft(history.current.pop());
+  };
+  const redo=async()=>{
+    if(!redoStack.current.length)return;
+    history.current.push(canvasRef.current.toDataURL("image/png"));
+    await loadDraft(redoStack.current.pop());
+  };
+  const changeCategory=next=>{
+    setKind(next);
+    const nextName=next==="block"?"custom_block":next==="item"?"custom_item":next==="crosshair"?"custom_crosshair":"custom_gui";
+    setName(nextName);setPath(texturePath(next,nextName,version));
+  };
+  const changeVersion=next=>{setVersion(next);setPath(texturePath(kind,name,next));};
+  const changeResolution=next=>{
+    if(canvasRef.current)resizeDraft.current=canvasRef.current.toDataURL("image/png");
+    setResolution(Number(next));history.current=[];redoStack.current=[];
+  };
+  const importImage=file=>{
+    if(!file)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>4*1024*1024){say("PNG, JPG veya WebP seç. Dosya sınırı 4 MB.",true);return;}
+    const reader=new FileReader();
+    reader.onload=async()=>{try{await loadDraft(String(reader.result));say("Görsel çizim alanına aktarıldı.");}catch{say("Görsel okunamadı.",true);}};
+    reader.onerror=()=>say("Dosya okunamadı.",true);reader.readAsDataURL(file);
+  };
+  const saveTexture=()=>{
+    const safe=safeName(name).split("/").pop(),assetPath=String(path||"").trim();
+    if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")){
+      say("Dosya yolu assets/minecraft/textures/ altında bir PNG olmalı.",true);return;
+    }
+    const item={id:id(),kind,name:safe,path:assetPath,resolution,data:canvasRef.current.toDataURL("image/png"),updatedAt:new Date().toISOString()};
+    setAssets(old=>{const exists=old.findIndex(x=>x.path===item.path);return exists<0?[...old,item]:old.map((x,i)=>i===exists?item:x);});
+    say("Doku kütüphaneye eklendi.");
+  };
+  const editAsset=async asset=>{
+    setKind(asset.kind);setName(asset.name);setPath(asset.path);
+    if(Number(asset.resolution)!==resolution&&[16,32,64,128].includes(Number(asset.resolution))){
+      resizeDraft.current=asset.data;setResolution(Number(asset.resolution));
+    } else await loadDraft(asset.data);
+  };
+  const exportPack=async()=>{
+    try{
+      setBusy(true);
+      const items=assets.length?assets:[{kind,name:safeName(name).split("/").pop(),path,resolution,data:canvasRef.current.toDataURL("image/png")}];
+      const files=[{name:"pack.mcmeta",bytes:new TextEncoder().encode(packMetadata(version,description))}],paths=new Set(["pack.mcmeta"]);
+      for(const asset of items){
+        let target=asset.path,source=asset.data;
+        if(asset.kind==="crosshair"&&compare(version,"1.20.2")<0){
+          if(!atlas)throw new Error("1.8–1.20.1 için vanilla icons.png atlasını yüklemelisin.");
+          const base=await imageFromUrl(atlas),cross=await imageFromUrl(asset.data),merged=document.createElement("canvas");
+          merged.width=base.naturalWidth;merged.height=base.naturalHeight;const context=merged.getContext("2d");context.imageSmoothingEnabled=false;
+          context.drawImage(base,0,0);context.drawImage(cross,0,0,16,16);source=merged.toDataURL("image/png");target="assets/minecraft/textures/gui/icons.png";
+        }
+        if(paths.has(target))throw new Error("ZIP içinde tekrarlanan dosya yolu: "+target);
+        if(!target.startsWith("assets/minecraft/textures/")||!target.endsWith(".png")||target.includes(".."))throw new Error("Geçersiz doku yolu: "+target);
+        paths.add(target);files.push({name:target,bytes:fromDataUrl(source)});
+      }
+      const blob=makeZip(files),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+      anchor.href=url;anchor.download=safeName(projectName).replace(/\//g,"-")+"-"+version+".zip";
+      document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+      say("Resource Pack ZIP hazır · "+formatBytes(blob.size));
+    }catch(error){say(error.message||"ZIP oluşturulamadı.",true);}
+    finally{setBusy(false);}
+  };
+  const saveProject=async()=>{
+    if(!user){say("Cloud Vault için Delux hesabına giriş yap.",true);return;}
+    try{
+      setBusy(true);
+      const body={id:projectId,name:projectName,version,data:{description,resolution,kind,color,textureName:name,path,assets,atlas,draft:canvasRef.current.toDataURL("image/png")}};
+      const response=await fetch(API+"/api/v1/texture-studio/projects",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||"Proje kaydedilemedi.");
+      say("Proje Delux hesabına kaydedildi.");
+      const list=await fetch(API+"/api/v1/texture-studio/projects",{credentials:"include"}).then(r=>r.ok?r.json():{projects:[]});
+      setProjects(list.projects||[]);
+    }catch(error){say(error.message,true);}
+    finally{setBusy(false);}
+  };
+  const openProject=async projectIdToOpen=>{
+    if(!projectIdToOpen)return;
+    try{
+      const response=await fetch(API+"/api/v1/texture-studio/projects/"+encodeURIComponent(projectIdToOpen),{credentials:"include"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||"Proje açılamadı.");
+      const p=data.project||{},d=p.data||{};
+      setProjectId(p.id);setProjectName(p.name);setDescription(d.description||"");
+      setVersion(FORMATS[p.version]?p.version:"1.8");setKind(CATEGORIES.some(x=>x.id===d.kind)?d.kind:"block");
+      setColor(d.color||"#52d88b");setName(d.textureName||"custom_block");
+      setResolution([16,32,64,128].includes(Number(d.resolution))?Number(d.resolution):16);
+      setPath(d.path||"assets/minecraft/textures/blocks/custom_block.png");setAssets(Array.isArray(d.assets)?d.assets:[]);
+      setAtlas(d.atlas||"");resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
+      say("Proje açıldı.");
+    }catch(error){say(error.message,true);}
+  };
+  const uploadAtlas=file=>{
+    if(!file)return;
+    if(file.type!=="image/png"||file.size>8*1024*1024){say("Atlas PNG olmalı ve 8 MB sınırını aşmamalı.",true);return;}
+    const reader=new FileReader();reader.onload=()=>setAtlas(String(reader.result));reader.readAsDataURL(file);
+  };
+  const generateAI=async()=>{
+    const prompt=document.getElementById("dht-texture-prompt")?.value?.trim()||"";
+    if(!isVip){say("AI ile doku oluşturma yalnızca VIP üyeler için.",true);return;}
+    if(!aiConfigured){say("Delux AI görsel servisi henüz hazır değil.",true);return;}
+    if(prompt.length<4){say("En az 4 karakterlik bir tasarım açıklaması yaz.",true);return;}
+    try{
+      setBusy(true);setAiMessage("Delux AI doku hazırlıyor…");
+      const response=await fetch(API+"/api/v1/texture-studio/ai/generate",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,kind})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.detail||"AI görseli üretilemedi.");
+      await loadDraft("data:"+(data.mime_type||"image/png")+";base64,"+data.image_base64);
+      setAiMessage("Görsel hazır. İncele ve kütüphaneye ekle.");say("AI dokusu editöre aktarıldı.");
+    }catch(error){setAiMessage(error.message);say(error.message,true);}
+    finally{setBusy(false);}
+  };
+
+  return <div className="texture-studio">
+    <section className="ts-hero">
+      <div className="ts-hero-copy">
+        <div className="ts-eyebrow"><span/> DELUX CREATIVE LAB <i>·</i> MINECRAFT JAVA</div>
+        <h1>TEXTURE <em>STUDIO</em></h1>
+        <p>Kendi kaynak paketini piksel piksel tasarla. Sürümünü seç, dokularını kaydet ve tek ZIP ile dışa aktar.</p>
+        <div className="ts-hero-tags"><span><CheckCircle2 size={13}/> Pixel editör</span><span><Layers3 size={13}/> Doku kütüphanesi</span><span><FileArchive size={13}/> Resource Pack ZIP</span></div>
+      </div>
+      <div className="ts-hero-art"><div className="ts-orbit ts-orbit-one"/><div className="ts-orbit ts-orbit-two"/><div className="ts-cube">▧</div><span>DELUX / PIXEL LAB</span></div>
+    </section>
+
+    <section className="ts-project-bar">
+      <div className="ts-project-title"><span className="ts-project-icon"><FolderOpen size={18}/></span><div><small>AKTİF PROJE</small><strong>{projectName}</strong></div></div>
+      <div className="ts-project-fields">
+        <input value={projectName} onChange={e=>setProjectName(e.target.value)} maxLength={70} aria-label="Paket adı"/>
+        <select value={version} onChange={e=>changeVersion(e.target.value)} aria-label="Minecraft sürümü">{VERSIONS.map(v=><option key={v} value={v}>Java {v}</option>)}</select>
+        <span className="ts-format">FORMAT <b>{FORMATS[version]}</b></span>
+      </div>
+      <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
+    </section>
+
+    <div className="ts-main-grid">
+      <aside className="ts-left-panel">
+        <div className="ts-panel-heading"><span>DOKU KATEGORİLERİ</span><b>{String(assets.length).padStart(2,"0")}</b></div>
+        <div className="ts-category-list">{CATEGORIES.map(item=><button key={item.id} className={kind===item.id?"active":""} onClick={()=>changeCategory(item.id)}>
+          <span className={"ts-category-icon ts-icon-"+item.id}>{item.icon}</span><span><b>{item.label}</b><small>{item.desc}</small></span>
+        </button>)}</div>
+        <div className="ts-library-heading"><span>PAKETTEKİ DOKULAR</span><b>{assets.length}</b></div>
+        <div className="ts-assets">{assets.length===0?<div className="ts-empty-assets"><ImagePlus size={21}/><span>Henüz doku eklenmedi.</span></div>:
+          assets.map(asset=><div className="ts-asset" key={asset.id}>
+            <button className="ts-asset-preview" onClick={()=>editAsset(asset)} title="Düzenle"><img src={asset.data} alt=""/></button>
+            <button className="ts-asset-name" onClick={()=>editAsset(asset)}><b>{asset.name}</b><small>{asset.kind.toUpperCase()}</small></button>
+            <button className="ts-asset-delete" onClick={()=>setAssets(old=>old.filter(x=>x.id!==asset.id))} aria-label="Sil"><Trash2 size={14}/></button>
+          </div>)}
+        </div>
+        <div className="ts-left-footer"><span/> TARAYICIYA OTOMATİK KAYIT</div>
+      </aside>
+
+      <section className="ts-editor-panel">
+        <div className="ts-editor-head"><div><small>PIXEL WORKSPACE / {kind.toUpperCase()}</small><h2>{selectedCategory.label} editörü</h2></div><div className="ts-editor-stats"><span>{resolution} × {resolution} PX</span><span>JAVA {version}</span></div></div>
+        <div className="ts-toolbar">
+          <div className="ts-tool-group">
+            <button className={tool==="pen"?"active":""} onClick={()=>setTool("pen")} title="Kalem"><Brush size={16}/></button>
+            <button className={tool==="eraser"?"active":""} onClick={()=>setTool("eraser")} title="Silgi"><Eraser size={16}/></button>
+            <button className={tool==="fill"?"active":""} onClick={()=>setTool("fill")} title="Boya kovası"><PaintBucket size={16}/></button>
+            <button className={tool==="picker"?"active":""} onClick={()=>setTool("picker")} title="Renk seçici"><Pipette size={16}/></button>
+          </div>
+          <div className="ts-tool-group"><button onClick={undo} disabled={!history.current.length} title="Geri al"><Undo2 size={16}/></button><button onClick={redo} disabled={!redoStack.current.length} title="Yinele"><Redo2 size={16}/></button><button onClick={()=>{snapshot();canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);setDraft(canvasRef.current.toDataURL("image/png"));}} title="Temizle"><Trash2 size={15}/></button></div>
+          <label className="ts-grid-toggle"><input type="checkbox" checked={gridVisible} onChange={e=>setGridVisible(e.target.checked)}/><Grid3X3 size={14}/> Izgara</label>
+        </div>
+        <div className="ts-canvas-space">
+          <div className="ts-canvas-frame"><canvas ref={canvasRef} className="ts-draw-canvas" width={resolution} height={resolution}
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onContextMenu={e=>e.preventDefault()} aria-label="Piksel çizim alanı"/>
+            <canvas ref={gridRef} className={"ts-grid-canvas"+(gridVisible?"":" ts-grid-hidden")} width={resolution} height={resolution}/>
+          </div>
+          <div className="ts-canvas-caption"><span><i/> ÇİZİM ALANI AKTİF</span><span>Sol tık boya · Sağ tık sil</span></div>
+        </div>
+        <div className="ts-canvas-bottom">
+          <label className="ts-select-resolution">ÇÖZÜNÜRLÜK<select value={resolution} onChange={e=>changeResolution(e.target.value)}>{[16,32,64,128].map(n=><option key={n} value={n}>{n} × {n}</option>)}</select></label>
+          <label className="ts-upload-button"><Upload size={14}/> PNG İçe Aktar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{importImage(e.target.files?.[0]);e.target.value="";}}/></label>
+          <button className="ts-save-asset" onClick={saveTexture}><Layers3 size={14}/> Kütüphaneye Ekle</button>
+        </div>
+      </section>
+
+      <aside className="ts-right-panel">
+        <div className="ts-inspector-title"><div><small>TEXTURE PROPERTIES</small><h3>Doku ayarları</h3></div><span><Palette size={18}/></span></div>
+        <label className="ts-field">DOKU ADI<input value={name} onChange={e=>{setName(e.target.value);setPath(texturePath(kind,e.target.value,version));}} maxLength={72}/></label>
+        <label className="ts-field">RESOURCE PACK DOSYA YOLU<input value={path} onChange={e=>setPath(e.target.value)} spellCheck="false"/></label>
+        <div className="ts-color-label">AKTİF RENK</div><div className="ts-color-picker"><input type="color" value={color} onChange={e=>setColor(e.target.value)}/><code>{color.toUpperCase()}</code></div>
+        <div className="ts-palette">{COLORS.map(c=><button key={c} style={{background:c}} className={color.toLowerCase()===c?"selected":""} onClick={()=>setColor(c)} aria-label={c}/>)}</div>
+        <div className="ts-divider"/>
+        <div className="ts-import-heading"><b>GÖRSEL / ATLAS</b><small>PNG, JPG, WebP · 4 MB</small></div>
+        <label className="ts-dropzone"><ImagePlus size={19}/><span>Görsel yükle</span><small>Var olan görseli tuvale aktar</small><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{importImage(e.target.files?.[0]);e.target.value="";}}/></label>
+        {kind==="crosshair"&&compare(version,"1.20.2")<0&&<div className="ts-legacy-note"><b>Eski sürüm atlası</b><small>1.8–1.20.1 için vanilla icons.png yükle. Crosshair ilk 16×16 alana işlenir.</small><label className="ts-upload-button"><Upload size={13}/> icons.png<input type="file" accept="image/png" onChange={e=>{const file=e.target.files?.[0];if(file&&file.type==="image/png"&&file.size<=8*1024*1024){const r=new FileReader();r.onload=()=>setAtlas(String(r.result));r.readAsDataURL(file);}else if(file)say("Atlas PNG ve en fazla 8 MB olmalı.",true);e.target.value="";}}/></label>{atlas&&<span className="ts-atlas-ready"><CheckCircle2 size={13}/> Atlas yüklendi</span>}</div>}
+        <div className="ts-divider"/>
+        <div className="ts-ai-card">
+          <div className="ts-ai-title"><span><WandSparkles size={17}/></span><div><b>AI TEXTURE LAB</b><small>Delux Workers AI</small></div><em>VIP</em></div>
+          <textarea id="dht-texture-prompt" rows={3} maxLength={500} placeholder="Örn: yosun desenli taş blok, temiz piksel sanat stili..."/>
+          <button className="ts-ai-button" disabled={!isVip||!aiConfigured||busy} onClick={generateAI}>{busy?<RefreshCw size={14} className="ts-spin"/>:<Sparkles size={14}/>} AI İLE DOKU OLUŞTUR</button>
+          {!isVip?<div className="ts-ai-note"><LockKeyhole size={13}/> Bu özellik yalnızca VIP üyeler içindir.</div>:!aiConfigured?<div className="ts-ai-note"><LockKeyhole size={13}/> Görsel servisi henüz etkin değil.</div>:<div className="ts-ai-note"><ShieldCheck size={13}/> Delux VIP oturumu ile korumalı.</div>}
+          {aiMessage&&<p className="ts-ai-message">{aiMessage}</p>}
+        </div>
+        <label className="ts-field ts-description-field">PAKET AÇIKLAMASI<textarea rows={2} maxLength={120} value={description} onChange={e=>setDescription(e.target.value)}/></label>
+      </aside>
+    </div>
+
+    <div className="ts-bottom-grid">
+      <section className="ts-bottom-card"><div className="ts-bottom-card-head"><div><small>DELUX CLOUD VAULT</small><h3>Projelerim</h3></div><span>{projects.length} KAYIT</span></div>
+        <div className="ts-cloud-row"><select value={selectedProject} onChange={e=>setSelectedProject(e.target.value)}><option value="">Kayıtlı projeyi seç</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name} · {p.version}</option>)}</select><button onClick={()=>openProject(selectedProject)} disabled={!selectedProject}><FolderOpen size={14}/> Aç</button><button onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button></div>
+        <p>{user?"Projeler Delux hesabına özel saklanır.":"Bulut kaydı için Delux hesabına giriş yap."}</p>
+      </section>
+      <section className="ts-bottom-card ts-export-card"><div><small>RESOURCE PACK BUILDER</small><h3>Paketi dışa aktar</h3><p>{assets.length} kayıtlı doku · Java {version} · ZIP boyutu: anlık oluşturulur</p></div><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP OLUŞTUR</button></section>
+    </div>
+    {notice&&<div className="ts-inline-notice"><CheckCircle2 size={15}/>{notice}</div>}
+  </div>;
+}

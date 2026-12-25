@@ -36,6 +36,7 @@ from backend.vpn_control import router as vpn_control_router
 from backend.proxy_control import router as proxy_control_router
 from backend.ai_assistant import router as ai_assistant_router
 from backend.insta_trace import router as insta_trace_router, init_insta_trace, start_insta_trace_worker, stop_insta_trace_worker
+from backend.texture_studio import router as texture_studio_router, init_texture_studio
 
 APP_VERSION = "1.0.0"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "https://deluxhacktools.onrender.com").rstrip("/")
@@ -86,6 +87,7 @@ app.include_router(vpn_control_router)
 app.include_router(proxy_control_router)
 app.include_router(ai_assistant_router)
 app.include_router(insta_trace_router)
+app.include_router(texture_studio_router)
 
 
 @app.on_event("startup")
@@ -98,6 +100,7 @@ async def startup_auth_database():
     await init_game_lab()
     await init_telegram()
     await init_insta_trace()
+    await init_texture_studio()
     start_insta_trace_worker()
 
 
