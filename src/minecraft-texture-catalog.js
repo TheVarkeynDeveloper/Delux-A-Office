@@ -79,13 +79,54 @@ async function readZip(file) {
     }
   }
   if (end < 0) throw new Error("Geçerli ZIP/JAR dizini bulunamadı.");
-  const entryCount = view.getUint16(end + 10, true);
-  const centralOffset = view.getUint32(end + 16, true);
-  if (entryCount === 0xffff || centralOffset === 0xffffffff) {
-    throw new Error("Bu arşiv ZIP64 biçiminde. Normal Minecraft sürüm JAR dosyasını seç.");
+  let entryCount = view.getUint16(end + 10, true);
+  let centralSize = view.getUint32(end + 12, true);
+  let centralOffset = view.getUint32(end + 16, true);
+  let directoryEnd = end;
+
+  const toSafeNumber = (value, label) => {
+    if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new Error("ZIP64 " + label + " tarayıcının desteklediği aralığı aşıyor.");
+    }
+    return Number(value);
+  };
+  const needsZip64 = entryCount === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff;
+  if (needsZip64) {
+    const locator = end - 20;
+    if (typeof view.getBigUint64 !== "function" || locator < 0 || view.getUint32(locator, true) !== 0x07064b50) {
+      throw new Error("ZIP64 arşiv dizini okunamadı veya eksik.");
+    }
+    const zip64Disk = view.getUint32(locator + 4, true);
+    const zip64Offset = toSafeNumber(view.getBigUint64(locator + 8, true), "konumu");
+    const totalDisks = view.getUint32(locator + 16, true);
+    if (zip64Disk !== 0 || totalDisks !== 1) {
+      throw new Error("Çok parçalı ZIP arşivleri desteklenmiyor.");
+    }
+    if (zip64Offset + 56 > bytes.length || view.getUint32(zip64Offset, true) !== 0x06064b50) {
+      throw new Error("ZIP64 ana dizin kaydı geçersiz.");
+    }
+    const zip64RecordSize = toSafeNumber(view.getBigUint64(zip64Offset + 4, true), "kayıt boyutu");
+    if (zip64RecordSize < 44 || zip64Offset + 12 + zip64RecordSize > locator) {
+      throw new Error("ZIP64 ana dizin kaydı eksik veya bozuk.");
+    }
+    const diskNumber = view.getUint32(zip64Offset + 16, true);
+    const centralDisk = view.getUint32(zip64Offset + 20, true);
+    const entriesOnDisk = toSafeNumber(view.getBigUint64(zip64Offset + 24, true), "dosya sayısı");
+    entryCount = toSafeNumber(view.getBigUint64(zip64Offset + 32, true), "toplam dosya sayısı");
+    centralSize = toSafeNumber(view.getBigUint64(zip64Offset + 40, true), "dizin boyutu");
+    centralOffset = toSafeNumber(view.getBigUint64(zip64Offset + 48, true), "dizin konumu");
+    if (diskNumber !== 0 || centralDisk !== 0 || entriesOnDisk !== entryCount) {
+      throw new Error("Çok parçalı ZIP arşivleri desteklenmiyor.");
+    }
+    directoryEnd = zip64Offset;
   }
-  if (entryCount > 20000 || centralOffset >= bytes.length) {
-    throw new Error("Arşiv dizini geçersiz veya çok büyük.");
+
+  if (entryCount > 100000) {
+    throw new Error("Arşivde 100.000'den fazla kayıt var; güvenlik sınırı nedeniyle açılamıyor.");
+  }
+  const centralEnd = centralOffset + centralSize;
+  if (!entryCount || !centralSize || centralOffset >= bytes.length || centralEnd > directoryEnd || centralEnd < centralOffset) {
+    throw new Error("Arşiv dizini eksik veya geçersiz.");
   }
 
   const decoder = new TextDecoder("utf-8");
@@ -93,7 +134,9 @@ async function readZip(file) {
   let totalExtracted = 0;
   let cursor = centralOffset;
   for (let index = 0; index < entryCount; index++) {
-    if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) break;
+    if (cursor + 46 > centralEnd || view.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error("Arşivin merkez dizin kayıtları bozuk veya eksik.");
+    }
     const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
     const compressedSize = view.getUint32(cursor + 20, true);
@@ -102,14 +145,18 @@ async function readZip(file) {
     const extraLength = view.getUint16(cursor + 30, true);
     const commentLength = view.getUint16(cursor + 32, true);
     const localOffset = view.getUint32(cursor + 42, true);
-    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength)).replace(/\\/g, "/");
-    cursor += 46 + nameLength + extraLength + commentLength;
+    const nameStart = cursor + 46;
+    const entryEnd = nameStart + nameLength + extraLength + commentLength;
+    if (entryEnd > centralEnd) throw new Error("Arşivde bozuk bir dosya kaydı bulundu.");
+    const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength)).replace(/\\/g, "/");
+    cursor = entryEnd;
 
-    const isTexture = /^assets\/minecraft\/textures\/(blocks?|items?)\/.+\.png$/i.test(name);
-    const isBlockState = /^assets\/minecraft\/blockstates\/.+\.json$/i.test(name);
-    const isModel = /^assets\/minecraft\/models\/(block|item)\/.+\.json$/i.test(name);
+    const isTexture = /^assets\\/minecraft\\/textures\\/(blocks?|items?)\\/.+\\.png$/i.test(name);
+    const isBlockState = /^assets\\/minecraft\\/blockstates\\/.+\\.json$/i.test(name);
+    const isModel = /^assets\\/minecraft\\/models\\/(block|item)\\/.+\\.json$/i.test(name);
     if ((!isTexture && !isBlockState && !isModel) || (flags & 1) || (method !== 0 && method !== 8)) continue;
     if (uncompressedSize > 3 * 1024 * 1024 || compressedSize > 3 * 1024 * 1024 || localOffset + 30 > bytes.length) continue;
+    if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
 
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
@@ -130,7 +177,7 @@ async function readZip(file) {
     } else {
       needed.push({ type: isBlockState ? "blockstate" : "model", path: name, text: decoder.decode(content) });
     }
-    if (needed.length > 10000) throw new Error("Arşivde çok fazla doku/model var; resource-pack ZIP kullan.");
+    if (needed.length > 10000) throw new Error("Arşivde 10.000'den fazla doku/model var; tarama sınırını aşıyor.");
   }
   if (!needed.some(item => item.type === "texture")) {
     throw new Error("assets/minecraft/textures altında PNG bulunamadı. Seçilen dosya sürüm JAR'ı veya Minecraft resource pack değil.");
