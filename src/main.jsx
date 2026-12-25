@@ -7,6 +7,7 @@ import {
   RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap
 } from "lucide-react";
 import "./style.css";
+import "./posthog.js";
 import "./ai-department.css";
 const AIDepartment = React.lazy(() => import("./AIDepartment.jsx"));
 const AssistantWorkspace = React.lazy(() => import("./AssistantWorkspace.jsx"));
@@ -330,6 +331,7 @@ function App() {
           }
           if (response.ok && data?.authenticated && data?.user) {
             if (alive) {
+              if (data.user.id) window.posthog?.identify(String(data.user.id), { role: data.user.role });
               setUser(data.user);
               setPortal("open");
               setAuthState("authenticated");
@@ -547,6 +549,7 @@ function App() {
           {user && <span className="signed-user">{user.username} <i className={"role-chip role-" + user.role}>{({member:"ÜYE",vip:"VIP",admin:"YÖNETİCİ",developer:"DEVELOPER"})[user.role] || user.role}</i></span>}
           <button className="logout-mini" onClick={async () => {
             await fetch(API_BASE + "/api/v1/auth/logout", { method:"POST", credentials:"include" }).catch(()=>{});
+            window.posthog?.reset();
             setUser(null); setPortal("welcome"); setAccessType(null); setAuthState("unauthenticated");
           }}>ÇIKIŞ</button>
           <span className="avatar"><ShieldCheck size={16}/></span>
@@ -1330,6 +1333,10 @@ function EntryGate({ screen, access, authPending = false, onSelect, onBack, onAu
         }
         throw new Error(sessionData.detail || `Oturum doğrulanamadı (${sessionResponse.status}). Tekrar dene.`);
       }
+      if (sessionData.user.id) window.posthog?.identify(String(sessionData.user.id), { role: sessionData.user.role });
+      window.posthog?.capture(mode === "register" ? "delux_signup_completed" : "delux_login_completed", {
+        auth_method: "username_password"
+      });
       onAuthenticated(sessionData.user);
     } catch (e) {
       setError(e.message);
