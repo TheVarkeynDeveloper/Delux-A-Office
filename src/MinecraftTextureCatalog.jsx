@@ -23,30 +23,54 @@ function CatalogImage({ blob, label }) {
   return url ? <img src={url} alt={label || ""} draggable="false"/> : <span className="ts-catalog-image-empty">▧</span>;
 }
 
-function CubeFace({ blob, override, className }) {
+function CubeFace({ blob, override, className, faceId, selectedFace, onSelectFace }) {
   const url = useBlobUrl(blob);
   const source = override || url;
-  return <div className={"ts-cube-face " + className} style={source ? { backgroundImage: "url(" + source + ")" } : undefined}/>;
+  return <div
+    className={"ts-cube-face " + className + (selectedFace === faceId ? " face-selected" : "")}
+    style={source ? { backgroundImage: "url(" + source + ")" } : undefined}
+    onClick={onSelectFace ? () => onSelectFace(faceId) : undefined}
+    title={faceId ? faceId.toUpperCase() + " yüzünü düzenle" : undefined}
+  />;
 }
 
-function BlockPreview({ entry, activeTextureData, rotation, onPointerDown, onPointerMove, onPointerUp }) {
+const BLOCK_FACE_OPTIONS = [
+  { id:"front", label:"ÖN", key:"south", className:"front" },
+  { id:"back", label:"ARKA", key:"north", className:"back" },
+  { id:"right", label:"SAĞ", key:"east", className:"right" },
+  { id:"left", label:"SOL", key:"west", className:"left" },
+  { id:"top", label:"ÜST", key:"up", className:"top" },
+  { id:"bottom", label:"ALT", key:"down", className:"bottom" }
+];
+
+function BlockPreview({ entry, faceTextures, currentFace, rotation, onSelectFace, onPointerDown, onPointerMove, onPointerUp }) {
   if (!entry) return <div className="ts-3d-empty"><Cuboid size={34}/><span>Bir blok seç</span></div>;
-  const sideOverride = activeTextureData && entry.path ? activeTextureData : "";
-  const topSharesSide = !entry.topBlob || entry.topBlob === entry.sideBlob;
-  const bottomSharesSide = !entry.bottomBlob || entry.bottomBlob === entry.sideBlob;
+  const fallback = {
+    front:entry.frontBlob || entry.sideBlob || entry.previewBlob,
+    back:entry.backBlob || entry.sideBlob || entry.previewBlob,
+    right:entry.rightBlob || entry.sideBlob || entry.previewBlob,
+    left:entry.leftBlob || entry.sideBlob || entry.previewBlob,
+    top:entry.topBlob || entry.previewBlob,
+    bottom:entry.bottomBlob || entry.previewBlob
+  };
+  const face = id => BLOCK_FACE_OPTIONS.find(item=>item.id===id);
+  const selected = (id) => faceTextures?.[id] || "";
   return <div className="ts-3d-stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <div className="ts-3d-grid"/>
     <div className="ts-cube-scene">
       <div className="ts-cube-object" style={{ transform: "rotateX(" + rotation.x + "deg) rotateY(" + rotation.y + "deg)" }}>
-        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="front"/>
-        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="back"/>
-        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="right"/>
-        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="left"/>
-        <CubeFace blob={entry.topBlob || entry.previewBlob} override={topSharesSide ? sideOverride : ""} className="top"/>
-        <CubeFace blob={entry.bottomBlob || entry.previewBlob} override={bottomSharesSide ? sideOverride : ""} className="bottom"/>
+        {BLOCK_FACE_OPTIONS.map(item=><CubeFace
+          key={item.id}
+          blob={fallback[item.id]}
+          override={selected(item.id)}
+          className={item.className}
+          faceId={item.id}
+          selectedFace={currentFace}
+          onSelectFace={onSelectFace}
+        />)}
       </div>
     </div>
-    <span className="ts-3d-hint">Sürükle · 360° döndür</span>
+    <span className="ts-3d-hint">Küpü sürükle · Yüzeye tıkla veya aşağıdan seç</span>
   </div>;
 }
 
@@ -66,7 +90,7 @@ function ItemPreview({ entry, activeTextureData, rotation, onPointerDown, onPoin
   </div>;
 }
 
-export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, onSaveCurrent, saving=false, notify }) {
+export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, activeFaceTextures, currentFace="front", onSelectFace, onSelect, onSaveCurrent, saving=false, notify }) {
   const [catalog, setCatalog] = useState({ blocks: [], items: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -278,7 +302,15 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
         <div className="ts-catalog-preview-head"><div><small>LIVE 3D VIEWPORT</small><b>{current?.displayName || "Blok önizleme"}</b></div><span>{selectedIsItem ? "ITEM" : "BLOCK"}</span></div>
         {selectedIsItem
           ? <ItemPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
-           : <BlockPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>}
+           : <BlockPreview entry={current} faceTextures={selectedPath === current?.path ? activeFaceTextures : null} currentFace={currentFace} onSelectFace={onSelectFace} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
+        {!selectedIsItem && current && <div className="ts-face-selector" aria-label="Düzenlenecek blok yüzü">
+          {BLOCK_FACE_OPTIONS.map(item=><button
+            key={item.id}
+            type="button"
+            className={currentFace===item.id?"active":""}
+            onClick={()=>onSelectFace?.(item.id)}
+          ><span className={"ts-face-mini ts-face-mini-"+item.id}/>{item.label}</button>)}
+        </div>}
         <div className="ts-catalog-selected">
           <b>{current?.id || "Henüz seçim yapılmadı"}</b>
           <small>{current?.path || "Önce katalogdan bir blok veya eşya seç."}</small>
