@@ -130,8 +130,20 @@ async function readZip(file, onProgress, signal) {
   }
   if (file.size > 250 * 1024 * 1024) throw new Error("Dosya 250 MB sınırını aşıyor.");
   throwIfAborted(signal);
-  onProgress?.({ stage: "read", current: 0, total: file.size, label: "Arşiv belleğe alınıyor…" });
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = new Uint8Array(file.size);
+  const chunkSize = 8 * 1024 * 1024;
+  for (let offset = 0; offset < file.size; offset += chunkSize) {
+    throwIfAborted(signal);
+    const part = new Uint8Array(await file.slice(offset, Math.min(file.size, offset + chunkSize)).arrayBuffer());
+    bytes.set(part, offset);
+    const current = Math.min(file.size, offset + part.byteLength);
+    onProgress?.({
+      stage: "read", current, total: file.size,
+      percent: file.size ? Math.round(current / file.size * 100) : 100,
+      label: "Arşiv okunuyor… " + (current / 1048576).toFixed(1) + " / " + (file.size / 1048576).toFixed(1) + " MB"
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
   throwIfAborted(signal);
   onProgress?.({ stage: "index", current: 0, total: 1, label: "ZIP dizini doğrulanıyor…" });
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
