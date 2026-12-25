@@ -299,12 +299,24 @@ async def get_texture_asset(asset_id: str, user=Depends(current_user)):
     )
     if not row:
         raise HTTPException(status_code=404, detail="Kayıtlı doku bulunamadı.")
+    face_data = row["face_data"] or {}
+    block_models = row["block_models"] or {}
+    blockstate_data = row["blockstate_data"]
+    if isinstance(face_data, str):
+        try: face_data = json.loads(face_data)
+        except json.JSONDecodeError: face_data = {}
+    if isinstance(block_models, str):
+        try: block_models = json.loads(block_models)
+        except json.JSONDecodeError: block_models = {}
+    if isinstance(blockstate_data, str):
+        try: blockstate_data = json.loads(blockstate_data)
+        except json.JSONDecodeError: blockstate_data = None
     return {"asset": {
         **_asset_summary(row),
         "data": row["image_data"],
-        "faces": row["face_data"] or {},
-        "block_models": row["block_models"] or {},
-        "blockstate_data": row["blockstate_data"],
+        "faces": face_data,
+        "block_models": block_models,
+        "blockstate_data": blockstate_data,
     }}
 
 
