@@ -64,6 +64,13 @@ class LogoLabValidationTests(unittest.TestCase):
         self.assertIn('fill="#f8fafc"', result)
         self.assertIn('stroke="#22d3ee"', result)
 
+    def test_quality_validator_requires_requested_brand_name(self):
+        svg = '<svg>' + ''.join(f'<circle cx="{i}" cy="{i}" r="2"/>' for i in range(4)) + '<text>OTHER BRAND</text></svg>'
+        with self.assertRaises(HTTPException):
+            _validate_logo_quality(svg, "DELUX HACK TOOLS")
+        valid = '<svg>' + ''.join(f'<circle cx="{i}" cy="{i}" r="2"/>' for i in range(4)) + '<text>DELUX HACK TOOLS</text></svg>'
+        _validate_logo_quality(valid, "DELUX HACK TOOLS")
+
     def test_rejects_placeholder_logo_without_enough_visible_shapes(self):
         with self.assertRaises(HTTPException):
             _validate_logo_quality('<svg><defs><path d="M0 0L5 5"/></defs><polygon points="0,0 5,0 5,5"/><text>DELUX</text></svg>')
