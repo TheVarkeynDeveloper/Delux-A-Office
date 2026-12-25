@@ -276,10 +276,8 @@ function App() {
 
   const chooseAccess = (entry) => {
     if (portal !== "welcome") return;
-    if (authState === "restoring") {
-      setToast("Güvenli oturum kontrolü sürüyor. Giriş seçenekleri birazdan etkinleşecek.");
-      return;
-    }
+    // Session restoration runs in the background; it must never block the
+    // visitor from opening the login/register form on a cold API start.
     setAccessType(entry);
     setPortal("transition");
     window.setTimeout(() => setPortal("login"), 820);
@@ -1381,7 +1379,7 @@ function EntryGate({ screen, access, authPending = false, onSelect, onBack, onAu
           const active = access?.id === option.id;
           return <button key={option.id}
             className={"entry-option accent-" + option.accent + (active ? " entry-option-selected" : "") + (screen === "transition" && !active ? " entry-option-dimmed" : "")}
-            onClick={() => onSelect(option)} disabled={screen !== "welcome" || authPending}
+            onClick={() => onSelect(option)} disabled={screen !== "welcome"}
             style={{"--entry-delay": (index * 90) + "ms"}}>
             <span className="entry-card-orbit entry-card-orbit-one"/><span className="entry-card-orbit entry-card-orbit-two"/>
             <div className="entry-option-top"><span className="entry-option-index">0{index+1}</span><span className="entry-option-label">{option.label}</span></div>
