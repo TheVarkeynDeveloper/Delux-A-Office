@@ -325,6 +325,7 @@ export default function TextureStudio({user,notify}) {
     say("Doku kütüphaneye eklendi.");
   };
   const editAsset=async asset=>{
+    if(asset.version&&FORMATS[asset.version])setVersion(asset.version);
     setKind(asset.kind);setName(asset.name);setPath(asset.path);
     if(Number(asset.resolution)!==resolution&&[16,32,64,128].includes(Number(asset.resolution))){
       resizeDraft.current=asset.data;setResolution(Number(asset.resolution));
@@ -439,7 +440,7 @@ export default function TextureStudio({user,notify}) {
         <div className="ts-assets">{assets.length===0?<div className="ts-empty-assets"><ImagePlus size={21}/><span>Henüz doku eklenmedi.</span></div>:
           assets.map(asset=><div className="ts-asset" key={asset.id}>
             <button className="ts-asset-preview" onClick={()=>editAsset(asset)} title="Düzenle"><img src={asset.data} alt=""/></button>
-            <button className="ts-asset-name" onClick={()=>editAsset(asset)}><b>{asset.name}</b><small>{asset.kind.toUpperCase()}</small></button>
+            <button className="ts-asset-name" onClick={()=>editAsset(asset)}><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · JAVA {asset.version||version}</small></button>
             <button className="ts-asset-delete" onClick={()=>setAssets(old=>old.filter(x=>x.id!==asset.id))} aria-label="Sil"><Trash2 size={14}/></button>
           </div>)}
         </div>
