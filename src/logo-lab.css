@@ -11,3 +11,5 @@
 .ll-ai-result>div:last-child button{flex:1;padding:8px 5px;font-size:8px}
 .ll-ai-spinner{width:12px;height:12px;border:2px solid #20172e;border-top-color:transparent;border-radius:50%;animation:ll-spin .7s linear infinite}
 @keyframes ll-spin{to{transform:rotate(360deg)}}
+
+.ll-ai .ll-ai-brand{width:100%;margin-top:9px;padding:10px;background:#191b2a;border:1px solid #45405e;border-radius:6px;color:#fff;font-size:10px;outline:none}.ll-ai .ll-ai-brand:focus{border-color:#a78bfa;box-shadow:0 0 0 2px #a78bfa22}.ll-ai .ll-ai-brand::placeholder{color:#777b92}
