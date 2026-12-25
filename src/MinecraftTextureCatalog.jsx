@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, X } from "lucide-react";
 import { parseMinecraftTextureArchive, readTextureCatalog, writeTextureCatalog } from "./minecraft-texture-catalog.js";
 
-const API = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\\/+$/, "");
+const API = import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com";
 
 function useBlobUrl(blob) {
   const [url, setUrl] = useState("");
