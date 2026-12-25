@@ -46,8 +46,13 @@ function texturePath(kind,name,version) {
   if(kind==="crosshair")return root+(compare(version,"1.20.2")>=0?"gui/sprites/hud/crosshair.png":"gui/icons.png");
   return root+"gui/"+n+".png";
 }
+function getPackFormat(version) {
+  if (Object.prototype.hasOwnProperty.call(FORMATS, version)) return FORMATS[version];
+  const compatible = Object.keys(FORMATS).filter(candidate => compare(candidate, version) <= 0).sort(compare);
+  return compatible.length ? FORMATS[compatible[compatible.length - 1]] : FORMATS[VERSIONS[0]];
+}
 function packMetadata(version,description) {
-  const value=FORMATS[version]??1;
+  const value=getPackFormat(version);
   const pack={description:String(description||"Delux Texture Studio").slice(0,120)};
   if(compare(version,"1.21.9")>=0) {
     const parts=String(value).split(".");
@@ -138,6 +143,8 @@ export default function TextureStudio({user,notify}) {
   const [projectName,setProjectName]=useState(()=>saved?.projectName||"Yeni Texture Pack");
   const [description,setDescription]=useState(()=>saved?.description||"Delux ile hazırlanmış özel Minecraft kaynak paketi.");
   const [version,setVersion]=useState(()=>FORMATS[saved?.version]?saved.version:"1.8");
+  const [availableVersions,setAvailableVersions]=useState(()=>VERSIONS.map(id=>({id,type:"release"})));
+  const [latestRelease,setLatestRelease]=useState("");
   const [resolution,setResolution]=useState(()=>[16,32,64,128].includes(Number(saved?.resolution))?Number(saved.resolution):16);
   const [kind,setKind]=useState(()=>CATEGORIES.some(x=>x.id===saved?.kind)?saved.kind:"block");
   const [tool,setTool]=useState("pen"),[color,setColor]=useState(()=>/^#[0-9a-f]{6}$/i.test(saved?.color||"")?saved.color:"#52d88b");
@@ -213,6 +220,25 @@ export default function TextureStudio({user,notify}) {
     }
   },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,faceTextures,selectedFace,blockMeta]);
 
+  useEffect(()=>{
+    const controller=new AbortController();
+    let live=true;
+    fetch(API+"/api/v1/texture-studio/vanilla/versions",{credentials:"include",signal:controller.signal})
+      .then(async response=>{
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||!Array.isArray(data.versions))throw new Error(data.detail||"Mojang sürüm listesi okunamadı.");
+        return data;
+      })
+      .then(data=>{
+        if(!live||!data.versions.length)return;
+        const releases=data.versions.filter(item=>item?.type==="release"&&typeof item.id==="string");
+        if(version&&!releases.some(item=>item.id===version))releases.push({id:version,type:"release",local:true});
+        setAvailableVersions(releases);
+        setLatestRelease(String(data.latest_release||""));
+      })
+      .catch(()=>{});
+    return ()=>{live=false;controller.abort();};
+  },[]);
   useEffect(()=>{
     let live=true;
     fetch(API+"/api/v1/texture-studio/status",{credentials:"include"})
@@ -752,7 +778,7 @@ export default function TextureStudio({user,notify}) {
       <div className="ts-project-title"><span className="ts-project-icon"><FolderOpen size={18}/></span><div><small>AKTİF PROJE</small><strong>{projectName}</strong></div></div>
       <div className="ts-project-fields">
         <input value={projectName} onChange={e=>setProjectName(e.target.value)} maxLength={70} aria-label="Paket adı"/>
-        <select value={version} onChange={e=>changeVersion(e.target.value)} aria-label="Minecraft sürümü">{VERSIONS.map(v=><option key={v} value={v}>Java {v}</option>)}</select>
+        <select value={version} onChange={e=>changeVersion(e.target.value)} aria-label="Minecraft sürümü">{availableVersions.map(item=><option key={item.id} value={item.id}>Java {item.id}{item.id===latestRelease?" · EN SON":""}</option>)}</select>
         <span className="ts-format">FORMAT <b>{FORMATS[version]}</b></span>
       </div>
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
