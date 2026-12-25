@@ -1,0 +1,313 @@
+const DB_NAME = "delux-minecraft-texture-catalog";
+const DB_VERSION = 1;
+const STORE_NAME = "versions";
+
+function openCatalogDB() {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) {
+      reject(new Error("Bu tarayıcı yerel katalog kaydını desteklemiyor."));
+      return;
+    }
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: "version" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Katalog veritabanı açılamadı."));
+  });
+}
+
+export async function readTextureCatalog(version) {
+  const db = await openCatalogDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(String(version));
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("Kayıtlı katalog okunamadı."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function writeTextureCatalog(version, catalog) {
+  const db = await openCatalogDB();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).put({ version: String(version), catalog, importedAt: new Date().toISOString() });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Katalog kaydedilemedi."));
+      tx.onabort = () => reject(tx.error || new Error("Katalog kaydı iptal edildi."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+function cleanModelId(value) {
+  const raw = String(value || "").trim();
+  if (raw.includes(":") && !raw.startsWith("minecraft:")) return "";
+  return raw.replace(/^minecraft:/, "").replace(/^\/+/, "").replace(/\.json$/i, "");
+}
+
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream === "undefined") {
+    throw new Error("ZIP açma desteği bulunamadı. Güncel Chrome veya Opera kullan.");
+  }
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    throw new Error("ZIP içeriği açılamadı. Minecraft JAR veya resource-pack ZIP dosyasını yeniden seç.");
+  }
+}
+
+async function readZip(file) {
+  if (!file || !/\.(jar|zip)$/i.test(file.name || "")) {
+    throw new Error("Minecraft sürüm JAR dosyası veya resource-pack ZIP seç.");
+  }
+  if (file.size > 250 * 1024 * 1024) throw new Error("Dosya 250 MB sınırını aşıyor.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = Math.max(0, bytes.length - 65557); i <= bytes.length - 22; i++) {
+    const p = bytes.length - 22 - (i - Math.max(0, bytes.length - 65557));
+    if (p < 0) continue;
+  }
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error("Geçerli ZIP/JAR dizini bulunamadı.");
+  const entryCount = view.getUint16(end + 10, true);
+  const centralOffset = view.getUint32(end + 16, true);
+  if (entryCount === 0xffff || centralOffset === 0xffffffff) {
+    throw new Error("Bu arşiv ZIP64 biçiminde. Normal Minecraft sürüm JAR dosyasını seç.");
+  }
+  if (entryCount > 20000 || centralOffset >= bytes.length) {
+    throw new Error("Arşiv dizini geçersiz veya çok büyük.");
+  }
+
+  const decoder = new TextDecoder("utf-8");
+  const needed = [];
+  let cursor = centralOffset;
+  for (let index = 0; index < entryCount; index++) {
+    if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) break;
+    const flags = view.getUint16(cursor + 8, true);
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength)).replace(/\\/g, "/");
+    cursor += 46 + nameLength + extraLength + commentLength;
+
+    const isTexture = /^assets\/minecraft\/textures\/(blocks?|items?)\/.+\.png$/i.test(name);
+    const isBlockState = /^assets\/minecraft\/blockstates\/.+\.json$/i.test(name);
+    const isModel = /^assets\/minecraft\/models\/(block|item)\/.+\.json$/i.test(name);
+    if ((!isTexture && !isBlockState && !isModel) || (flags & 1) || (method !== 0 && method !== 8)) continue;
+    if (uncompressedSize > 3 * 1024 * 1024 || compressedSize > 3 * 1024 * 1024 || localOffset + 30 > bytes.length) continue;
+
+    const localNameLength = view.getUint16(localOffset + 26, true);
+    const localExtraLength = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const dataEnd = dataStart + compressedSize;
+    if (dataStart < 0 || dataEnd > bytes.length) continue;
+    const compressed = bytes.subarray(dataStart, dataEnd);
+    let content;
+    if (method === 0) content = compressed.slice();
+    else content = await inflateRaw(compressed);
+    if (content.byteLength !== uncompressedSize) continue;
+
+    if (isTexture) {
+      if (content.length < 8 || content[0] !== 137 || content[1] !== 80 || content[2] !== 78 || content[3] !== 71) continue;
+      needed.push({ type: "texture", path: name, blob: new Blob([content], { type: "image/png" }) });
+    } else {
+      needed.push({ type: isBlockState ? "blockstate" : "model", path: name, text: decoder.decode(content) });
+    }
+    if (needed.length > 10000) throw new Error("Arşivde çok fazla doku/model var; resource-pack ZIP kullan.");
+  }
+  if (!needed.some(item => item.type === "texture")) {
+    throw new Error("assets/minecraft/textures altında PNG bulunamadı. Seçilen dosya sürüm JAR'ı veya Minecraft resource pack değil.");
+  }
+  return needed;
+}
+
+function resolveTextureReference(reference, textures) {
+  let clean = String(reference || "").replace(/^minecraft:/, "").replace(/^\/+/, "");
+  if (!clean || clean.startsWith("#")) return null;
+  clean = clean.replace(/^textures\//, "");
+  if (!clean.toLowerCase().endsWith(".png")) clean += ".png";
+  if (textures.has(clean)) return textures.get(clean);
+  const basename = clean.split("/").pop();
+  for (const [path, texture] of textures) {
+    if (path.split("/").pop() === basename) return texture;
+  }
+  return null;
+}
+
+function findFirstModel(value) {
+  if (!value || typeof value !== "object") return "";
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findFirstModel(item);
+      if (found) return found;
+    }
+    return "";
+  }
+  if (typeof value.model === "string") return value.model;
+  for (const child of Object.values(value)) {
+    const found = findFirstModel(child);
+    if (found) return found;
+  }
+  return "";
+}
+
+function titleFromId(value) {
+  return String(value || "").split("/").pop().replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase());
+}
+
+export async function parseMinecraftTextureArchive(file, version) {
+  const files = await readZip(file);
+  const textures = new Map();
+  const models = new Map();
+  const blockStates = new Map();
+
+  for (const item of files) {
+    if (item.type === "texture") {
+      const relative = item.path.split("/textures/")[1];
+      if (relative) textures.set(relative, { path: item.path, blob: item.blob });
+    } else if (item.type === "model") {
+      try { models.set(item.path.split("/models/")[1].replace(/\.json$/i, ""), JSON.parse(item.text)); }
+      catch { /* bozuk tek model katalog kurulmasını durdurmaz */ }
+    } else if (item.type === "blockstate") {
+      try { blockStates.set(item.path.split("/blockstates/")[1].replace(/\.json$/i, ""), JSON.parse(item.text)); }
+      catch { /* bozuk tek blockstate atlanır */ }
+    }
+  }
+
+  const resolveModelTextures = (modelId, seen = new Set()) => {
+    const key = cleanModelId(modelId);
+    if (!key || seen.has(key)) return {};
+    seen.add(key);
+    const model = models.get(key) || {};
+    const inherited = model.parent ? resolveModelTextures(model.parent, seen) : {};
+    return { ...inherited, ...(model.textures || {}) };
+  };
+
+  const pickTexture = (map, names) => {
+    for (const name of names) {
+      let value = map[name];
+      const visited = new Set();
+      while (typeof value === "string" && value.startsWith("#") && !visited.has(value)) {
+        visited.add(value);
+        value = map[value.slice(1)];
+      }
+      const texture = resolveTextureReference(value, textures);
+      if (texture) return texture;
+    }
+    for (const value of Object.values(map)) {
+      const texture = resolveTextureReference(value, textures);
+      if (texture) return texture;
+    }
+    return null;
+  };
+
+  const blocks = [];
+  const blockTextureNames = new Set();
+  for (const [blockName, state] of blockStates) {
+    const modelId = findFirstModel(state);
+    const textureMap = resolveModelTextures(modelId);
+    const fallbackName = blockName.split("/").pop() + ".png";
+    let all = pickTexture(textureMap, ["all", "particle", "side", "top", "front", "end", "bottom"]);
+    let top = pickTexture(textureMap, ["top", "all", "end", "particle", "side"]);
+    let side = pickTexture(textureMap, ["side", "all", "front", "end", "particle", "top"]);
+    let bottom = pickTexture(textureMap, ["bottom", "end", "all", "side", "particle"]);
+    if (!side) side = resolveTextureReference("block/" + fallbackName, textures) || resolveTextureReference("blocks/" + fallbackName, textures);
+    if (!side) continue;
+    if (!top) top = all || side;
+    if (!bottom) bottom = all || side;
+    if (!top) top = side;
+    if (!bottom) bottom = side;
+    [top, side, bottom].forEach(item => item && blockTextureNames.add(item.path));
+    blocks.push({
+      id: "minecraft:" + blockName,
+      kind: "block",
+      name: blockName.split("/").pop(),
+      displayName: titleFromId(blockName),
+      path: side.path,
+      topBlob: top.blob,
+      sideBlob: side.blob,
+      bottomBlob: bottom.blob,
+      previewBlob: side.blob
+    });
+  }
+
+  if (!blocks.length) {
+    for (const [relative, texture] of textures) {
+      if (!/^(blocks?|blocks)\//i.test(relative)) continue;
+      const name = relative.split("/").pop().replace(/\.png$/i, "");
+      blocks.push({
+        id: "minecraft:" + name, kind: "block", name, displayName: titleFromId(name),
+        path: texture.path, topBlob: texture.blob, sideBlob: texture.blob,
+        bottomBlob: texture.blob, previewBlob: texture.blob
+      });
+    }
+  } else {
+    const known = new Set(blocks.map(item => item.name));
+    for (const [relative, texture] of textures) {
+      if (!/^(blocks?|blocks)\//i.test(relative)) continue;
+      const name = relative.split("/").pop().replace(/\.png$/i, "");
+      if (known.has(name) || blockTextureNames.has(texture.path)) continue;
+      blocks.push({
+        id: "minecraft:texture_" + name, kind: "block", name,
+        displayName: titleFromId(name) + " Texture", path: texture.path,
+        topBlob: texture.blob, sideBlob: texture.blob, bottomBlob: texture.blob, previewBlob: texture.blob
+      });
+    }
+  }
+
+  const items = [];
+  const usedItemTextures = new Set();
+  for (const [modelName, model] of models) {
+    if (!modelName.startsWith("item/")) continue;
+    const textureMap = resolveModelTextures("minecraft:" + modelName);
+    const texture = pickTexture(textureMap, ["layer0", "layer1", "all", "particle"]);
+    if (!texture) continue;
+    const name = modelName.split("/").pop();
+    items.push({
+      id: "minecraft:" + name, kind: "item", name, displayName: titleFromId(name),
+      path: texture.path, previewBlob: texture.blob
+    });
+    usedItemTextures.add(texture.path);
+  }
+  for (const [relative, texture] of textures) {
+    if (!/^items?\//i.test(relative) || usedItemTextures.has(texture.path)) continue;
+    const name = relative.split("/").pop().replace(/\.png$/i, "");
+    items.push({
+      id: "minecraft:texture_" + name, kind: "item", name,
+      displayName: titleFromId(name) + " Texture", path: texture.path, previewBlob: texture.blob
+    });
+  }
+
+  const unique = list => {
+    const seen = new Set();
+    return list.filter(item => {
+      const key = item.id + "|" + item.path;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).sort((a, b) => a.displayName.localeCompare(b.displayName, "tr"));
+  };
+  const catalog = { version: String(version), blocks: unique(blocks), items: unique(items) };
+  if (!catalog.blocks.length && !catalog.items.length) {
+    throw new Error("Arşivden blok/eşya kataloğu çıkarılamadı. Vanilla sürüm JAR dosyasını deneyin.");
+  }
+  return catalog;
+}
