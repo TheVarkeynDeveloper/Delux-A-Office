@@ -227,3 +227,27 @@
   .ts-face-workbench-tabs button{min-height:48px}
   .ts-face-selector{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+
+/* DELUX STUDIO QUALITY-OF-LIFE CONTROLS */
+.ts-import-progress{width:100%;max-width:460px;display:grid;gap:6px;margin-top:7px}
+.ts-import-progress>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#aebce4;font:8px "DM Mono",monospace}
+.ts-import-progress>div:first-child span{min-width:0;overflow-wrap:anywhere}
+.ts-import-progress>div:first-child b{flex:none;color:#76e5dd}
+.ts-import-progress-track{height:5px;overflow:hidden;border-radius:99px;background:rgba(140,157,255,.14);box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
+.ts-import-progress-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8c9dff,#43d1e6);box-shadow:0 0 12px rgba(67,209,230,.35);transition:width .16s ease}
+.ts-catalog-import button.ts-catalog-cancel{border-color:rgba(242,111,145,.38);background:rgba(242,111,145,.08);color:#f0a6b8}
+.ts-catalog-import button.ts-catalog-cancel:hover{border-color:#f26f91;background:rgba(242,111,145,.14)}
+.ts-brush-control{height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid rgba(133,158,255,.2);border-radius:7px;background:#11182a;color:#91a2d1;font:8px "DM Mono",monospace}
+.ts-brush-control input{width:76px;accent-color:#8c9dff}
+.ts-brush-control b{min-width:24px;color:#dce5ff;text-align:right;font-size:8px}
+.ts-symmetry-toggle{height:30px;display:flex;align-items:center;gap:4px;padding:0 7px;border:1px solid rgba(133,158,255,.2);border-radius:7px;background:#11182a;color:#9eadd8;font:8px "DM Mono",monospace}
+.ts-symmetry-toggle input{accent-color:#43d1e6}
+.ts-download-png{height:31px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(75,220,240,.28);border-radius:7px;background:rgba(75,220,240,.07);color:#a9edf1;font-size:8px;font-weight:900;letter-spacing:.3px}
+.ts-download-png:hover{border-color:#43d1e6;background:rgba(75,220,240,.13)}
+@media(max-width:700px){
+  .ts-import-progress{max-width:none}
+  .ts-brush-control{flex:1;min-width:120px;justify-content:center}
+  .ts-brush-control input{width:min(32vw,90px)}
+  .ts-download-png{flex:1}
+}
