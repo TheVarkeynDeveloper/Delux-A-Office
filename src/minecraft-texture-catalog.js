@@ -168,6 +168,20 @@ function findFirstModel(value) {
   return "";
 }
 
+function collectModelIds(value, found = new Set()) {
+  if (!value || typeof value !== "object") return [...found];
+  if (Array.isArray(value)) {
+    for (const child of value) collectModelIds(child, found);
+    return [...found];
+  }
+  if (typeof value.model === "string") {
+    const id = cleanModelId(value.model);
+    if (id) found.add(id);
+  }
+  for (const child of Object.values(value)) collectModelIds(child, found);
+  return [...found];
+}
+
 function titleFromId(value) {
   return String(value || "").split("/").pop().replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase());
 }
@@ -221,30 +235,45 @@ export async function parseMinecraftTextureArchive(file, version) {
   const blocks = [];
   const blockTextureNames = new Set();
   for (const [blockName, state] of blockStates) {
-    const modelId = findFirstModel(state);
+    const modelRefs = collectModelIds(state);
+    const modelId = modelRefs[0] || findFirstModel(state);
     const textureMap = resolveModelTextures(modelId);
     const fallbackName = blockName.split("/").pop() + ".png";
-    let all = pickTexture(textureMap, ["all", "particle", "side", "top", "front", "end", "bottom"]);
-    let top = pickTexture(textureMap, ["top", "all", "end", "particle", "side"]);
-    let side = pickTexture(textureMap, ["side", "all", "front", "end", "particle", "top"]);
-    let bottom = pickTexture(textureMap, ["bottom", "end", "all", "side", "particle"]);
+    const all = pickTexture(textureMap, ["all", "particle", "side", "top", "front", "end", "bottom"]);
+    let top = pickTexture(textureMap, ["up", "top", "all", "end", "particle", "side"]);
+    let bottom = pickTexture(textureMap, ["down", "bottom", "end", "all", "side", "particle"]);
+    let north = pickTexture(textureMap, ["north", "side", "all", "front", "end", "particle", "top"]);
+    let south = pickTexture(textureMap, ["south", "side", "all", "front", "end", "particle", "top"]);
+    let east = pickTexture(textureMap, ["east", "side", "all", "front", "end", "particle", "top"]);
+    let west = pickTexture(textureMap, ["west", "side", "all", "front", "end", "particle", "top"]);
+    let side = north || south || east || west || all;
     if (!side) side = resolveTextureReference("block/" + fallbackName, textures) || resolveTextureReference("blocks/" + fallbackName, textures);
     if (!side) continue;
-    if (!top) top = all || side;
-    if (!bottom) bottom = all || side;
-    if (!top) top = side;
-    if (!bottom) bottom = side;
-    [top, side, bottom].forEach(item => item && blockTextureNames.add(item.path));
+    top = top || all || side;
+    bottom = bottom || all || side;
+    north = north || side;
+    south = south || side;
+    east = east || side;
+    west = west || side;
+    [top, bottom, north, south, east, west].forEach(item => item && blockTextureNames.add(item.path));
+    const resolvedModelRefs = modelRefs.length ? modelRefs : (modelId ? [cleanModelId(modelId)] : []);
     blocks.push({
       id: "minecraft:" + blockName,
       kind: "block",
       name: blockName.split("/").pop(),
       displayName: titleFromId(blockName),
-      path: side.path,
+      path: south.path,
       topBlob: top.blob,
-      sideBlob: side.blob,
       bottomBlob: bottom.blob,
-      previewBlob: side.blob
+      frontBlob: south.blob,
+      backBlob: north.blob,
+      rightBlob: east.blob,
+      leftBlob: west.blob,
+      sideBlob: south.blob,
+      previewBlob: south.blob,
+      blockState: state,
+      modelRefs: resolvedModelRefs,
+      modelSet: resolvedModelRefs.map(id => ({ id, model: models.get(id) || null })).filter(item => item.model)
     });
   }
 
