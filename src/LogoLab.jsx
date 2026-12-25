@@ -130,6 +130,17 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
    if(mod&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redo():undo();return;}
    if(mod&&e.key.toLowerCase()==="y"){e.preventDefault();redo();return;}
    if(mod&&e.key.toLowerCase()==="d"){e.preventDefault();duplicate();return;}
+   if(selectedId&&["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)){
+    const step=e.shiftKey?10:1;
+    const dx=e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0;
+    const dy=e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0;
+    const current=items.find(item=>item.id===selectedId);
+    if(current){
+     e.preventDefault();
+     commit(items.map(item=>item.id===selectedId?{...item,x:Math.max(0,Math.min(900,item.x+dx)),y:Math.max(0,Math.min(620,item.y+dy))}:item));
+    }
+    return;
+   }
    if((e.key==="Delete"||e.key==="Backspace")&&selectedId){
     e.preventDefault();commit(items.filter(item=>item.id!==selectedId));setSelectedId("");
    }
@@ -311,7 +322,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
       )}
      </svg>
     </div>
-    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"} · SÜRÜKLE TAŞI · CTRL+D ÇOĞALT · DEL SİL · CTRL+S KAYDET</span></footer>
+    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"} · SÜRÜKLE / OK TUŞLARIYLA TAŞI · SHIFT+OK: 10px · CTRL+D ÇOĞALT · CTRL+S KAYDET</span></footer>
     <div className="ll-mockup-controls"><b>3D / MOCKUP</b><button className={mockupMode==="metal"?"on":""} onClick={()=>setMockupMode(v=>v==="metal"?"none":"metal")}><Box size={14}/> Metal tabela</button><button className={mockupMode==="card"?"on":""} onClick={()=>setMockupMode(v=>v==="card"?"none":"card")}>Kartvizit</button><button className={mockupMode==="app"?"on":""} onClick={()=>setMockupMode(v=>v==="app"?"none":"app")}>Uygulama ikonu</button></div>
    </section>
 
