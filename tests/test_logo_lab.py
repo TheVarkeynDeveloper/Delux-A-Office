@@ -55,6 +55,15 @@ class LogoLabValidationTests(unittest.TestCase):
         self.assertNotIn('fill="black"', result)
         self.assertIn('fill="#8b5cf6"', result)
 
+    def test_missing_svg_fills_get_delux_palette_defaults(self):
+        result = _sanitize_svg(
+            '<svg><path d="M0 0L10 0L10 10Z"/>'
+            '<text x="5" y="15">DELUX</text><line x1="0" y1="0" x2="5" y2="5"/></svg>'
+        )
+        self.assertIn('fill="#8b5cf6"', result)
+        self.assertIn('fill="#f8fafc"', result)
+        self.assertIn('stroke="#22d3ee"', result)
+
     def test_rejects_placeholder_logo_without_enough_visible_shapes(self):
         with self.assertRaises(HTTPException):
             _validate_logo_quality('<svg><defs><path d="M0 0L5 5"/></defs><polygon points="0,0 5,0 5,5"/><text>DELUX</text></svg>')
