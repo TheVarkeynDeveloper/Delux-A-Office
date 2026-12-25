@@ -2,7 +2,43 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ArrowRight, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, Save, X } from "lucide-react";
 import { parseMinecraftTextureArchive, readTextureCatalog, writeTextureCatalog } from "./minecraft-texture-catalog.js";
 
-const API = import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com";
+const API = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
+
+async function responseBlobWithProgress(response, onProgress, signal) {
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  if (!response.body?.getReader) {
+    const blob = await response.blob();
+    onProgress?.({ stage: "download", current: blob.size, total: total || blob.size,
+      percent: 100, label: "İndirme tamamlandı." });
+    return blob;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        await reader.cancel();
+        const error = new Error("İşlem kullanıcı tarafından iptal edildi.");
+        error.name = "AbortError";
+        throw error;
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress?.({
+        stage: "download", current: received, total,
+        percent: total ? Math.min(100, Math.round(received / total * 100)) : null,
+        label: "JAR indiriliyor: " + (received / 1048576).toFixed(1) + " MB" +
+          (total ? " / " + (total / 1048576).toFixed(1) + " MB" : "")
+      });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return new Blob(chunks, { type: response.headers.get("Content-Type") || "application/java-archive" });
+}
 
 function useBlobUrl(blob) {
   const [url, setUrl] = useState("");
