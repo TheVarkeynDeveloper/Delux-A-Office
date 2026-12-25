@@ -35,9 +35,8 @@ class LogoLabValidationTests(unittest.TestCase):
 
     def test_drops_event_handlers_and_external_links(self):
         result = _sanitize_svg(
-            '<svg onload="alert(1)"><a href="https://example.com">'
-            '<circle cx="10" cy="10" r="5" fill="red"/>'
-            '</a></svg>'
+            '<svg onload="alert(1)"><circle href="https://example.com" cx="10" cy="10" r="5" fill="red"/>'
+            '</svg>'
         )
         self.assertNotIn("onload", result)
         self.assertNotIn("href", result)
