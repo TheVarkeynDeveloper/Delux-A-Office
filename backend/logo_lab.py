@@ -160,8 +160,8 @@ def _validate_logo_quality(svg: str, expected_brand: str = "") -> None:
 
     visit(root)
     wordmark = " ".join(part for part in text_parts if part).strip()
-    normalized_wordmark = re.sub(r"\\s+", " ", wordmark).casefold()
-    normalized_brand = re.sub(r"\\s+", " ", expected_brand).strip().casefold()
+    normalized_wordmark = re.sub(r"\s+", " ", wordmark).casefold()
+    normalized_brand = re.sub(r"\s+", " ", expected_brand).strip().casefold()
     brand_missing = bool(normalized_brand and normalized_brand not in normalized_wordmark)
     if shape_count < 4 or len(wordmark) < 2 or brand_missing:
         raise HTTPException(
