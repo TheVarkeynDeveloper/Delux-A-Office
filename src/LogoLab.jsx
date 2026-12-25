@@ -1,7 +1,7 @@
 import React,{useMemo,useState} from "react";
 import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles} from "lucide-react";
 import "./logo-lab.css";
-const API_BASE=(import.meta.env.VITE_API_BASE_URL||"https://deluxhacktools-api.onrender.com").replace(/\\/+$/,"");
+const API_BASE=(import.meta.env.VITE_API_BASE_URL||"https://deluxhacktools-api.onrender.com").replace(new RegExp("/+$"),"");
 const W=900,H=620,starter=[{id:"symbol",type:"circle",x:450,y:220,r:72,fill:"#8b5cf6",stroke:"#c4b5fd",strokeWidth:5},{id:"initial",type:"text",x:450,y:245,text:"D",fill:"#fff",fontSize:88,fontWeight:800},{id:"name",type:"text",x:450,y:385,text:"DELUX",fill:"#fff",fontSize:68,fontWeight:800,letterSpacing:12},{id:"tag",type:"text",x:450,y:432,text:"CREATIVE TECHNOLOGY",fill:"#b69aff",fontSize:17,fontWeight:600,letterSpacing:5}];
 const id=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
