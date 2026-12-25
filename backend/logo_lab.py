@@ -215,6 +215,10 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
         ("Geometric", "Create an abstract geometric identity with balanced asymmetry, layered but restrained geometry and a memorable silhouette. Avoid generic geometric clip-art."),
     ]
 
+    # Keep provider pressure bounded: the free AI gateway can reject four
+    # simultaneous long-form SVG requests. Two workers still allow parallel work.
+    generation_semaphore = asyncio.Semaphore(2)
+
     async def create_concept(index: int, concept_name: str, direction: str) -> dict:
         concept_prompt = (
             studio_prompt
@@ -240,13 +244,16 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
                     "Return complete valid SVG, not a simple polygon or placeholder."
                 )
             try:
-                answer, provider, model = await _department_ai_complete(
-                    session_cookie=cookie,
-                    system_prompt=current_system,
-                    user_content=user_content,
-                    max_tokens=3400,
-                    timeout_seconds=100,
-                )
+                async with generation_semaphore:
+                    if attempt:
+                        await asyncio.sleep(1.5)
+                    answer, provider, model = await _department_ai_complete(
+                        session_cookie=cookie,
+                        system_prompt=current_system,
+                        user_content=user_content,
+                        max_tokens=3400,
+                        timeout_seconds=100,
+                    )
                 svg = _sanitize_svg(answer)
                 _validate_logo_quality(svg, brand)
                 return {
