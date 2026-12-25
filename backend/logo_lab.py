@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.auth import current_user, _check_origin
+from backend.auth import current_user, _check_origin, SESSION_COOKIE
 from backend.ai_assistant import _department_ai_complete, _enforce_user_rate_limit
 
 router = APIRouter(prefix="/api/v1/logo-lab", tags=["logo-lab"])
@@ -113,9 +113,9 @@ def _sanitize_svg(answer: str) -> str:
             clean(child, depth + 1)
     clean(root)
     root.attrib["xmlns"] = "http://www.w3.org/2000/svg"
-    root.attrib.setdefault("width", "900")
-    root.attrib.setdefault("height", "620")
-    root.attrib.setdefault("viewBox", "0 0 900 620")
+    root.attrib["width"] = "900"
+    root.attrib["height"] = "620"
+    root.attrib["viewBox"] = "0 0 900 620"
     root.attrib.pop("onload", None)
     return ET.tostring(root, encoding="unicode", short_empty_elements=True)
 
@@ -123,7 +123,7 @@ def _sanitize_svg(answer: str) -> str:
 @router.post("/generate")
 async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depends(current_user)):
     _check_origin(request)
-    role = str(user.get("role", "member")).lower()
+    role = str(user["role"]).lower()
     if role not in {"vip", "admin", "developer"}:
         raise HTTPException(status_code=403, detail="AI Logo Studio yalnızca VIP üyeler için açıktır.")
     await _enforce_user_rate_limit(str(user["id"]))
@@ -151,7 +151,7 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
     )
     try:
         answer, provider, model = await _department_ai_complete(
-            session_cookie=request.cookies.get("dht_session", ""),
+            session_cookie=request.cookies.get(SESSION_COOKIE, ""),
             system_prompt=system_prompt,
             user_content=user_content,
             max_tokens=2600,
