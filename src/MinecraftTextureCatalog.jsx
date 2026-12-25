@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, X } from "lucide-react";
+import { Archive, ArrowRight, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, Save, X } from "lucide-react";
 import { parseMinecraftTextureArchive, readTextureCatalog, writeTextureCatalog } from "./minecraft-texture-catalog.js";
 
 const API = import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com";
@@ -66,7 +66,7 @@ function ItemPreview({ entry, activeTextureData, rotation, onPointerDown, onPoin
   </div>;
 }
 
-export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, notify }) {
+export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, onSaveCurrent, notify }) {
   const [catalog, setCatalog] = useState({ blocks: [], items: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -212,6 +212,19 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
   const selectedIsItem = current?.kind === "item";
   const blockCount = catalog.blocks.length;
   const itemCount = catalog.items.length;
+  const navigationEntries = visibleEntries.filtered.length ? visibleEntries.filtered : entries;
+  const currentIndex = current ? navigationEntries.findIndex(entry => entry.path === current.path) : -1;
+  function navigateSelection(step) {
+    if (!navigationEntries.length) return;
+    const start = currentIndex < 0 ? (step > 0 ? -1 : 0) : currentIndex;
+    const nextIndex = (start + step + navigationEntries.length) % navigationEntries.length;
+    chooseEntry(navigationEntries[nextIndex]);
+  }
+  async function saveAndNext() {
+    if (!current || !onSaveCurrent) return;
+    const saved = await onSaveCurrent();
+    if (saved !== false) navigateSelection(1);
+  }
 
   return <section className="ts-catalog-panel">
     <div className="ts-catalog-top">
@@ -269,6 +282,13 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
         <div className="ts-catalog-selected">
           <b>{current?.id || "Henüz seçim yapılmadı"}</b>
           <small>{current?.path || "Önce katalogdan bir blok veya eşya seç."}</small>
+        </div>
+        <div className="ts-catalog-nav">
+          <button type="button" onClick={()=>navigateSelection(-1)} disabled={!current||navigationEntries.length<2}>‹ ÖNCEKİ</button>
+          <button type="button" className="save-next" onClick={saveAndNext} disabled={!current||!onSaveCurrent}>
+            <Save size={13}/> KAYDET & SONRAKİ <ArrowRight size={13}/>
+          </button>
+          <button type="button" onClick={()=>navigateSelection(1)} disabled={!current||navigationEntries.length<2}>SONRAKİ ›</button>
         </div>
         <div className="ts-catalog-preview-foot"><ShieldCheck size={13}/> Vanilla dosyası bu sürüm için yerel katalogda saklanır.</div>
       </aside>

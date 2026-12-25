@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Brush, Eraser, PaintBucket, Pipette, Undo2, Redo2, Download, Sparkles, Upload,
   Save, Trash2, Layers3, LockKeyhole, CheckCircle2, Grid3X3, ImagePlus,
-  FolderOpen, RefreshCw, Palette, WandSparkles, FileArchive, ShieldCheck
+  FolderOpen, RefreshCw, Palette, WandSparkles, FileArchive, ShieldCheck, Search
 } from "lucide-react";
 import "./texture-studio.css";
 import MinecraftTextureCatalog from "./MinecraftTextureCatalog.jsx";
@@ -127,6 +127,12 @@ export default function TextureStudio({user,notify}) {
   const [busy,setBusy]=useState(false);
   const [projects,setProjects]=useState([]);
   const [selectedProject,setSelectedProject]=useState("");
+  const [cloudAssets,setCloudAssets]=useState([]);
+  const [libraryVersion,setLibraryVersion]=useState("active");
+  const [libraryKind,setLibraryKind]=useState("all");
+  const [libraryQuery,setLibraryQuery]=useState("");
+  const [dirty,setDirty]=useState(false);
+  const [assetSaving,setAssetSaving]=useState(false);
   const [aiConfigured,setAiConfigured]=useState(false);
   const [aiMessage,setAiMessage]=useState("");
   const isVip=["vip","admin","developer"].includes(user?.role);
@@ -190,7 +196,14 @@ export default function TextureStudio({user,notify}) {
         .then(async response=>response.ok?response.json():{projects:[]})
         .then(data=>{if(live)setProjects(Array.isArray(data.projects)?data.projects:[]);})
         .catch(()=>{if(live)setProjects([]);});
-    } else setProjects([]);
+      fetch(API+"/api/v1/texture-studio/assets?limit=500",{credentials:"include"})
+        .then(async response=>response.ok?response.json():{assets:[]})
+        .then(data=>{if(live)setCloudAssets(Array.isArray(data.assets)?data.assets:[]);})
+        .catch(()=>{if(live)setCloudAssets([]);});
+    } else {
+      setProjects([]);
+      setCloudAssets([]);
+    }
     return ()=>{live=false;};
   },[user?.username,user?.role]);
 
@@ -241,7 +254,7 @@ export default function TextureStudio({user,notify}) {
       return;
     }
     snapshot();
-    if(tool==="fill"){fillAt(point);setDraft(canvasRef.current.toDataURL("image/png"));return;}
+    if(tool==="fill"){fillAt(point);setDraft(canvasRef.current.toDataURL("image/png"));setDirty(true);return;}
     drawing.current=true;lastPoint.current=point;paint(ctx,point,erase);
   };
   const onPointerMove=event=>{
@@ -254,6 +267,7 @@ export default function TextureStudio({user,notify}) {
     if(!drawing.current)return;
     drawing.current=false;lastPoint.current=null;
     if(canvasRef.current)setDraft(canvasRef.current.toDataURL("image/png"));
+    setDirty(true);
   };
   const undo=async()=>{
     if(!history.current.length)return;
@@ -268,6 +282,8 @@ export default function TextureStudio({user,notify}) {
   const selectCatalogTexture=async entry=>{
     if(!entry)return;
     try{
+      if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden başka dokuya geçilsin mi?"))return;
+      setDirty(false);
       setKind(entry.kind==="item"?"item":"block");
       setName(entry.name);
       setPath(entry.path);
@@ -287,11 +303,15 @@ export default function TextureStudio({user,notify}) {
     }catch(error){say(error.message||"Doku editöre aktarılamadı.",true);}
   };
   const changeCategory=next=>{
+    if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Kategori değiştirilsin mi?"))return;
+    setDirty(false);
     setKind(next);
     const nextName=next==="block"?"custom_block":next==="item"?"custom_item":next==="crosshair"?"custom_crosshair":"custom_gui";
     setName(nextName);setPath(texturePath(next,nextName,version));
   };
   const changeVersion=next=>{
+    if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Sürüm değiştirilirse mevcut çizim kapanacak. Devam edilsin mi?"))return;
+    setDirty(false);
     setVersion(next);
     const savedForVersion=assets.find(asset=>(asset.version||version)===next&&asset.kind===kind&&asset.name===name);
     setPath(savedForVersion?.path||texturePath(kind,name,next));
@@ -312,30 +332,122 @@ export default function TextureStudio({user,notify}) {
     if(!file)return;
     if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>4*1024*1024){say("PNG, JPG veya WebP seç. Dosya sınırı 4 MB.",true);return;}
     const reader=new FileReader();
-    reader.onload=async()=>{try{await loadDraft(String(reader.result));say("Görsel çizim alanına aktarıldı.");}catch{say("Görsel okunamadı.",true);}};
+    reader.onload=async()=>{try{await loadDraft(String(reader.result));setDirty(true);say("Görsel çizim alanına aktarıldı.");}catch{say("Görsel okunamadı.",true);}};
     reader.onerror=()=>say("Dosya okunamadı.",true);reader.readAsDataURL(file);
   };
-  const saveTexture=()=>{
+  const saveTexture=async()=>{
+    if(!canvasRef.current)return false;
     const safe=safeName(name).split("/").pop(),assetPath=String(path||"").trim();
-    if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")){
-      say("Dosya yolu assets/minecraft/textures/ altında bir PNG olmalı.",true);return;
+    if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")||assetPath.includes("\\\\")){
+      say("Dosya yolu assets/minecraft/textures/ altında güvenli bir PNG yolu olmalı.",true);return false;
     }
-    const item={id:id(),kind,name:safe,path:assetPath,version,resolution,data:canvasRef.current.toDataURL("image/png"),updatedAt:new Date().toISOString()};
-    setAssets(old=>{const exists=old.findIndex(x=>(x.version||version)===version&&x.path===item.path);return exists<0?[...old,item]:old.map((x,i)=>i===exists?item:x);});
-    say("Doku kütüphaneye eklendi.");
+    const existing=assets.find(x=>(x.version||version)===version&&x.path===assetPath);
+    const cloudExisting=cloudAssets.find(x=>x.version===version&&x.path===assetPath);
+    const assetId=existing?.id||cloudExisting?.id||id();
+    const data=canvasRef.current.toDataURL("image/png");
+    const previewCanvas=document.createElement("canvas");
+    previewCanvas.width=48;previewCanvas.height=48;
+    const previewContext=previewCanvas.getContext("2d");
+    previewContext.imageSmoothingEnabled=false;
+    previewContext.clearRect(0,0,48,48);
+    previewContext.drawImage(canvasRef.current,0,0,48,48);
+    const previewData=previewCanvas.toDataURL("image/png");
+    const item={id:assetId,kind,name:safe,path:assetPath,version,resolution,data,preview_data:previewData,updatedAt:new Date().toISOString()};
+    setAssets(old=>{const index=old.findIndex(x=>(x.version||version)===version&&x.path===item.path);return index<0?[...old,item]:old.map((x,i)=>i===index?item:x);});
+    setDirty(false);
+    if(!user){
+      say("Doku bu tarayıcıya kaydedildi. Giriş yapınca Delux Cloud Vault'a da saklayabilirsin.");
+      return true;
+    }
+    setAssetSaving(true);
+    try{
+      const response=await fetch(API+"/api/v1/texture-studio/assets",{
+        method:"POST",credentials:"include",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id:assetId,kind,name:safe,path:assetPath,version,resolution,data,preview_data:previewData})
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.detail||"Bulut kaydı tamamlanamadı.");
+      const savedAsset=result.asset;
+      setCloudAssets(old=>[savedAsset,...old.filter(x=>!(x.version===savedAsset.version&&x.path===savedAsset.path))]);
+      setAssets(old=>old.map(x=>(x.version||version)===version&&x.path===assetPath?{...x,id:savedAsset.id}:x));
+      say("Doku kaydedildi · Tarayıcı + Delux Cloud Vault.");
+      return true;
+    }catch(error){
+      say("Doku bu tarayıcıya kaydedildi; bulut eşitlemesi başarısız: "+(error.message||"API yanıt vermedi."),true);
+      return true;
+    }finally{setAssetSaving(false);}
+  };
+  const removeAsset=async asset=>{
+    if(asset.cloud&&user){
+      try{
+        const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(asset.id),{method:"DELETE",credentials:"include"});
+        if(!response.ok&&response.status!==404){
+          const result=await response.json().catch(()=>({}));
+          throw new Error(result.detail||"Bulut kaydı silinemedi.");
+        }
+      }catch(error){say(error.message||"Bulut kaydı silinemedi.",true);return;}
+    }
+    setAssets(old=>old.filter(x=>!((x.version||version)===(asset.version||version)&&x.path===asset.path)));
+    setCloudAssets(old=>old.filter(x=>!(x.version===asset.version&&x.path===asset.path)));
+    say("Doku arşivden kaldırıldı.");
   };
   const editAsset=async asset=>{
-    if(asset.version&&FORMATS[asset.version])setVersion(asset.version);
-    setKind(asset.kind);setName(asset.name);setPath(asset.path);
-    if(Number(asset.resolution)!==resolution&&[16,32,64,128].includes(Number(asset.resolution))){
-      resizeDraft.current=asset.data;setResolution(Number(asset.resolution));
-    } else await loadDraft(asset.data);
+    if(dirty&&!window.confirm("Kaydedilmemiş değişiklikler var. Arşivdeki doku açılsın mı?"))return;
+    try{
+      let fullAsset=asset;
+      if(!fullAsset.data&&fullAsset.cloud){
+        const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(fullAsset.id),{credentials:"include"});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.detail||"Bulut dokusu açılamadı.");
+        fullAsset=result.asset;
+      }
+      if(!fullAsset.data)throw new Error("Doku görseli bulunamadı.");
+      const targetVersion=FORMATS[fullAsset.version]?fullAsset.version:version;
+      setVersion(targetVersion);
+      setKind(fullAsset.kind);setName(fullAsset.name);setPath(fullAsset.path);
+      setDirty(false);
+      if(Number(fullAsset.resolution)!==resolution&&[16,32,64,128].includes(Number(fullAsset.resolution))){
+        resizeDraft.current=fullAsset.data;setResolution(Number(fullAsset.resolution));
+      } else await loadDraft(fullAsset.data);
+      say(fullAsset.name+" arşivden editöre açıldı.");
+    }catch(error){say(error.message||"Doku açılamadı.",true);}
   };
+  const archiveAssets=useMemo(()=>{
+    const merged=new Map();
+    for(const asset of assets){
+      const key=(asset.version||version)+"::"+asset.path;
+      merged.set(key,{...asset,version:asset.version||version});
+    }
+    for(const asset of cloudAssets){
+      const key=asset.version+"::"+asset.path;
+      const local=merged.get(key);
+      merged.set(key,{...asset,...(local?.data?{data:local.data}:{}),cloud:true});
+    }
+    return Array.from(merged.values()).sort((a,b)=>String(b.updated_at||b.updatedAt||"").localeCompare(String(a.updated_at||a.updatedAt||"")));
+  },[assets,cloudAssets,version]);
+  const visibleArchiveAssets=useMemo(()=>{
+    const query=libraryQuery.trim().toLocaleLowerCase("tr");
+    return archiveAssets.filter(asset=>
+      (libraryVersion==="all"||asset.version===version)&&
+      (libraryKind==="all"||asset.kind===libraryKind)&&
+      (!query||(asset.name+" "+asset.path+" "+asset.version).toLocaleLowerCase("tr").includes(query))
+    );
+  },[archiveAssets,libraryVersion,libraryKind,libraryQuery,version]);
   const exportPack=async()=>{
     try{
       setBusy(true);
       const activeTexture={kind,name:safeName(name).split("/").pop(),path,version,resolution,data:canvasRef.current.toDataURL("image/png")};
-      const items=[...assets.filter(item=>(item.version||version)===version&&item.path!==activeTexture.path),activeTexture];
+      const savedForVersion=archiveAssets.filter(item=>item.version===version&&item.path!==activeTexture.path);
+      const hydrated=await Promise.all(savedForVersion.map(async asset=>{
+        if(asset.data)return asset;
+        if(!asset.cloud)throw new Error(asset.name+" görsel verisi bulunamadı.");
+        const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(asset.id),{credentials:"include"});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.detail||asset.name+" bulut dokusu alınamadı.");
+        return {...asset,data:result.asset.data};
+      }));
+      const items=[...hydrated,activeTexture];
       const files=[{name:"pack.mcmeta",bytes:new TextEncoder().encode(packMetadata(version,description))}],paths=new Set(["pack.mcmeta"]);
       for(const asset of items){
         let target=asset.path,source=asset.data;
@@ -402,6 +514,7 @@ export default function TextureStudio({user,notify}) {
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"AI görseli üretilemedi.");
       await loadDraft("data:"+(data.mime_type||"image/png")+";base64,"+data.image_base64);
+      setDirty(true);
       setAiMessage("Görsel hazır. İncele ve kütüphaneye ekle.");say("AI dokusu editöre aktarıldı.");
     }catch(error){setAiMessage(error.message);say(error.message,true);}
     finally{setBusy(false);}
@@ -428,7 +541,7 @@ export default function TextureStudio({user,notify}) {
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
     </section>
 
-    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} notify={notify}/>
+    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} onSaveCurrent={saveTexture} notify={notify}/>
 
     <div className="ts-main-grid">
       <aside className="ts-left-panel">
@@ -441,7 +554,7 @@ export default function TextureStudio({user,notify}) {
           assets.map(asset=><div className="ts-asset" key={asset.id}>
             <button className="ts-asset-preview" onClick={()=>editAsset(asset)} title="Düzenle"><img src={asset.data} alt=""/></button>
             <button className="ts-asset-name" onClick={()=>editAsset(asset)}><b>{asset.name}</b><small>{asset.kind.toUpperCase()} · JAVA {asset.version||version}</small></button>
-            <button className="ts-asset-delete" onClick={()=>setAssets(old=>old.filter(x=>x.id!==asset.id))} aria-label="Sil"><Trash2 size={14}/></button>
+            <button className="ts-asset-delete" onClick={()=>removeAsset(asset)} aria-label="Sil"><Trash2 size={14}/></button>
           </div>)}
         </div>
         <div className="ts-left-footer"><span/> TARAYICIYA OTOMATİK KAYIT</div>
@@ -502,6 +615,46 @@ export default function TextureStudio({user,notify}) {
       </section>
       <section className="ts-bottom-card ts-export-card"><div><small>RESOURCE PACK BUILDER</small><h3>Paketi dışa aktar</h3><p>{assets.length} kayıtlı doku · Java {version} · ZIP boyutu: anlık oluşturulur</p></div><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP OLUŞTUR</button></section>
     </div>
+    <section className="ts-vault">
+      <div className="ts-vault-head">
+        <div className="ts-vault-title">
+          <span className="ts-vault-icon"><Layers3 size={20}/></span>
+          <div><small>DELUX CLOUD + LOCAL LIBRARY</small><h2>KAYITLI DOKU KASASI</h2><p>Boyadığın blokları ve eşyaları burada bul, başka sürüme geçmeden geri aç veya resource pack'e ekle.</p></div>
+        </div>
+        <div className="ts-vault-count"><b>{archiveAssets.length}</b><span>KAYITLI DOKU</span></div>
+      </div>
+      <div className="ts-vault-controls">
+        <label className="ts-vault-search"><Search size={15}/><input value={libraryQuery} onChange={e=>setLibraryQuery(e.target.value)} placeholder="Doku adı, dosya yolu veya sürüm ara…"/></label>
+        <select value={libraryVersion} onChange={e=>setLibraryVersion(e.target.value)} aria-label="Arşiv sürümü">
+          <option value="active">AKTİF SÜRÜM · JAVA {version}</option>
+          <option value="all">TÜM SÜRÜMLER</option>
+        </select>
+        <select value={libraryKind} onChange={e=>setLibraryKind(e.target.value)} aria-label="Doku türü">
+          <option value="all">TÜM TÜRLER</option>
+          {CATEGORIES.map(item=><option key={item.id} value={item.id}>{item.label.toUpperCase()}</option>)}
+        </select>
+      </div>
+      {visibleArchiveAssets.length===0
+        ? <div className="ts-vault-empty"><FolderOpen size={26}/><b>Bu filtrede kayıtlı doku yok</b><span>Bir blok seç, tuvali düzenle ve “DOKUYU KAYDET” düğmesine bas. Kayıtların burada listelenecek.</span></div>
+        : <div className="ts-vault-grid">
+          {visibleArchiveAssets.map(asset=><article className="ts-vault-asset" key={(asset.version||"")+"::"+asset.path}>
+            <button className="ts-vault-preview" onClick={()=>editAsset(asset)} title="Dokuyu editörde aç">
+              <img src={asset.data||asset.preview_data||""} alt={asset.name}/>
+              <span>{asset.cloud?"CLOUD VAULT":"LOCAL SAVE"}</span>
+            </button>
+            <div className="ts-vault-asset-info">
+              <b>{asset.name}</b>
+              <small>{asset.kind.toUpperCase()} · JAVA {asset.version}</small>
+              <code>{asset.path}</code>
+            </div>
+            <div className="ts-vault-asset-actions">
+              <button type="button" onClick={()=>editAsset(asset)}><Brush size={13}/> DÜZENLE</button>
+              <button type="button" className="danger" onClick={()=>removeAsset(asset)}><Trash2 size={13}/> SİL</button>
+            </div>
+          </article>)}
+        </div>}
+      <div className="ts-vault-foot"><ShieldCheck size={14}/><span>Yerel kayıtlar bu tarayıcıda, bulut kayıtları Delux hesabında korunur. Aynı sürüm + dosya yolu kaydedilirse eski kayıt güncellenir.</span></div>
+    </section>
     {notice&&<div className="ts-inline-notice"><CheckCircle2 size={15}/>{notice}</div>}
   </div>;
 }

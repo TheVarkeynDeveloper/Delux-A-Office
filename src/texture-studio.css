@@ -114,3 +114,78 @@
 .ts-catalog-import button.ts-catalog-official:hover{border-color:#50d7be}
 @media(max-width:760px){.ts-catalog-import-actions{justify-content:flex-start}.ts-catalog-import button{font-size:8px;padding:0 9px}}
 
+
+
+/* DELUX / NEON VAULT + EDITOR FLOW */
+.texture-studio{--ts-accent:#9a8cff;--ts-cyan:#4bdcf0;--ts-pink:#dc8cff;--ts-good:#58e2be}
+.ts-hero{border-radius:19px;box-shadow:0 18px 55px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.05)}
+.ts-project-bar{border:1px solid rgba(140,157,255,.25);border-radius:15px;box-shadow:0 10px 34px rgba(0,0,0,.2)}
+.ts-button{transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+.ts-button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.08);box-shadow:0 8px 25px rgba(120,140,255,.18)}
+.ts-catalog-panel{box-shadow:0 20px 55px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.035)}
+.ts-catalog-tile,.ts-vault-asset,.ts-bottom-card{transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.ts-catalog-tile:hover,.ts-vault-asset:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.ts-catalog-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px;margin:4px 0 10px}
+.ts-catalog-nav button{min-width:0;height:31px;padding:0 8px;border:1px solid rgba(137,155,218,.22);border-radius:7px;background:#121a30;color:#aab8e6;font-size:8px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.ts-catalog-nav button:hover:not(:disabled){border-color:#4bdcf0;color:#e8fcff;background:rgba(75,220,240,.08)}
+.ts-catalog-nav button:disabled{opacity:.35;cursor:not-allowed}
+.ts-catalog-nav button.save-next{border-color:rgba(88,226,190,.42);background:linear-gradient(110deg,rgba(88,226,190,.16),rgba(140,157,255,.15));color:#d8fff5;box-shadow:0 0 18px rgba(88,226,190,.07)}
+.ts-catalog-nav button.save-next:hover:not(:disabled){box-shadow:0 0 22px rgba(88,226,190,.16);border-color:#58e2be}
+.ts-dirty-indicator{display:inline-flex;align-items:center;gap:6px;padding:0 8px;color:#f6bb72;font:8px "DM Mono",monospace;letter-spacing:.5px}
+.ts-dirty-indicator i{width:6px;height:6px;border-radius:50%;background:#f6bb72;box-shadow:0 0 9px rgba(246,187,114,.7)}
+.ts-save-asset:disabled{opacity:.5;cursor:wait}
+.ts-vault{margin-top:14px;padding:17px;border:1px solid rgba(140,157,255,.22);border-radius:16px;background:radial-gradient(circle at 10% 0,rgba(75,220,240,.07),transparent 28%),linear-gradient(145deg,#141a2e,#0b1120 72%);box-shadow:0 18px 52px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035)}
+.ts-vault-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:15px;border-bottom:1px solid rgba(140,157,255,.14)}
+.ts-vault-title{display:flex;align-items:center;gap:12px;min-width:0}
+.ts-vault-icon{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid rgba(140,157,255,.35);border-radius:12px;background:linear-gradient(145deg,rgba(140,157,255,.18),rgba(75,220,240,.1));color:#b9c4ff;box-shadow:0 0 22px rgba(140,157,255,.09)}
+.ts-vault-title small{color:#8a9bd1;font:9px "DM Mono",monospace;letter-spacing:1px}
+.ts-vault-title h2{margin:4px 0;color:#f0f2ff;font-size:17px;letter-spacing:.8px}
+.ts-vault-title p{margin:0;color:#8998bb;font-size:9px;line-height:1.55}
+.ts-vault-count{flex:none;min-width:98px;padding:8px 12px;border:1px solid rgba(75,220,240,.22);border-radius:10px;background:rgba(75,220,240,.06);text-align:center}
+.ts-vault-count b{display:block;color:#78e8ed;font:20px "DM Mono",monospace;text-shadow:0 0 14px rgba(75,220,240,.2)}
+.ts-vault-count span{display:block;margin-top:2px;color:#8492ba;font:7px "DM Mono",monospace;letter-spacing:.7px}
+.ts-vault-controls{display:grid;grid-template-columns:minmax(180px,1fr) 180px 145px;gap:8px;padding:13px 0}
+.ts-vault-search{height:35px;min-width:0;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid #303b61;border-radius:8px;background:#0d1528;color:#899bd0}
+.ts-vault-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#e7ecff;font-size:9px}
+.ts-vault-search input::placeholder{color:#67769e}
+.ts-vault-controls select{min-width:0;height:35px;padding:0 9px;border:1px solid #303b61;border-radius:8px;background:#0d1528;color:#b8c5ed;font:8px "DM Mono",monospace;outline:0}
+.ts-vault-controls select:focus,.ts-vault-search:focus-within{border-color:#4bdcf0;box-shadow:0 0 0 2px rgba(75,220,240,.08)}
+.ts-vault-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+.ts-vault-asset{min-width:0;overflow:hidden;border:1px solid rgba(140,157,255,.19);border-radius:11px;background:linear-gradient(150deg,#151e34,#0d1425)}
+.ts-vault-asset:hover{border-color:rgba(75,220,240,.45)}
+.ts-vault-preview{width:100%;height:115px;position:relative;display:grid;place-items:center;overflow:hidden;border:0;border-bottom:1px solid rgba(140,157,255,.13);background:repeating-conic-gradient(#1d2943 0% 25%,#141f36 0% 50%) 50%/18px 18px}
+.ts-vault-preview img{max-width:86px;max-height:86px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 7px 14px rgba(0,0,0,.35))}
+.ts-vault-preview span{position:absolute;top:7px;right:7px;padding:4px 6px;border:1px solid rgba(75,220,240,.24);border-radius:5px;background:rgba(8,16,31,.88);color:#76dfe7;font:7px "DM Mono",monospace;letter-spacing:.5px}
+.ts-vault-asset-info{display:grid;gap:4px;padding:9px 10px 7px;min-width:0}
+.ts-vault-asset-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e4eaff;font-size:10px}
+.ts-vault-asset-info small{color:#a4b1db;font:7px "DM Mono",monospace}
+.ts-vault-asset-info code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7282ac;font:7px "DM Mono",monospace}
+.ts-vault-asset-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 9px 9px}
+.ts-vault-asset-actions button{height:28px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(140,157,255,.22);border-radius:6px;background:rgba(140,157,255,.08);color:#c4cefa;font-size:8px;font-weight:900}
+.ts-vault-asset-actions button:hover{border-color:#4bdcf0;color:#e8fcff}
+.ts-vault-asset-actions button.danger{border-color:rgba(242,111,145,.2);background:rgba(242,111,145,.055);color:#e99bad}
+.ts-vault-asset-actions button.danger:hover{border-color:#f26f91}
+.ts-vault-empty{min-height:170px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px dashed rgba(140,157,255,.25);border-radius:10px;background:rgba(12,19,35,.55);color:#8292bd;text-align:center}
+.ts-vault-empty b{color:#e5eaff;font-size:12px}
+.ts-vault-empty span{max-width:420px;color:#8291b6;font-size:9px;line-height:1.6}
+.ts-vault-foot{display:flex;align-items:flex-start;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(140,157,255,.12);color:#8190b7;font-size:8px;line-height:1.55}
+.ts-vault-foot svg{flex:none;color:#58e2be}
+@media(max-width:760px){
+  .ts-vault{padding:12px}
+  .ts-vault-head{align-items:flex-start}
+  .ts-vault-title h2{font-size:14px}
+  .ts-vault-controls{grid-template-columns:1fr 1fr}
+  .ts-vault-search{grid-column:1/-1}
+  .ts-vault-controls select{width:100%}
+  .ts-vault-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .ts-vault-preview{height:95px}
+  .ts-vault-asset-actions button{font-size:7px}
+  .ts-catalog-nav{grid-template-columns:1fr 1.4fr 1fr}
+  .ts-catalog-nav button{padding:0 4px;font-size:7px}
+}
+@media(max-width:420px){
+  .ts-vault-count{min-width:72px;padding:6px}
+  .ts-vault-count b{font-size:17px}
+  .ts-vault-title p{max-width:220px}
+  .ts-vault-asset-info{padding-left:7px;padding-right:7px}
+}

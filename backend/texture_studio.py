@@ -22,8 +22,10 @@ AI_WORKER_URL = os.getenv(
     "https://delux-game-ai.deluxhacktools.workers.dev/images/generations",
 ).strip()
 VIP_ROLES = {"vip", "admin", "developer"}
-MAX_PROJECT_BYTES = 4_500_000
-MAX_PROJECT_ASSETS = 200
+MAX_PROJECT_BYTES = 12_000_000
+MAX_PROJECT_ASSETS = 500
+MAX_ASSET_BYTES = 4 * 1024 * 1024
+MAX_USER_TEXTURE_ASSETS = 500
 
 
 class ProjectBody(BaseModel):
@@ -60,6 +62,26 @@ async def init_texture_studio() -> None:
         await conn.execute("""
             CREATE INDEX IF NOT EXISTS texture_studio_projects_user_updated_idx
             ON delux_auth.texture_studio_projects(user_id, updated_at DESC)
+        """)
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS delux_auth.texture_studio_assets (
+                id uuid PRIMARY KEY,
+                user_id uuid NOT NULL REFERENCES delux_auth.users(id) ON DELETE CASCADE,
+                minecraft_version varchar(16) NOT NULL,
+                asset_kind varchar(16) NOT NULL CHECK (asset_kind IN ('block','item','gui','crosshair')),
+                name varchar(72) NOT NULL,
+                texture_path varchar(220) NOT NULL,
+                resolution smallint NOT NULL CHECK (resolution IN (16,32,64,128)),
+                image_data text NOT NULL,
+                preview_data text NOT NULL,
+                created_at timestamptz NOT NULL DEFAULT now(),
+                updated_at timestamptz NOT NULL DEFAULT now(),
+                UNIQUE(user_id, minecraft_version, texture_path)
+            )
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS texture_studio_assets_user_version_updated_idx
+            ON delux_auth.texture_studio_assets(user_id, minecraft_version, updated_at DESC)
         """)
 
 
@@ -170,6 +192,154 @@ async def download_vanilla_client(version: str):
         raise HTTPException(status_code=502, detail="Mojang sürüm dosyası şu anda alınamadı.") from None
 
 
+
+class TextureAssetBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: UUID
+    version: str = Field(min_length=1, max_length=16)
+    kind: Literal["block", "item", "gui", "crosshair"]
+    name: str = Field(min_length=1, max_length=72)
+    path: str = Field(min_length=30, max_length=220)
+    resolution: Literal[16, 32, 64, 128]
+    data: str = Field(min_length=32, max_length=5_600_000)
+    preview_data: str = Field(min_length=32, max_length=100_000)
+
+
+def _validate_png_data_url(value: str, label: str, max_bytes: int) -> int:
+    prefix = "data:image/png;base64,"
+    if not value.startswith(prefix):
+        raise HTTPException(status_code=400, detail=f"{label} PNG biçiminde olmalı.")
+    try:
+        raw = base64.b64decode(value[len(prefix):], validate=True)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail=f"{label} verisi geçersiz.") from None
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise HTTPException(status_code=400, detail=f"{label} geçerli bir PNG değil.")
+    if not raw or len(raw) > max_bytes:
+        raise HTTPException(status_code=413, detail=f"{label} boyut sınırını aşıyor.")
+    return len(raw)
+
+
+def _asset_summary(row) -> dict:
+    return {
+        "id": str(row["id"]),
+        "version": row["minecraft_version"],
+        "kind": row["asset_kind"],
+        "name": row["name"],
+        "path": row["texture_path"],
+        "resolution": int(row["resolution"]),
+        "preview_data": row["preview_data"],
+        "updated_at": row["updated_at"].isoformat(),
+    }
+
+
+@router.get("/assets")
+async def list_texture_assets(
+    version: str | None = None,
+    kind: Literal["block", "item", "gui", "crosshair"] | None = None,
+    limit: int = 300,
+    user=Depends(current_user),
+):
+    if version is not None and not re.fullmatch(r"[A-Za-z0-9._-]{1,16}", version):
+        raise HTTPException(status_code=400, detail="Minecraft sürüm kimliği geçersiz.")
+    if not 1 <= limit <= MAX_USER_TEXTURE_ASSETS:
+        raise HTTPException(status_code=400, detail="Doku listeleme sınırı geçersiz.")
+    rows = await _db().fetch(
+        """SELECT id, minecraft_version, asset_kind, name, texture_path,
+                  resolution, preview_data, updated_at
+           FROM delux_auth.texture_studio_assets
+           WHERE user_id=$1
+             AND ($2::text IS NULL OR minecraft_version=$2)
+             AND ($3::text IS NULL OR asset_kind=$3)
+           ORDER BY updated_at DESC LIMIT $4""",
+        user["id"], version, kind, limit,
+    )
+    return {"assets": [_asset_summary(row) for row in rows]}
+
+
+@router.get("/assets/{asset_id}")
+async def get_texture_asset(asset_id: str, user=Depends(current_user)):
+    try:
+        parsed = UUID(asset_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Doku kimliği geçersiz.") from None
+    row = await _db().fetchrow(
+        """SELECT id, minecraft_version, asset_kind, name, texture_path,
+                  resolution, image_data, preview_data, updated_at
+           FROM delux_auth.texture_studio_assets WHERE id=$1 AND user_id=$2""",
+        parsed, user["id"],
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Kayıtlı doku bulunamadı.")
+    return {"asset": {
+        **_asset_summary(row),
+        "data": row["image_data"],
+    }}
+
+
+@router.post("/assets")
+async def save_texture_asset(body: TextureAssetBody, request: Request, user=Depends(current_user)):
+    _check_origin(request)
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,16}", body.version):
+        raise HTTPException(status_code=400, detail="Minecraft sürüm kimliği geçersiz.")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,72}", body.name):
+        raise HTTPException(status_code=400, detail="Doku adı geçersiz.")
+    if (
+        not body.path.startswith("assets/minecraft/textures/")
+        or not body.path.endswith(".png")
+        or ".." in body.path
+        or "\\" in body.path
+        or any(part in {"", ".", ".."} for part in body.path.split("/"))
+    ):
+        raise HTTPException(status_code=400, detail="Kaynak paketi doku yolu geçersiz.")
+    image_bytes = _validate_png_data_url(body.data, "Doku", MAX_ASSET_BYTES)
+    _validate_png_data_url(body.preview_data, "Önizleme", 96 * 1024)
+
+    existing = await _db().fetchrow(
+        """SELECT id FROM delux_auth.texture_studio_assets
+           WHERE user_id=$1 AND minecraft_version=$2 AND texture_path=$3""",
+        user["id"], body.version, body.path,
+    )
+    if not existing:
+        count_row = await _db().fetchrow(
+            "SELECT count(*) AS total FROM delux_auth.texture_studio_assets WHERE user_id=$1",
+            user["id"],
+        )
+        if int(count_row["total"] or 0) >= MAX_USER_TEXTURE_ASSETS:
+            raise HTTPException(status_code=413, detail="Doku arşivin 500 kayıt sınırına ulaştı.")
+    row = await _db().fetchrow(
+        """INSERT INTO delux_auth.texture_studio_assets
+           (id, user_id, minecraft_version, asset_kind, name, texture_path,
+            resolution, image_data, preview_data)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           ON CONFLICT(user_id, minecraft_version, texture_path) DO UPDATE SET
+             asset_kind=EXCLUDED.asset_kind, name=EXCLUDED.name,
+             resolution=EXCLUDED.resolution, image_data=EXCLUDED.image_data,
+             preview_data=EXCLUDED.preview_data, updated_at=now()
+           RETURNING id, minecraft_version, asset_kind, name, texture_path,
+                     resolution, preview_data, updated_at""",
+        body.id, user["id"], body.version, body.kind, body.name, body.path,
+        body.resolution, body.data, body.preview_data,
+    )
+    return {"ok": True, "asset": _asset_summary(row), "bytes": image_bytes}
+
+
+@router.delete("/assets/{asset_id}")
+async def delete_texture_asset(asset_id: str, request: Request, user=Depends(current_user)):
+    _check_origin(request)
+    try:
+        parsed = UUID(asset_id)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Doku kimliği geçersiz.") from None
+    result = await _db().execute(
+        "DELETE FROM delux_auth.texture_studio_assets WHERE id=$1 AND user_id=$2",
+        parsed, user["id"],
+    )
+    if result.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Kayıtlı doku bulunamadı.")
+    return {"ok": True}
+
+
 @router.get("/status")
 async def texture_studio_status(user=Depends(current_user)):
     return {
@@ -223,8 +393,10 @@ async def get_texture_project(project_id: str, user=Depends(current_user)):
 @router.post("/projects")
 async def save_texture_project(body: ProjectBody, request: Request, user=Depends(current_user)):
     _check_origin(request)
+    if not isinstance(body.data.get("assets", []), list):
+        raise HTTPException(status_code=400, detail="Proje doku listesi geçersiz.")
     if len(body.data.get("assets", [])) > MAX_PROJECT_ASSETS:
-        raise HTTPException(status_code=413, detail="Bir projede en fazla 200 doku saklanabilir.")
+        raise HTTPException(status_code=413, detail="Bir projede en fazla 500 doku saklanabilir.")
     try:
         serialized = json.dumps(body.data, ensure_ascii=False, separators=(",", ":"))
     except (TypeError, ValueError):
