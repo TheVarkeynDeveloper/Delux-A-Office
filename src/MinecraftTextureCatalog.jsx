@@ -1,0 +1,237 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Archive, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, X } from "lucide-react";
+import { parseMinecraftTextureArchive, readTextureCatalog, writeTextureCatalog } from "./minecraft-texture-catalog.js";
+
+function useBlobUrl(blob) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!blob) {
+      setUrl("");
+      return undefined;
+    }
+    const next = URL.createObjectURL(blob);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  return url;
+}
+
+function CatalogImage({ blob, label }) {
+  const url = useBlobUrl(blob);
+  return url ? <img src={url} alt={label || ""} draggable="false"/> : <span className="ts-catalog-image-empty">▧</span>;
+}
+
+function CubeFace({ blob, override, className }) {
+  const url = useBlobUrl(blob);
+  const source = override || url;
+  return <div className={"ts-cube-face " + className} style={source ? { backgroundImage: "url(" + source + ")" } : undefined}/>;
+}
+
+function BlockPreview({ entry, activeTextureData, rotation, onPointerDown, onPointerMove, onPointerUp }) {
+  if (!entry) return <div className="ts-3d-empty"><Cuboid size={34}/><span>Bir blok seç</span></div>;
+  const sideOverride = activeTextureData && entry.path ? activeTextureData : "";
+  return <div className="ts-3d-stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+    <div className="ts-3d-grid"/>
+    <div className="ts-cube-scene">
+      <div className="ts-cube-object" style={{ transform: "rotateX(" + rotation.x + "deg) rotateY(" + rotation.y + "deg)" }}>
+        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="front"/>
+        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="back"/>
+        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="right"/>
+        <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="left"/>
+        <CubeFace blob={entry.topBlob || entry.previewBlob} className="top"/>
+        <CubeFace blob={entry.bottomBlob || entry.previewBlob} className="bottom"/>
+      </div>
+    </div>
+    <span className="ts-3d-hint">Sürükle · 360° döndür</span>
+  </div>;
+}
+
+function ItemPreview({ entry, rotation, onPointerDown, onPointerMove, onPointerUp }) {
+  const url = useBlobUrl(entry?.previewBlob);
+  if (!entry) return <div className="ts-3d-empty"><Cuboid size={34}/><span>Bir eşya seç</span></div>;
+  return <div className="ts-3d-stage ts-item-stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+    <div className="ts-3d-grid"/>
+    <div className="ts-item-scene">
+      <div className="ts-item-object" style={{ transform: "rotateX(" + rotation.x + "deg) rotateY(" + rotation.y + "deg)" }}>
+        <div className="ts-item-back"/>
+        <div className="ts-item-front">{url && <img src={url} alt={entry.displayName} draggable="false"/>}</div>
+      </div>
+    </div>
+    <span className="ts-3d-hint">Sürükle · 360° döndür</span>
+  </div>;
+}
+
+export default function MinecraftTextureCatalog({ version, kind, selectedPath, activeTextureData, onSelect, notify }) {
+  const [catalog, setCatalog] = useState({ blocks: [], items: [] });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState(kind === "item" ? "items" : "blocks");
+  const [selected, setSelected] = useState(null);
+  const [showCount, setShowCount] = useState(96);
+  const [rotation, setRotation] = useState({ x: -24, y: 34 });
+  const [status, setStatus] = useState("");
+  const drag = useRef(null);
+  const fileRef = useRef(null);
+
+  const entries = tab === "items" ? catalog.items : catalog.blocks;
+  const visibleEntries = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("tr");
+    const filtered = query ? entries.filter(entry =>
+      (entry.displayName + " " + entry.name + " " + entry.id).toLocaleLowerCase("tr").includes(query)
+    ) : entries;
+    return { filtered, visible: filtered.slice(0, showCount) };
+  }, [entries, search, showCount]);
+
+  useEffect(() => {
+    setTab(kind === "item" ? "items" : "blocks");
+  }, [kind]);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setCatalog({ blocks: [], items: [] });
+    setSelected(null);
+    setSearch("");
+    setShowCount(96);
+    setStatus("");
+    readTextureCatalog(version).then(record => {
+      if (!alive) return;
+      if (record?.catalog) {
+        setCatalog(record.catalog);
+        setStatus("Bu sürümün kataloğu tarayıcıda kayıtlı.");
+      } else {
+        setStatus("Bu sürüm için henüz vanilla katalog içe aktarılmadı.");
+      }
+    }).catch(error => {
+      if (alive) setStatus(error.message || "Yerel katalog okunamadı.");
+    }).finally(() => {
+      if (alive) setLoading(false);
+    });
+    return () => { alive = false; };
+  }, [version]);
+
+  useEffect(() => {
+    if (!catalog.blocks.length && !catalog.items.length) return;
+    const all = [...catalog.blocks, ...catalog.items];
+    const match = all.find(entry => entry.path === selectedPath);
+    if (match) setSelected(match);
+  }, [catalog, selectedPath]);
+
+  function announce(message) {
+    setStatus(message);
+    if (notify) notify(message);
+  }
+
+  async function importArchive(file) {
+    if (!file) return;
+    try {
+      setBusy(true);
+      setStatus("Java " + version + " arşivi taranıyor…");
+      const nextCatalog = await parseMinecraftTextureArchive(file, version);
+      setCatalog(nextCatalog);
+      setSelected(null);
+      setTab(kind === "item" ? "items" : "blocks");
+      setSearch("");
+      setShowCount(96);
+      try {
+        await writeTextureCatalog(version, nextCatalog);
+        announce("Java " + version + " kataloğu çıkarıldı ve bu tarayıcıya kaydedildi. " + nextCatalog.blocks.length + " blok, " + nextCatalog.items.length + " eşya.");
+      } catch (storageError) {
+        announce("Katalog hazır; tarayıcı kalıcı kayda izin vermedi. Sayfayı kapatmadan kullanabilirsin.");
+      }
+    } catch (error) {
+      announce(error.message || "Minecraft arşivi taranamadı.");
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function chooseEntry(entry) {
+    setSelected(entry);
+    setRotation({ x: -24, y: 34 });
+    if (onSelect) onSelect(entry);
+  }
+
+  function pointerDown(event) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, rotation: { ...rotation } };
+  }
+  function pointerMove(event) {
+    if (!drag.current) return;
+    const dx = event.clientX - drag.current.x;
+    const dy = event.clientY - drag.current.y;
+    setRotation({
+      x: Math.max(-80, Math.min(80, drag.current.rotation.x - dy * 0.7)),
+      y: drag.current.rotation.y + dx * 0.7
+    });
+  }
+  function pointerUp() {
+    drag.current = null;
+  }
+
+  const current = selected || [...catalog.blocks, ...catalog.items].find(entry => entry.path === selectedPath) || null;
+  const selectedIsItem = current?.kind === "item";
+  const blockCount = catalog.blocks.length;
+  const itemCount = catalog.items.length;
+
+  return <section className="ts-catalog-panel">
+    <div className="ts-catalog-top">
+      <div className="ts-catalog-title">
+        <span className="ts-catalog-icon"><Box size={18}/></span>
+        <div><small>VANILLA ASSET BROWSER · JAVA {version}</small><h2>Blok ve eşya kataloğu</h2><p>Seçtiğin sürümün gerçek oyun dokularını içe aktar, blokları 3D döndür ve düzenle.</p></div>
+      </div>
+      <div className="ts-catalog-import">
+        <input ref={fileRef} type="file" accept=".jar,.zip,application/java-archive,application/zip" onChange={event => importArchive(event.target.files?.[0])}/>
+        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
+          {busy ? <span className="ts-catalog-spinner"/> : <Upload size={15}/>}
+          {busy ? "ARŞİV TARANIYOR" : "VANILLA JAR / ZIP İÇE AKTAR"}
+        </button>
+        <small>Yalnızca seçtiğin Java {version} sürümü · Dosya tarayıcıda işlenir</small>
+      </div>
+    </div>
+
+    <div className="ts-catalog-body">
+      <div className="ts-catalog-browser">
+        <div className="ts-catalog-controls">
+          <div className="ts-catalog-tabs">
+            <button type="button" className={tab === "blocks" ? "active" : ""} onClick={() => { setTab("blocks"); setShowCount(96); }}>
+              <Box size={14}/> BLOKLAR <b>{blockCount}</b>
+            </button>
+            <button type="button" className={tab === "items" ? "active" : ""} onClick={() => { setTab("items"); setShowCount(96); }}>
+              <Archive size={14}/> EŞYALAR <b>{itemCount}</b>
+            </button>
+          </div>
+          <label className="ts-catalog-search"><Search size={14}/><input value={search} onChange={event => { setSearch(event.target.value); setShowCount(96); }} placeholder="Dirt, stone, elmas kılıç ara…"/></label>
+        </div>
+        {loading ? <div className="ts-catalog-empty"><span className="ts-catalog-spinner"/>Sürüm kataloğu yükleniyor…</div> :
+          entries.length === 0 ? <div className="ts-catalog-empty"><Archive size={25}/><b>Java {version} kataloğu boş</b><span>Bu sürümün .minecraft/versions/" + version + "/" + version + ".jar dosyasını veya bir resource-pack ZIP dosyasını içe aktar.</span></div> :
+          visibleEntries.visible.length === 0 ? <div className="ts-catalog-empty"><Search size={23}/><b>Sonuç bulunamadı</b><span>Başka bir blok/eşya adı ara.</span></div> :
+          <div className="ts-catalog-grid">
+            {visibleEntries.visible.map(entry => <button type="button" key={entry.id + entry.path} className={"ts-catalog-tile" + (current?.id === entry.id && current?.path === entry.path ? " selected" : "")} onClick={() => chooseEntry(entry)}>
+              <span className="ts-catalog-thumb"><CatalogImage blob={entry.previewBlob || entry.sideBlob} label={entry.displayName}/></span>
+              <b>{entry.displayName}</b><small>{entry.id}</small>
+            </button>)}
+          </div>}
+        {!loading && visibleEntries.filtered.length > visibleEntries.visible.length && <button type="button" className="ts-catalog-more" onClick={() => setShowCount(value => value + 96)}>
+          DAHA FAZLA GÖSTER <ChevronDown size={14}/> ({visibleEntries.filtered.length - visibleEntries.visible.length} kaldı)
+        </button>}
+      </div>
+
+      <aside className="ts-catalog-preview">
+        <div className="ts-catalog-preview-head"><div><small>LIVE 3D VIEWPORT</small><b>{current?.displayName || "Blok önizleme"}</b></div><span>{selectedIsItem ? "ITEM" : "BLOCK"}</span></div>
+        {selectedIsItem
+          ? <ItemPreview entry={current} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
+          : <BlockPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>}
+        <div className="ts-catalog-selected">
+          <b>{current?.id || "Henüz seçim yapılmadı"}</b>
+          <small>{current?.path || "Önce katalogdan bir blok veya eşya seç."}</small>
+        </div>
+        <div className="ts-catalog-preview-foot"><ShieldCheck size={13}/> Vanilla dosyası bu sürüm için yerel katalogda saklanır.</div>
+      </aside>
+    </div>
+    <div className="ts-catalog-status"><span className={catalog.blocks.length || catalog.items.length ? "ready" : ""}/>{status || "JAR içe aktarılınca seçtiğin sürüme ait tüm çıkarılabilir blok ve eşya dokuları listelenir."}</div>
+  </section>;
+}
