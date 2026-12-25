@@ -194,3 +194,14 @@
  .logo-lab-export button{min-width:0;padding:9px 5px;font-size:7px}
  .ll-mockup-stage{min-height:250px}
 }
+
+/* Precision canvas controls */
+.logo-lab-page .ll-canvas-label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ll-canvas-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ll-canvas-options label{display:flex;align-items:center;gap:5px;color:#a9a4bd;font-size:8px;letter-spacing:.5px;cursor:pointer}
+.ll-canvas-options input{accent-color:#a78bfa}
+.ll-canvas-options>span{color:#b89cff;font:8px 'DM Mono',monospace;letter-spacing:1.4px}
+.ll-align-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;grid-column:1/-1}
+.ll-align-tools button{min-height:34px;border:1px solid #45405d;border-radius:7px;background:#a78bfa12;color:#d7c9ff;font-size:8px}
+.ll-align-tools button:hover{border-color:#55ded8;background:#45e6e012}
+@media(max-width:680px){.ll-canvas-options{width:100%;justify-content:space-between}.ll-canvas-options label{font-size:8px}.ll-align-tools{grid-column:1/-1}}
