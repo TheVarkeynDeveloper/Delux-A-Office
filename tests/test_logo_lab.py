@@ -3,7 +3,7 @@ import unittest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from backend.logo_lab import LogoGenerateRequest, _sanitize_svg
+from backend.logo_lab import LogoGenerateRequest, _sanitize_svg, _validate_logo_quality
 
 
 class LogoLabValidationTests(unittest.TestCase):
@@ -45,6 +45,23 @@ class LogoLabValidationTests(unittest.TestCase):
     def test_rejects_malformed_svg(self):
         with self.assertRaises(HTTPException):
             _sanitize_svg("<svg><path></svg>")
+
+    def test_replaces_black_logo_fills_with_brand_palette(self):
+        result = _sanitize_svg(
+            '<svg><path d="M0 0L10 0L10 10Z" fill="#000000"/>'
+            '<circle cx="12" cy="12" r="5" fill="black"/></svg>'
+        )
+        self.assertNotIn('fill="#000000"', result)
+        self.assertNotIn('fill="black"', result)
+        self.assertIn('fill="#8b5cf6"', result)
+
+    def test_rejects_placeholder_logo_without_enough_visible_shapes(self):
+        with self.assertRaises(HTTPException):
+            _validate_logo_quality('<svg><defs><path d="M0 0L5 5"/></defs><polygon points="0,0 5,0 5,5"/><text>DELUX</text></svg>')
+        good = '<svg>' + ''.join(
+            f'<circle cx="{i}" cy="{i}" r="2"/>' for i in range(4)
+        ) + '<text>DELUX</text></svg>'
+        _validate_logo_quality(good)
 
 
 if __name__ == "__main__":
