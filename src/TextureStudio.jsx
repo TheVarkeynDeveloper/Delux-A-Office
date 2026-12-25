@@ -386,7 +386,6 @@ export default function TextureStudio({user,notify}) {
       if(canvasRef.current)canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);
       setDraft("");
     }
-    setDirty(false);
     say((BLOCK_FACES.find(face=>face.id===nextFace)?.label||"")+" yüzü düzenleme alanında.");
   };
   const changeCategory=next=>{
@@ -399,13 +398,17 @@ export default function TextureStudio({user,notify}) {
   const changeVersion=next=>{
     if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Sürüm değiştirilirse mevcut çizim kapanacak. Devam edilsin mi?"))return;
     setDirty(false);
-    setVersion(next);setFaceTextures({});setBlockMeta(null);setSelectedFace("front");
+    setVersion(next);
     const savedForVersion=assets.find(asset=>(asset.version||version)===next&&asset.kind===kind&&asset.name===name);
     setPath(savedForVersion?.path||texturePath(kind,name,next));
+    setFaceTextures(savedForVersion?.faces||{});
+    setBlockMeta(savedForVersion?.blockMeta||null);
+    setSelectedFace("front");
     history.current=[];redoStack.current=[];
-    if(savedForVersion?.data){
-      if(Number(savedForVersion.resolution)!==resolution&&[16,32,64,128].includes(Number(savedForVersion.resolution))){resizeDraft.current=savedForVersion.data;setResolution(Number(savedForVersion.resolution));}
-      else loadDraft(savedForVersion.data).catch(()=>{});
+    const nextData=savedForVersion?.faces?.front||savedForVersion?.data||"";
+    if(nextData){
+      if(Number(savedForVersion.resolution)!==resolution&&[16,32,64,128].includes(Number(savedForVersion.resolution))){resizeDraft.current=nextData;setResolution(Number(savedForVersion.resolution));}
+      else loadDraft(nextData).catch(()=>{});
     }else{
       setDraft("");
       if(canvasRef.current)canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);
