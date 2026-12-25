@@ -138,7 +138,7 @@ async def list_vanilla_versions(include_snapshots: bool = False):
                     "release_time": item.get("releaseTime"),
                 }
                 for item in manifest.get("versions", [])
-                if item.get("type") in ({"release", "snapshot"} if include_snapshots else {"release"})
+                if item.get("type") in {"release", "snapshot"}
                 and re.fullmatch(r"[A-Za-z0-9._-]{1,16}", str(item.get("id", "")))
             ]
             _VERSION_MANIFEST_CACHE = {
