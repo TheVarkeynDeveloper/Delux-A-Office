@@ -360,6 +360,28 @@ export default function TextureStudio({user,notify}) {
     if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));
     setDirty(true);
   };
+  const shortcutActions=useRef({});
+  shortcutActions.current={undo,redo};
+  useEffect(()=>{
+    const onKeyDown=event=>{
+      const target=event.target;
+      if(target?.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target?.tagName))return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){
+        event.preventDefault();
+        if(event.shiftKey)shortcutActions.current.redo();else shortcutActions.current.undo();
+        return;
+      }
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){
+        event.preventDefault();shortcutActions.current.redo();return;
+      }
+      const shortcuts={b:"pen",e:"eraser",g:"fill",i:"picker"};
+      const next=shortcuts[event.key.toLowerCase()];
+      if(next)setTool(next);
+    };
+    window.addEventListener("keydown",onKeyDown);
+    return ()=>window.removeEventListener("keydown",onKeyDown);
+  },[]);
+
   const selectCatalogTexture=async entry=>{
     if(!entry)return;
     try{
@@ -749,6 +771,14 @@ export default function TextureStudio({user,notify}) {
       resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
       say("Proje açıldı.");
     }catch(error){say(error.message,true);}
+  };
+  const downloadCurrentFace=()=>{
+    if(!canvasRef.current)return;
+    const anchor=document.createElement("a");
+    anchor.href=canvasRef.current.toDataURL("image/png");
+    anchor.download=safeName(name).split("/").pop()+"-"+(kind==="block"?selectedFace:"texture")+"-"+version+".png";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    say("PNG dışa aktarıldı.");
   };
   const uploadAtlas=file=>{
     if(!file)return;
