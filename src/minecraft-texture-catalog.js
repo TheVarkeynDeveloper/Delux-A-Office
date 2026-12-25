@@ -72,10 +72,6 @@ async function readZip(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
-  for (let i = Math.max(0, bytes.length - 65557); i <= bytes.length - 22; i++) {
-    const p = bytes.length - 22 - (i - Math.max(0, bytes.length - 65557));
-    if (p < 0) continue;
-  }
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
     if (view.getUint32(i, true) === 0x06054b50) {
       end = i;
@@ -94,6 +90,7 @@ async function readZip(file) {
 
   const decoder = new TextDecoder("utf-8");
   const needed = [];
+  let totalExtracted = 0;
   let cursor = centralOffset;
   for (let index = 0; index < entryCount; index++) {
     if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) break;
@@ -124,6 +121,8 @@ async function readZip(file) {
     if (method === 0) content = compressed.slice();
     else content = await inflateRaw(compressed);
     if (content.byteLength !== uncompressedSize) continue;
+    totalExtracted += content.byteLength;
+    if (totalExtracted > 160 * 1024 * 1024) throw new Error("Arşivin açılmış dosya boyutu 160 MB sınırını aşıyor.");
 
     if (isTexture) {
       if (content.length < 8 || content[0] !== 137 || content[1] !== 80 || content[2] !== 78 || content[3] !== 71) continue;
@@ -251,7 +250,7 @@ export async function parseMinecraftTextureArchive(file, version) {
 
   if (!blocks.length) {
     for (const [relative, texture] of textures) {
-      if (!/^(blocks?|blocks)\//i.test(relative)) continue;
+      if (!/^blocks?\//gi.test(relative)) continue;
       const name = relative.split("/").pop().replace(/\.png$/i, "");
       blocks.push({
         id: "minecraft:" + name, kind: "block", name, displayName: titleFromId(name),
@@ -262,7 +261,7 @@ export async function parseMinecraftTextureArchive(file, version) {
   } else {
     const known = new Set(blocks.map(item => item.name));
     for (const [relative, texture] of textures) {
-      if (!/^(blocks?|blocks)\//i.test(relative)) continue;
+      if (!/^blocks?\//gi.test(relative)) continue;
       const name = relative.split("/").pop().replace(/\.png$/i, "");
       if (known.has(name) || blockTextureNames.has(texture.path)) continue;
       blocks.push({
