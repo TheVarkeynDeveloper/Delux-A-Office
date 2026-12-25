@@ -379,17 +379,20 @@ export default function TextureStudio({user,notify}) {
     }finally{setAssetSaving(false);}
   };
   const removeAsset=async asset=>{
-    if(asset.cloud&&user){
+    const assetVersion=asset.version||version;
+    const cloudRecord=cloudAssets.find(x=>x.version===assetVersion&&x.path===asset.path);
+    if((asset.cloud||cloudRecord)&&user){
       try{
-        const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(asset.id),{method:"DELETE",credentials:"include"});
+        const cloudId=cloudRecord?.id||asset.id;
+        const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(cloudId),{method:"DELETE",credentials:"include"});
         if(!response.ok&&response.status!==404){
           const result=await response.json().catch(()=>({}));
           throw new Error(result.detail||"Bulut kaydı silinemedi.");
         }
       }catch(error){say(error.message||"Bulut kaydı silinemedi.",true);return;}
     }
-    setAssets(old=>old.filter(x=>!((x.version||version)===(asset.version||version)&&x.path===asset.path)));
-    setCloudAssets(old=>old.filter(x=>!(x.version===asset.version&&x.path===asset.path)));
+    setAssets(old=>old.filter(x=>!((x.version||version)===assetVersion&&x.path===asset.path)));
+    setCloudAssets(old=>old.filter(x=>!(x.version===assetVersion&&x.path===asset.path)));
     say("Doku arşivden kaldırıldı.");
   };
   const editAsset=async asset=>{
