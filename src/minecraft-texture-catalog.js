@@ -151,9 +151,9 @@ async function readZip(file) {
     const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength)).replace(/\\/g, "/");
     cursor = entryEnd;
 
-    const isTexture = /^assets\\/minecraft\\/textures\\/(blocks?|items?)\\/.+\\.png$/i.test(name);
-    const isBlockState = /^assets\\/minecraft\\/blockstates\\/.+\\.json$/i.test(name);
-    const isModel = /^assets\\/minecraft\\/models\\/(block|item)\\/.+\\.json$/i.test(name);
+    const isTexture = /^assets\/minecraft\/textures\/(blocks?|items?)\/.+\.png$/i.test(name);
+    const isBlockState = /^assets\/minecraft\/blockstates\/.+\.json$/i.test(name);
+    const isModel = /^assets\/minecraft\/models\/(block|item)\/.+\.json$/i.test(name);
     if ((!isTexture && !isBlockState && !isModel) || (flags & 1) || (method !== 0 && method !== 8)) continue;
     if (uncompressedSize > 3 * 1024 * 1024 || compressedSize > 3 * 1024 * 1024 || localOffset + 30 > bytes.length) continue;
     if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
