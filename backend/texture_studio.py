@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import re
+import time
 from urllib.parse import urlsplit
 from uuid import UUID
 from typing import Literal
@@ -108,6 +109,62 @@ MOJANG_METADATA_HOSTS = {"piston-meta.mojang.com", "launchermeta.mojang.com"}
 MOJANG_CLIENT_JAR_RE = re.compile(
     r"^https://(?:piston-data|launcher)\.mojang\.com/(?:v1/objects|mc/game/[A-Za-z0-9._-]+/client)/([a-f0-9]{40})/client\.jar$"
 )
+_VERSION_MANIFEST_CACHE: dict | None = None
+_VERSION_MANIFEST_CACHE_AT = 0.0
+_VERSION_MANIFEST_CACHE_TTL = 1800
+
+
+@router.get("/vanilla/versions")
+async def list_vanilla_versions(include_snapshots: bool = False):
+    """Return the current official Mojang Java version list without relying on a stale frontend table."""
+    global _VERSION_MANIFEST_CACHE, _VERSION_MANIFEST_CACHE_AT
+    now = time.monotonic()
+    if _VERSION_MANIFEST_CACHE is None or now - _VERSION_MANIFEST_CACHE_AT > _VERSION_MANIFEST_CACHE_TTL:
+        timeout = aiohttp.ClientTimeout(total=20, connect=8, sock_read=12)
+        try:
+            async with aiohttp.ClientSession(
+                timeout=timeout,
+                trust_env=False,
+                headers={"User-Agent": "Delux-Texture-Studio/1.0", "Accept": "application/json"},
+            ) as session:
+                async with session.get(MOJANG_VERSION_MANIFEST, allow_redirects=False) as response:
+                    if response.status != 200:
+                        raise HTTPException(status_code=502, detail="Mojang sürüm listesine ulaşılamadı.")
+                    manifest = await response.json(content_type=None)
+            versions = [
+                {
+                    "id": str(item.get("id", "")),
+                    "type": str(item.get("type", "")),
+                    "release_time": item.get("releaseTime"),
+                }
+                for item in manifest.get("versions", [])
+                if item.get("type") in ({"release", "snapshot"} if include_snapshots else {"release"})
+                and re.fullmatch(r"[A-Za-z0-9._-]{1,16}", str(item.get("id", "")))
+            ]
+            _VERSION_MANIFEST_CACHE = {
+                "versions": versions,
+                "latest_release": (manifest.get("latest") or {}).get("release"),
+                "latest_snapshot": (manifest.get("latest") or {}).get("snapshot"),
+                "fetched_at": int(time.time()),
+            }
+            _VERSION_MANIFEST_CACHE_AT = now
+        except HTTPException:
+            raise
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError):
+            raise HTTPException(status_code=502, detail="Mojang sürüm listesi şu anda alınamıyor.") from None
+
+    cached = _VERSION_MANIFEST_CACHE or {"versions": [], "latest_release": None, "latest_snapshot": None}
+    selected = cached["versions"] if include_snapshots else [
+        item for item in cached["versions"] if item["type"] == "release"
+    ]
+    return {
+        "versions": selected,
+        "latest_release": cached.get("latest_release"),
+        "latest_snapshot": cached.get("latest_snapshot") if include_snapshots else None,
+        "source": "mojang",
+        "cached": now - _VERSION_MANIFEST_CACHE_AT < _VERSION_MANIFEST_CACHE_TTL,
+        "fetched_at": cached.get("fetched_at"),
+    }
 
 
 @router.get("/vanilla/{version}/client.jar")
