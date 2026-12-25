@@ -130,6 +130,8 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
   const [catalog, setCatalog] = useState({ blocks: [], items: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const importController = useRef(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState(kind === "item" ? "items" : "blocks");
   const [selected, setSelected] = useState(null);
@@ -151,6 +153,8 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
   useEffect(() => {
     setTab(kind === "item" ? "items" : "blocks");
   }, [kind]);
+
+  useEffect(() => () => importController.current?.abort(), []);
 
   useEffect(() => {
     let alive = true;
@@ -188,8 +192,12 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
     if (notify) notify(message);
   }
 
-  async function extractAndSave(file, sourceLabel) {
-    const nextCatalog = await parseMinecraftTextureArchive(file, version);
+  async function extractAndSave(file, sourceLabel, signal) {
+    const nextCatalog = await parseMinecraftTextureArchive(file, version, update => {
+      setProgress(update);
+      if (update.label) setStatus(update.label);
+    }, signal);
+    if (signal?.aborted) throw new DOMException("İşlem iptal edildi.", "AbortError");
     setCatalog(nextCatalog);
     setSelected(null);
     setTab(kind === "item" ? "items" : "blocks");
@@ -205,42 +213,53 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
 
   async function importArchive(file) {
     if (!file) return;
+    const controller = new AbortController();
+    importController.current = controller;
     try {
       setBusy(true);
-      setStatus("Java " + version + " arşivi taranıyor…");
-      await extractAndSave(file, "İçe aktarılan");
+      setProgress({ stage: "read", current: 0, total: file.size, label: "Java " + version + " arşivi hazırlanıyor…" });
+      setStatus("Java " + version + " arşivi hazırlanıyor…");
+      await extractAndSave(file, "İçe aktarılan", controller.signal);
     } catch (error) {
-      announce(error.message || "Minecraft arşivi taranamadı.");
+      announce(error.name === "AbortError" ? "Arşiv taraması iptal edildi." : (error.message || "Minecraft arşivi taranamadı."));
     } finally {
       setBusy(false);
+      setProgress(null);
+      if (importController.current === controller) importController.current = null;
       if (fileRef.current) fileRef.current.value = "";
     }
   }
 
   async function importOfficialVersion() {
+    const controller = new AbortController();
+    importController.current = controller;
     try {
       setBusy(true);
+      setProgress({ stage: "download", current: 0, total: 0, label: "Mojang sürüm bilgisi kontrol ediliyor…" });
       setStatus("Mojang sunucusundan Java " + version + " resmî istemci dosyası indiriliyor…");
       const response = await fetch(API + "/api/v1/texture-studio/vanilla/" + encodeURIComponent(version) + "/client.jar", {
         method: "GET",
         credentials: "include",
-        headers: { Accept: "application/java-archive" }
+        headers: { Accept: "application/java-archive" },
+        signal: controller.signal
       });
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
         throw new Error(error.detail || "Resmî Minecraft dosyası indirilemedi.");
       }
-      const blob = await response.blob();
+      const blob = await responseBlobWithProgress(response, setProgress, controller.signal);
       if (!blob.size || blob.size > 200 * 1024 * 1024) {
         throw new Error("İndirilen dosya boş veya 200 MB sınırını aşıyor.");
       }
       setStatus("Resmî Java " + version + " dosyası alındı; blok ve eşya modelleri çıkarılıyor…");
       const file = new File([blob], "minecraft-" + version + ".jar", { type: "application/java-archive" });
-      await extractAndSave(file, "Mojang'dan indirilen resmî");
+      await extractAndSave(file, "Mojang'dan indirilen resmî", controller.signal);
     } catch (error) {
-      announce(error.message || "Resmî Minecraft dosyası alınamadı.");
+      announce(error.name === "AbortError" ? "Sürüm indirme/tarama işlemi iptal edildi." : (error.message || "Resmî Minecraft dosyası alınamadı."));
     } finally {
       setBusy(false);
+      setProgress(null);
+      if (importController.current === controller) importController.current = null;
     }
   }
 
@@ -302,7 +321,14 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
           <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
             <Upload size={15}/> JAR / ZIP İÇE AKTAR
           </button>
+          {busy && <button type="button" className="ts-catalog-cancel" onClick={() => importController.current?.abort()}>
+            İŞLEMİ İPTAL ET
+          </button>}
         </div>
+        {busy && <div className="ts-import-progress" role="status" aria-live="polite">
+          <div><span>{progress?.label || "Sürüm hazırlanıyor…"}</span><b>{Number.isFinite(progress?.percent) ? progress.percent + "%" : "…"}</b></div>
+          <div className="ts-import-progress-track"><i style={{ width: Number.isFinite(progress?.percent) ? progress.percent + "%" : "20%" }}/></div>
+        </div>}
         <small>Resmî Java {version} dokuları sürümüne özel çıkarılır ve tarayıcıya kaydedilir.</small>
       </div>
     </div>
