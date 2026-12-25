@@ -68,7 +68,7 @@ MAX_VANILLA_JAR_BYTES = 200 * 1024 * 1024
 MOJANG_VERSION_MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 MOJANG_METADATA_HOSTS = {"piston-meta.mojang.com", "launchermeta.mojang.com"}
 MOJANG_CLIENT_JAR_RE = re.compile(
-    r"^https://piston-data\.mojang\.com/v1/objects/([a-f0-9]{40})/client\.jar$"
+    r"^https://(?:piston-data|launcher)\.mojang\.com/(?:v1/objects|mc/game/[A-Za-z0-9._-]+/client)/([a-f0-9]{40})/client\.jar$"
 )
 
 
@@ -78,7 +78,7 @@ async def download_vanilla_client(version: str):
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,16}", version):
         raise HTTPException(status_code=400, detail="Minecraft sürüm kimliği geçersiz.")
 
-    timeout = aiohttp.ClientTimeout(total=45, connect=8, sock_read=25)
+    timeout = aiohttp.ClientTimeout(total=180, connect=8, sock_read=60)
     session = aiohttp.ClientSession(
         timeout=timeout,
         trust_env=False,
