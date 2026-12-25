@@ -745,7 +745,7 @@ export default function TextureStudio({user,notify}) {
     if(!user){say("Cloud Vault için Delux hesabına giriş yap.",true);return;}
     try{
       setBusy(true);
-      const body={id:projectId,name:projectName,version,data:{description,resolution,kind,color,textureName:name,path,assets,atlas,draft:canvasRef.current.toDataURL("image/png"),faceTextures,selectedFace,blockMeta}};
+      const body={id:projectId,name:projectName,version,data:{description,resolution,kind,color,textureName:name,path,assets,atlas,draft:canvasRef.current.toDataURL("image/png"),faceTextures,selectedFace,blockMeta,brushSize,mirrorX,mirrorY}};
       const response=await fetch(API+"/api/v1/texture-studio/projects",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"Proje kaydedilemedi.");
@@ -767,7 +767,7 @@ export default function TextureStudio({user,notify}) {
       setColor(d.color||"#52d88b");setName(d.textureName||"custom_block");
       setResolution([16,32,64,128].includes(Number(d.resolution))?Number(d.resolution):16);
       setPath(d.path||"assets/minecraft/textures/blocks/custom_block.png");setAssets(Array.isArray(d.assets)?d.assets.map(asset=>({...asset,version:asset.version||p.version||"1.8"})):[]);
-      setAtlas(d.atlas||"");setFaceTextures(d.faceTextures||{});setSelectedFace(d.selectedFace||"front");setBlockMeta(d.blockMeta||null);
+      setAtlas(d.atlas||"");setFaceTextures(d.faceTextures||{});setSelectedFace(d.selectedFace||"front");setBlockMeta(d.blockMeta||null);setBrushSize(Math.max(1,Math.min(8,Number(d.brushSize)||1)));setMirrorX(Boolean(d.mirrorX));setMirrorY(Boolean(d.mirrorY));
       resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
       say("Proje açıldı.");
     }catch(error){say(error.message,true);}
