@@ -68,7 +68,7 @@ MAX_VANILLA_JAR_BYTES = 200 * 1024 * 1024
 MOJANG_VERSION_MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 MOJANG_METADATA_HOSTS = {"piston-meta.mojang.com", "launchermeta.mojang.com"}
 MOJANG_CLIENT_JAR_RE = re.compile(
-    r"^https://piston-data\\.mojang\\.com/v1/objects/([a-f0-9]{40})/client\\.jar$"
+    r"^https://piston-data\.mojang\.com/v1/objects/([a-f0-9]{40})/client\.jar$"
 )
 
 
