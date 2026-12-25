@@ -200,10 +200,10 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
       <div className="ts-catalog-browser">
         <div className="ts-catalog-controls">
           <div className="ts-catalog-tabs">
-            <button type="button" className={tab === "blocks" ? "active" : ""} onClick={() => { setTab("blocks"); setShowCount(96); }}>
+            <button type="button" className={tab === "blocks" ? "active" : ""} onClick={() => { setTab("blocks"); setSelected(null); setShowCount(96); }}>
               <Box size={14}/> BLOKLAR <b>{blockCount}</b>
             </button>
-            <button type="button" className={tab === "items" ? "active" : ""} onClick={() => { setTab("items"); setShowCount(96); }}>
+            <button type="button" className={tab === "items" ? "active" : ""} onClick={() => { setTab("items"); setSelected(null); setShowCount(96); }}>
               <Archive size={14}/> EŞYALAR <b>{itemCount}</b>
             </button>
           </div>
