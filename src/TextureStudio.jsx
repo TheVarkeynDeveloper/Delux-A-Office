@@ -321,7 +321,7 @@ export default function TextureStudio({user,notify}) {
       say("Dosya yolu assets/minecraft/textures/ altında bir PNG olmalı.",true);return;
     }
     const item={id:id(),kind,name:safe,path:assetPath,version,resolution,data:canvasRef.current.toDataURL("image/png"),updatedAt:new Date().toISOString()};
-    setAssets(old=>{const exists=old.findIndex(x=>x.path===item.path);return exists<0?[...old,item]:old.map((x,i)=>i===exists?item:x);});
+    setAssets(old=>{const exists=old.findIndex(x=>(x.version||version)===version&&x.path===item.path);return exists<0?[...old,item]:old.map((x,i)=>i===exists?item:x);});
     say("Doku kütüphaneye eklendi.");
   };
   const editAsset=async asset=>{
