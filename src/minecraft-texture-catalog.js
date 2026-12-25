@@ -64,12 +64,76 @@ async function inflateRaw(bytes) {
   }
 }
 
-async function readZip(file) {
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    const error = new Error("İşlem kullanıcı tarafından iptal edildi.");
+    error.name = "AbortError";
+    throw error;
+  }
+}
+
+const ZIP_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let value = n;
+    for (let bit = 0; bit < 8; bit++) value = (value & 1) ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+    table[n] = value >>> 0;
+  }
+  return table;
+})();
+
+function zipCrc32(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = ZIP_CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function parseZip64Extra(extra, values) {
+  const view = new DataView(extra.buffer, extra.byteOffset, extra.byteLength);
+  let cursor = 0;
+  while (cursor + 4 <= extra.length) {
+    const id = view.getUint16(cursor, true);
+    const size = view.getUint16(cursor + 2, true);
+    const start = cursor + 4;
+    const end = start + size;
+    if (end > extra.length) throw new Error("ZIP ek alanı bozuk.");
+    if (id === 0x0001) {
+      let offset = start;
+      const read64 = label => {
+        if (offset + 8 > end) throw new Error("ZIP64 " + label + " alanı eksik.");
+        const number = view.getBigUint64(offset, true);
+        offset += 8;
+        if (number > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("ZIP64 " + label + " tarayıcı sınırını aşıyor.");
+        return Number(number);
+      };
+      if (values.uncompressedSize === 0xffffffff) values.uncompressedSize = read64("açılmış boyut");
+      if (values.compressedSize === 0xffffffff) values.compressedSize = read64("sıkıştırılmış boyut");
+      if (values.localOffset === 0xffffffff) values.localOffset = read64("dosya konumu");
+      if (values.diskStart === 0xffff) {
+        if (offset + 4 > end) throw new Error("ZIP64 disk alanı eksik.");
+        values.diskStart = view.getUint32(offset, true);
+      }
+      return values;
+    }
+    cursor = end;
+  }
+  if (values.uncompressedSize === 0xffffffff || values.compressedSize === 0xffffffff ||
+      values.localOffset === 0xffffffff || values.diskStart === 0xffff) {
+    throw new Error("ZIP64 dosya bilgisi bulunamadı.");
+  }
+  return values;
+}
+
+async function readZip(file, onProgress, signal) {
   if (!file || !/\.(jar|zip)$/i.test(file.name || "")) {
     throw new Error("Minecraft sürüm JAR dosyası veya resource-pack ZIP seç.");
   }
   if (file.size > 250 * 1024 * 1024) throw new Error("Dosya 250 MB sınırını aşıyor.");
+  throwIfAborted(signal);
+  onProgress?.({ stage: "read", current: 0, total: file.size, label: "Arşiv belleğe alınıyor…" });
   const bytes = new Uint8Array(await file.arrayBuffer());
+  throwIfAborted(signal);
+  onProgress?.({ stage: "index", current: 0, total: 1, label: "ZIP dizini doğrulanıyor…" });
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
@@ -139,17 +203,25 @@ async function readZip(file) {
     }
     const flags = view.getUint16(cursor + 8, true);
     const method = view.getUint16(cursor + 10, true);
-    const compressedSize = view.getUint32(cursor + 20, true);
-    const uncompressedSize = view.getUint32(cursor + 24, true);
+    const crcExpected = view.getUint32(cursor + 16, true);
+    const zipValues = {
+      compressedSize: view.getUint32(cursor + 20, true),
+      uncompressedSize: view.getUint32(cursor + 24, true),
+      localOffset: view.getUint32(cursor + 42, true),
+      diskStart: view.getUint16(cursor + 34, true)
+    };
     const nameLength = view.getUint16(cursor + 28, true);
     const extraLength = view.getUint16(cursor + 30, true);
     const commentLength = view.getUint16(cursor + 32, true);
-    const localOffset = view.getUint32(cursor + 42, true);
     const nameStart = cursor + 46;
-    const entryEnd = nameStart + nameLength + extraLength + commentLength;
+    const extraStart = nameStart + nameLength;
+    const entryEnd = extraStart + extraLength + commentLength;
     if (entryEnd > centralEnd) throw new Error("Arşivde bozuk bir dosya kaydı bulundu.");
     const name = decoder.decode(bytes.subarray(nameStart, nameStart + nameLength)).replace(/\\/g, "/");
+    parseZip64Extra(bytes.subarray(extraStart, extraStart + extraLength), zipValues);
+    const { compressedSize, uncompressedSize, localOffset, diskStart } = zipValues;
     cursor = entryEnd;
+    if (diskStart !== 0) throw new Error("Çok parçalı ZIP arşivleri desteklenmiyor.");
 
     const isTexture = /^assets\/minecraft\/textures\/(blocks?|items?)\/.+\.png$/i.test(name);
     const isBlockState = /^assets\/minecraft\/blockstates\/.+\.json$/i.test(name);
@@ -163,11 +235,13 @@ async function readZip(file) {
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
     const dataEnd = dataStart + compressedSize;
     if (dataStart < 0 || dataEnd > bytes.length) continue;
+    throwIfAborted(signal);
     const compressed = bytes.subarray(dataStart, dataEnd);
     let content;
     if (method === 0) content = compressed.slice();
     else content = await inflateRaw(compressed);
     if (content.byteLength !== uncompressedSize) continue;
+    if (zipCrc32(content) !== crcExpected) throw new Error("Arşivde bozuk dosya bulundu: " + name);
     totalExtracted += content.byteLength;
     if (totalExtracted > 160 * 1024 * 1024) throw new Error("Arşivin açılmış dosya boyutu 160 MB sınırını aşıyor.");
 
@@ -178,7 +252,16 @@ async function readZip(file) {
       needed.push({ type: isBlockState ? "blockstate" : "model", path: name, text: decoder.decode(content) });
     }
     if (needed.length > 10000) throw new Error("Arşivde 10.000'den fazla doku/model var; tarama sınırını aşıyor.");
+    if ((index + 1) % 100 === 0 || index + 1 === entryCount) {
+      onProgress?.({
+        stage: "extract", current: index + 1, total: entryCount, files: needed.length,
+        percent: Math.round(((index + 1) / entryCount) * 100),
+        label: "Arşiv taranıyor… " + (index + 1).toLocaleString("tr-TR") + " / " + entryCount.toLocaleString("tr-TR")
+      });
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
   }
+  if (cursor !== centralEnd) throw new Error("Arşiv dizinindeki dosya sayısı uyuşmuyor.");
   if (!needed.some(item => item.type === "texture")) {
     throw new Error("assets/minecraft/textures altında PNG bulunamadı. Seçilen dosya sürüm JAR'ı veya Minecraft resource pack değil.");
   }
@@ -233,13 +316,17 @@ function titleFromId(value) {
   return String(value || "").split("/").pop().replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase());
 }
 
-export async function parseMinecraftTextureArchive(file, version) {
-  const files = await readZip(file);
+export async function parseMinecraftTextureArchive(file, version, onProgress, signal) {
+  const files = await readZip(file, onProgress, signal);
+  throwIfAborted(signal);
+  onProgress?.({ stage: "catalog", current: 0, total: files.length, label: "Blok ve eşya kataloğu hazırlanıyor…" });
   const textures = new Map();
   const models = new Map();
   const blockStates = new Map();
 
-  for (const item of files) {
+  for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+    throwIfAborted(signal);
+    const item = files[fileIndex];
     if (item.type === "texture") {
       const relative = item.path.split("/textures/")[1];
       if (relative) textures.set(relative, { path: item.path, blob: item.blob });
@@ -249,6 +336,12 @@ export async function parseMinecraftTextureArchive(file, version) {
     } else if (item.type === "blockstate") {
       try { blockStates.set(item.path.split("/blockstates/")[1].replace(/\.json$/i, ""), JSON.parse(item.text)); }
       catch { /* bozuk tek blockstate atlanır */ }
+    }
+    if ((fileIndex + 1) % 250 === 0 || fileIndex + 1 === files.length) {
+      onProgress?.({ stage: "catalog", current: fileIndex + 1, total: files.length,
+        percent: Math.round(((fileIndex + 1) / files.length) * 100),
+        label: "Katalog hazırlanıyor… " + (fileIndex + 1).toLocaleString("tr-TR") + " / " + files.length.toLocaleString("tr-TR") });
+      await new Promise(resolve => setTimeout(resolve, 0));
     }
   }
 
