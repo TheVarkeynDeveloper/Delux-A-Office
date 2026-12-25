@@ -123,6 +123,41 @@ def _sanitize_svg(answer: str) -> str:
     return ET.tostring(root, encoding="unicode", short_empty_elements=True)
 
 
+def _validate_logo_quality(svg: str) -> None:
+    """Reject placeholder SVGs with too few visible shapes or no wordmark."""
+    try:
+        root = ET.fromstring(svg)
+    except ET.ParseError as exc:
+        raise HTTPException(status_code=502, detail="AI SVG çıktısı okunamadı.") from exc
+
+    shape_count = 0
+    text_parts: list[str] = []
+
+    def visit(node: ET.Element, inside_defs: bool = False) -> None:
+        nonlocal shape_count
+        tag = _local_name(node.tag)
+        inside_defs = inside_defs or tag == "defs"
+        if not inside_defs:
+            if tag in {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"}:
+                opacity = node.attrib.get("opacity", "1")
+                fill_opacity = node.attrib.get("fill-opacity", "1")
+                stroke_opacity = node.attrib.get("stroke-opacity", "1")
+                if opacity not in {"0", "0.0"} and (fill_opacity not in {"0", "0.0"} or stroke_opacity not in {"0", "0.0"}):
+                    shape_count += 1
+            if tag in {"text", "tspan"} and node.text:
+                text_parts.append(node.text.strip())
+        for child in list(node):
+            visit(child, inside_defs)
+
+    visit(root)
+    wordmark = " ".join(part for part in text_parts if part).strip()
+    if shape_count < 4 or len(wordmark) < 2:
+        raise HTTPException(
+            status_code=502,
+            detail="AI kaliteli bir logo taslağı üretemedi. Daha açıklayıcı bir tasarım tarifi dene.",
+        )
+
+
 @router.post("/generate")
 async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depends(current_user)):
     _check_origin(request)
@@ -170,14 +205,13 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
             timeout_seconds=100,
         )
         svg = _sanitize_svg(answer)
-        root = ET.fromstring(svg)
-        visible_shapes = sum(1 for node in root.iter() if _local_name(node.tag) in {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"})
-        visible_text = " ".join(node.text or "" for node in root.iter() if _local_name(node.tag) in {"text", "tspan"}).strip()
-        if visible_shapes < 4 or not visible_text:
+        try:
+            _validate_logo_quality(svg)
+        except HTTPException:
             retry_prompt = (
                 system_prompt + " Your previous result was rejected as a generic placeholder. "
-                "This attempt MUST contain at least 4 distinct visible vector shapes and a readable wordmark "
-                "matching the brand name stated in the design brief. Do not use a lone polygon or hexagon."
+                "This attempt MUST contain at least 4 visible vector shapes outside defs and a readable "
+                "brand wordmark. Do not use a lone polygon, hexagon, or simple black silhouette."
             )
             answer, provider, model = await _department_ai_complete(
                 session_cookie=cookie,
@@ -187,11 +221,7 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
                 timeout_seconds=100,
             )
             svg = _sanitize_svg(answer)
-            root = ET.fromstring(svg)
-            visible_shapes = sum(1 for node in root.iter() if _local_name(node.tag) in {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"})
-            visible_text = " ".join(node.text or "" for node in root.iter() if _local_name(node.tag) in {"text", "tspan"}).strip()
-            if visible_shapes < 4 or not visible_text:
-                raise HTTPException(status_code=502, detail="AI kaliteli bir logo taslağı üretemedi. Biraz daha açıklayıcı bir tasarım tarifi dene.")
+            _validate_logo_quality(svg)
     except HTTPException:
         logger.warning("logo_generation_failed request_id=%s user_id=%s", request_id, str(user["id"]))
         raise
