@@ -30,6 +30,8 @@ function CubeFace({ blob, override, className }) {
 function BlockPreview({ entry, activeTextureData, rotation, onPointerDown, onPointerMove, onPointerUp }) {
   if (!entry) return <div className="ts-3d-empty"><Cuboid size={34}/><span>Bir blok seç</span></div>;
   const sideOverride = activeTextureData && entry.path ? activeTextureData : "";
+  const topSharesSide = !entry.topBlob || entry.topBlob === entry.sideBlob;
+  const bottomSharesSide = !entry.bottomBlob || entry.bottomBlob === entry.sideBlob;
   return <div className="ts-3d-stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <div className="ts-3d-grid"/>
     <div className="ts-cube-scene">
@@ -38,23 +40,24 @@ function BlockPreview({ entry, activeTextureData, rotation, onPointerDown, onPoi
         <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="back"/>
         <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="right"/>
         <CubeFace blob={entry.sideBlob || entry.previewBlob} override={sideOverride} className="left"/>
-        <CubeFace blob={entry.topBlob || entry.previewBlob} className="top"/>
-        <CubeFace blob={entry.bottomBlob || entry.previewBlob} className="bottom"/>
+        <CubeFace blob={entry.topBlob || entry.previewBlob} override={topSharesSide ? sideOverride : ""} className="top"/>
+        <CubeFace blob={entry.bottomBlob || entry.previewBlob} override={bottomSharesSide ? sideOverride : ""} className="bottom"/>
       </div>
     </div>
     <span className="ts-3d-hint">Sürükle · 360° döndür</span>
   </div>;
 }
 
-function ItemPreview({ entry, rotation, onPointerDown, onPointerMove, onPointerUp }) {
+function ItemPreview({ entry, activeTextureData, rotation, onPointerDown, onPointerMove, onPointerUp }) {
   const url = useBlobUrl(entry?.previewBlob);
+  const imageSource = activeTextureData || url;
   if (!entry) return <div className="ts-3d-empty"><Cuboid size={34}/><span>Bir eşya seç</span></div>;
   return <div className="ts-3d-stage ts-item-stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
     <div className="ts-3d-grid"/>
     <div className="ts-item-scene">
       <div className="ts-item-object" style={{ transform: "rotateX(" + rotation.x + "deg) rotateY(" + rotation.y + "deg)" }}>
         <div className="ts-item-back"/>
-        <div className="ts-item-front">{url && <img src={url} alt={entry.displayName} draggable="false"/>}</div>
+        <div className="ts-item-front">{imageSource && <img src={imageSource} alt={entry.displayName} draggable="false"/>}</div>
       </div>
     </div>
     <span className="ts-3d-hint">Sürükle · 360° döndür</span>
@@ -207,7 +210,7 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
           <label className="ts-catalog-search"><Search size={14}/><input value={search} onChange={event => { setSearch(event.target.value); setShowCount(96); }} placeholder="Dirt, stone, elmas kılıç ara…"/></label>
         </div>
         {loading ? <div className="ts-catalog-empty"><span className="ts-catalog-spinner"/>Sürüm kataloğu yükleniyor…</div> :
-          entries.length === 0 ? <div className="ts-catalog-empty"><Archive size={25}/><b>Java {version} kataloğu boş</b><span>Bu sürümün .minecraft/versions/" + version + "/" + version + ".jar dosyasını veya bir resource-pack ZIP dosyasını içe aktar.</span></div> :
+          entries.length === 0 ? <div className="ts-catalog-empty"><Archive size={25}/><b>Java {version} kataloğu boş</b><span>{"Bu sürümün .minecraft/versions/" + version + "/" + version + ".jar dosyasını veya bir resource-pack ZIP dosyasını içe aktar."}</span></div> :
           visibleEntries.visible.length === 0 ? <div className="ts-catalog-empty"><Search size={23}/><b>Sonuç bulunamadı</b><span>Başka bir blok/eşya adı ara.</span></div> :
           <div className="ts-catalog-grid">
             {visibleEntries.visible.map(entry => <button type="button" key={entry.id + entry.path} className={"ts-catalog-tile" + (current?.id === entry.id && current?.path === entry.path ? " selected" : "")} onClick={() => chooseEntry(entry)}>
@@ -223,8 +226,8 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
       <aside className="ts-catalog-preview">
         <div className="ts-catalog-preview-head"><div><small>LIVE 3D VIEWPORT</small><b>{current?.displayName || "Blok önizleme"}</b></div><span>{selectedIsItem ? "ITEM" : "BLOCK"}</span></div>
         {selectedIsItem
-          ? <ItemPreview entry={current} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
-          : <BlockPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>}
+          ? <ItemPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
+           : <BlockPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>}
         <div className="ts-catalog-selected">
           <b>{current?.id || "Henüz seçim yapılmadı"}</b>
           <small>{current?.path || "Önce katalogdan bir blok veya eşya seç."}</small>
