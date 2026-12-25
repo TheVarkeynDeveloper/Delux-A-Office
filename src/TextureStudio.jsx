@@ -119,7 +119,7 @@ export default function TextureStudio({user,notify}) {
   const [tool,setTool]=useState("pen"),[color,setColor]=useState(()=>/^#[0-9a-f]{6}$/i.test(saved?.color||"")?saved.color:"#52d88b");
   const [name,setName]=useState(()=>saved?.name||"custom_block");
   const [path,setPath]=useState(()=>saved?.path||texturePath(saved?.kind||"block",saved?.name||"custom_block",saved?.version||"1.8"));
-  const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets:[]);
+  const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets.map(asset=>({...asset,version:asset.version||saved?.version||"1.8"})):[]);
   const [atlas,setAtlas]=useState(()=>saved?.atlas||"");
   const [draft,setDraft]=useState(()=>saved?.draft||"");
   const [gridVisible,setGridVisible]=useState(true);
@@ -291,7 +291,19 @@ export default function TextureStudio({user,notify}) {
     const nextName=next==="block"?"custom_block":next==="item"?"custom_item":next==="crosshair"?"custom_crosshair":"custom_gui";
     setName(nextName);setPath(texturePath(next,nextName,version));
   };
-  const changeVersion=next=>{setVersion(next);setPath(texturePath(kind,name,next));};
+  const changeVersion=next=>{
+    setVersion(next);
+    const savedForVersion=assets.find(asset=>(asset.version||version)===next&&asset.kind===kind&&asset.name===name);
+    setPath(savedForVersion?.path||texturePath(kind,name,next));
+    history.current=[];redoStack.current=[];
+    if(savedForVersion?.data){
+      if(Number(savedForVersion.resolution)!==resolution&&[16,32,64,128].includes(Number(savedForVersion.resolution))){resizeDraft.current=savedForVersion.data;setResolution(Number(savedForVersion.resolution));}
+      else loadDraft(savedForVersion.data).catch(()=>{});
+    }else{
+      setDraft("");
+      if(canvasRef.current)canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);
+    }
+  };
   const changeResolution=next=>{
     if(canvasRef.current)resizeDraft.current=canvasRef.current.toDataURL("image/png");
     setResolution(Number(next));history.current=[];redoStack.current=[];
@@ -308,7 +320,7 @@ export default function TextureStudio({user,notify}) {
     if(!assetPath.startsWith("assets/minecraft/textures/")||!assetPath.toLowerCase().endsWith(".png")||assetPath.includes("..")){
       say("Dosya yolu assets/minecraft/textures/ altında bir PNG olmalı.",true);return;
     }
-    const item={id:id(),kind,name:safe,path:assetPath,resolution,data:canvasRef.current.toDataURL("image/png"),updatedAt:new Date().toISOString()};
+    const item={id:id(),kind,name:safe,path:assetPath,version,resolution,data:canvasRef.current.toDataURL("image/png"),updatedAt:new Date().toISOString()};
     setAssets(old=>{const exists=old.findIndex(x=>x.path===item.path);return exists<0?[...old,item]:old.map((x,i)=>i===exists?item:x);});
     say("Doku kütüphaneye eklendi.");
   };
@@ -321,8 +333,8 @@ export default function TextureStudio({user,notify}) {
   const exportPack=async()=>{
     try{
       setBusy(true);
-      const activeTexture={kind,name:safeName(name).split("/").pop(),path,resolution,data:canvasRef.current.toDataURL("image/png")};
-      const items=[...assets.filter(item=>item.path!==activeTexture.path),activeTexture];
+      const activeTexture={kind,name:safeName(name).split("/").pop(),path,version,resolution,data:canvasRef.current.toDataURL("image/png")};
+      const items=[...assets.filter(item=>(item.version||version)===version&&item.path!==activeTexture.path),activeTexture];
       const files=[{name:"pack.mcmeta",bytes:new TextEncoder().encode(packMetadata(version,description))}],paths=new Set(["pack.mcmeta"]);
       for(const asset of items){
         let target=asset.path,source=asset.data;
@@ -368,7 +380,7 @@ export default function TextureStudio({user,notify}) {
       setVersion(FORMATS[p.version]?p.version:"1.8");setKind(CATEGORIES.some(x=>x.id===d.kind)?d.kind:"block");
       setColor(d.color||"#52d88b");setName(d.textureName||"custom_block");
       setResolution([16,32,64,128].includes(Number(d.resolution))?Number(d.resolution):16);
-      setPath(d.path||"assets/minecraft/textures/blocks/custom_block.png");setAssets(Array.isArray(d.assets)?d.assets:[]);
+      setPath(d.path||"assets/minecraft/textures/blocks/custom_block.png");setAssets(Array.isArray(d.assets)?d.assets.map(asset=>({...asset,version:asset.version||p.version||"1.8"})):[]);
       setAtlas(d.atlas||"");resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
       say("Proje açıldı.");
     }catch(error){say(error.message,true);}
