@@ -102,7 +102,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
  const [transparent,setTransparent]=useState(false),[background,setBackground]=useState("#10121c"),[tab,setTab]=useState("properties");
  const [aiOpen,setAiOpen]=useState(false),[brandName,setBrandName]=useState(""),[prompt,setPrompt]=useState("");
  const [concepts,setConcepts]=useState([]),[selectedConcept,setSelectedConcept]=useState(0),[aiBusy,setAiBusy]=useState(false),[aiError,setAiError]=useState("");
- const [mockupMode,setMockupMode]=useState("none"),[pdfBusy,setPdfBusy]=useState(false);
+ const [mockupMode,setMockupMode]=useState("none"),[pdfBusy,setPdfBusy]=useState(false);\n const [showGrid,setShowGrid]=useState(true),[snapGrid,setSnapGrid]=useState(true);
  const dragRef=useRef(null);
  const canUseAI=["vip","admin","developer"].includes(user?.role);
  const selected=items.find(x=>x.id===selectedId)||null;
@@ -283,7 +283,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   const dx=(e.clientX-drag.startX)*900/drag.rect.width,dy=(e.clientY-drag.startY)*620/drag.rect.height;
   if(Math.abs(dx)+Math.abs(dy)>1)drag.moved=true;
   if(!drag.moved)return;
-  setItems(current=>current.map(item=>item.id===drag.id?{...item,x:Math.max(0,Math.min(900,drag.originX+dx)),y:Math.max(0,Math.min(620,drag.originY+dy))}:item));
+  setItems(current=>current.map(item=>{if(item.id!==drag.id)return item;const rawX=Math.max(0,Math.min(900,drag.originX+dx)),rawY=Math.max(0,Math.min(620,drag.originY+dy));return {...item,x:snapGrid?Math.round(rawX/10)*10:rawX,y:snapGrid?Math.round(rawY/10)*10:rawY};}));
   setSaved(false);
  };
  const endCanvasDrag=e=>{
@@ -313,10 +313,10 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
    </aside>
 
    <section className="ll-canvas-panel">
-    <div className="ll-canvas-label"><span>CANVAS <b>900 × 620</b></span><span>SVG VECTOR</span></div>
+    <div className="ll-canvas-label"><span>CANVAS <b>900 × 620</b></span><div className="ll-canvas-options"><label><input type="checkbox" checked={showGrid} onChange={e=>setShowGrid(e.target.checked)}/> Izgara</label><label><input type="checkbox" checked={snapGrid} onChange={e=>setSnapGrid(e.target.checked)}/> 10px yakala</label><span>SVG VECTOR</span></div></div>
     <div className="ll-canvas" style={{background:transparent?"repeating-conic-gradient(#292b3c 0% 25%,#1b1d2b 0% 50%) 50%/22px 22px":background}}>
      <svg viewBox="0 0 900 620" role="img" aria-label="Logo tasarım tuvali" onPointerDown={beginCanvasDrag} onPointerMove={moveCanvasDrag} onPointerUp={endCanvasDrag} onPointerCancel={endCanvasDrag}>
-      {items.map(o=>o.type==="svg"
+      {showGrid&&<defs><pattern id="ll-editor-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="#a78bfa" strokeOpacity=".13" strokeWidth="1"/></pattern></defs>}\n      {showGrid&&<rect width="900" height="620" fill="url(#ll-editor-grid)" pointerEvents="none"/>}\n      {items.map(o=>o.type==="svg"
        ?<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} transform={"translate("+(o.x-450)+" "+(o.y-310)+") scale("+(o.scale||1)+")"} opacity={o.opacity??1} style={{cursor:"pointer"}} dangerouslySetInnerHTML={{__html:o.markup}}/>
        :<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} style={{cursor:"grab",touchAction:"none"}}>{o.type==="text"?<text x={o.x} y={o.y} textAnchor="middle" fill={o.fill} fontSize={o.fontSize} fontWeight={o.fontWeight||600} letterSpacing={o.letterSpacing||0} opacity={o.opacity??1}>{o.text}</text>:o.type==="rect"?<rect x={o.x-o.w/2} y={o.y-o.h/2} width={o.w} height={o.h} rx={o.rx||0} fill={o.fill} opacity={o.opacity??1}/>:<circle cx={o.x} cy={o.y} r={o.r||40} fill={o.fill} stroke={o.stroke||"none"} strokeWidth={o.strokeWidth||0} opacity={o.opacity??1}/>}</g>
       )}
@@ -341,7 +341,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
         <label>X KONUM · {Math.round(selected.x)}<input type="range" min="0" max="900" value={selected.x} onChange={e=>patch("x",+e.target.value)}/></label>
         <label>Y KONUM · {Math.round(selected.y)}<input type="range" min="0" max="620" value={selected.y} onChange={e=>patch("y",+e.target.value)}/></label>
         <label>SAYDAMLIK<input type="range" min="0" max="100" value={Math.round((selected.opacity??1)*100)} onChange={e=>patch("opacity",+e.target.value/100)}/></label>
-        <button onClick={duplicate}><Plus size={14}/> Katmanı çoğalt</button><button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
+        <div className="ll-align-tools"><button onClick={()=>patch("x",450)}>Yatay ortala</button><button onClick={()=>patch("y",310)}>Dikey ortala</button></div><button onClick={duplicate}><Plus size={14}/> Katmanı çoğalt</button><button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
        </div>
       :<p className="ll-empty">Düzenlemek için bir katman seç.</p>
     }
