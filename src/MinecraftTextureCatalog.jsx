@@ -302,7 +302,7 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
         <div className="ts-catalog-preview-head"><div><small>LIVE 3D VIEWPORT</small><b>{current?.displayName || "Blok önizleme"}</b></div><span>{selectedIsItem ? "ITEM" : "BLOCK"}</span></div>
         {selectedIsItem
           ? <ItemPreview entry={current} activeTextureData={selectedPath === current?.path ? activeTextureData : ""} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
-           : <BlockPreview entry={current} faceTextures={selectedPath === current?.path ? activeFaceTextures : null} currentFace={currentFace} onSelectFace={onSelectFace} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>
+           : <BlockPreview entry={current} faceTextures={selectedPath === current?.path ? activeFaceTextures : null} currentFace={currentFace} onSelectFace={onSelectFace} rotation={rotation} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}/>}
         {!selectedIsItem && current && <div className="ts-face-selector" aria-label="Düzenlenecek blok yüzü">
           {BLOCK_FACE_OPTIONS.map(item=><button
             key={item.id}
