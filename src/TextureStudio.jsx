@@ -5,6 +5,7 @@ import {
   FolderOpen, RefreshCw, Palette, WandSparkles, FileArchive, ShieldCheck
 } from "lucide-react";
 import "./texture-studio.css";
+import MinecraftTextureCatalog from "./MinecraftTextureCatalog.jsx";
 
 const API = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORE_KEY = "dht.texture-studio.v1";
@@ -119,6 +120,7 @@ export default function TextureStudio({user,notify}) {
   const [name,setName]=useState(()=>saved?.name||"custom_block");
   const [path,setPath]=useState(()=>saved?.path||texturePath(saved?.kind||"block",saved?.name||"custom_block",saved?.version||"1.8"));
   const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets:[]);
+  const [selectedCatalogEntry,setSelectedCatalogEntry]=useState(null);
   const [atlas,setAtlas]=useState(()=>saved?.atlas||"");
   const [draft,setDraft]=useState(()=>saved?.draft||"");
   const [gridVisible,setGridVisible]=useState(true);
@@ -264,6 +266,28 @@ export default function TextureStudio({user,notify}) {
     history.current.push(canvasRef.current.toDataURL("image/png"));
     await loadDraft(redoStack.current.pop());
   };
+  const selectCatalogTexture=async entry=>{
+    if(!entry)return;
+    try{
+      setSelectedCatalogEntry(entry);
+      setKind(entry.kind==="item"?"item":"block");
+      setName(entry.name);
+      setPath(entry.path);
+      const sourceBlob=entry.kind==="item"?(entry.previewBlob):(entry.sideBlob||entry.previewBlob);
+      if(!sourceBlob)throw new Error("Seçilen dokunun görseli bulunamadı.");
+      const imageUrl=URL.createObjectURL(sourceBlob);
+      try{
+        const image=await imageFromUrl(imageUrl);
+        const target=[16,32,64,128].reduce((best,value)=>Math.abs(value-image.naturalWidth)<Math.abs(best-image.naturalWidth)?value:best,16);
+        const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;
+        const context=temp.getContext("2d");context.imageSmoothingEnabled=false;context.drawImage(image,0,0);
+        const dataUrl=temp.toDataURL("image/png");
+        if(target!==resolution){resizeDraft.current=dataUrl;setResolution(target);}
+        else await loadDraft(dataUrl);
+      }finally{URL.revokeObjectURL(imageUrl);}
+      say(entry.displayName+" dokusu editöre aktarıldı.");
+    }catch(error){say(error.message||"Doku editöre aktarılamadı.",true);}
+  };
   const changeCategory=next=>{
     setKind(next);
     const nextName=next==="block"?"custom_block":next==="item"?"custom_item":next==="crosshair"?"custom_crosshair":"custom_gui";
@@ -392,6 +416,8 @@ export default function TextureStudio({user,notify}) {
       </div>
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
     </section>
+
+    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} notify={notify}/>
 
     <div className="ts-main-grid">
       <aside className="ts-left-panel">
