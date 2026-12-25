@@ -1,4 +1,4 @@
-import React,{useMemo,useState} from "react";
+import React,{useEffect,useMemo,useState} from "react";
 import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw} from "lucide-react";
 import "./logo-lab.css";
 
@@ -114,6 +114,29 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
  };
  const undo=()=>{if(!history.length)return;setFuture(f=>[items,...f]);setItems(history.at(-1));setHistory(h=>h.slice(0,-1));setSaved(false);};
  const redo=()=>{if(!future.length)return;setHistory(h=>[...h,items]);setItems(future[0]);setFuture(f=>f.slice(1));setSaved(false);};
+ const duplicate=()=>{
+  if(!selected)return;
+  const copy={...selected,id:id(),x:Math.min(850,(selected.x||450)+24),y:Math.min(580,(selected.y||310)+24),label:(label(selected)+" kopya").slice(0,32)};
+  commit([...items,copy]);setSelectedId(copy.id);setTab("properties");
+ };
+ useEffect(()=>{
+  const onKeyDown=e=>{
+   const target=e.target;
+   const typing=target instanceof HTMLElement&&(target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(target.tagName));
+   const mod=e.ctrlKey||e.metaKey;
+   if(mod&&e.key.toLowerCase()==="s"){e.preventDefault();save();return;}
+   if(typing)return;
+   if(mod&&e.key.toLowerCase()==="z"){e.preventDefault();e.shiftKey?redo():undo();return;}
+   if(mod&&e.key.toLowerCase()==="y"){e.preventDefault();redo();return;}
+   if(mod&&e.key.toLowerCase()==="d"){e.preventDefault();duplicate();return;}
+   if((e.key==="Delete"||e.key==="Backspace")&&selectedId){
+    e.preventDefault();commit(items.filter(item=>item.id!==selectedId));setSelectedId("");
+   }
+  };
+  window.addEventListener("keydown",onKeyDown);
+  return ()=>window.removeEventListener("keydown",onKeyDown);
+ },[items,selectedId,selected,history,future,name,brandName,background,transparent]);
+
  const save=()=>{
   try{localStorage.setItem("delux.logo-lab.v2",JSON.stringify({name,brandName,items,background,transparent}));setSaved(true);notify?.("Proje bu tarayıcıya kaydedildi.");}
   catch{notify?.("Tarayıcı depolama alanına kaydedilemedi.");}
@@ -261,7 +284,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
       )}
      </svg>
     </div>
-    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"}</span></footer>
+    <footer><span>● {saved?"KAYDEDİLDİ":"DEĞİŞİKLİK VAR"}</span><span>{selected?label(selected).toUpperCase():"KATMAN SEÇİLMEDİ"} · CTRL+D ÇOĞALT · DEL SİL · CTRL+S KAYDET</span></footer>
     <div className="ll-mockup-controls"><b>3D / MOCKUP</b><button className={mockupMode==="metal"?"on":""} onClick={()=>setMockupMode(v=>v==="metal"?"none":"metal")}><Box size={14}/> Metal tabela</button><button className={mockupMode==="card"?"on":""} onClick={()=>setMockupMode(v=>v==="card"?"none":"card")}>Kartvizit</button><button className={mockupMode==="app"?"on":""} onClick={()=>setMockupMode(v=>v==="app"?"none":"app")}>Uygulama ikonu</button></div>
    </section>
 
@@ -280,7 +303,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
         <label>X KONUM · {Math.round(selected.x)}<input type="range" min="0" max="900" value={selected.x} onChange={e=>patch("x",+e.target.value)}/></label>
         <label>Y KONUM · {Math.round(selected.y)}<input type="range" min="0" max="620" value={selected.y} onChange={e=>patch("y",+e.target.value)}/></label>
         <label>SAYDAMLIK<input type="range" min="0" max="100" value={Math.round((selected.opacity??1)*100)} onChange={e=>patch("opacity",+e.target.value/100)}/></label>
-        <button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
+        <button onClick={duplicate}><Plus size={14}/> Katmanı çoğalt</button><button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
        </div>
       :<p className="ll-empty">Düzenlemek için bir katman seç.</p>
     }
