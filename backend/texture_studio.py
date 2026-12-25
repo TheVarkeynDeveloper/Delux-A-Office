@@ -83,6 +83,22 @@ async def init_texture_studio() -> None:
             CREATE INDEX IF NOT EXISTS texture_studio_assets_user_version_updated_idx
             ON delux_auth.texture_studio_assets(user_id, minecraft_version, updated_at DESC)
         """)
+        await conn.execute("""
+            ALTER TABLE delux_auth.texture_studio_assets
+            ADD COLUMN IF NOT EXISTS face_data jsonb
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_auth.texture_studio_assets
+            ADD COLUMN IF NOT EXISTS block_models jsonb
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_auth.texture_studio_assets
+            ADD COLUMN IF NOT EXISTS blockstate_data jsonb
+        """)
+        await conn.execute("""
+            ALTER TABLE delux_auth.texture_studio_assets
+            ADD COLUMN IF NOT EXISTS block_id varchar(120)
+        """)
 
 
 
@@ -203,6 +219,10 @@ class TextureAssetBody(BaseModel):
     resolution: Literal[16, 32, 64, 128]
     data: str = Field(min_length=32, max_length=5_600_000)
     preview_data: str = Field(min_length=32, max_length=100_000)
+    faces: dict[str, str] = Field(default_factory=dict)
+    block_models: dict[str, dict] = Field(default_factory=dict)
+    blockstate_data: dict | None = None
+    block_id: str | None = Field(default=None, max_length=120)
 
 
 def _validate_png_data_url(value: str, label: str, max_bytes: int) -> int:
@@ -230,6 +250,9 @@ def _asset_summary(row) -> dict:
         "resolution": int(row["resolution"]),
         "preview_data": row["preview_data"],
         "updated_at": row["updated_at"].isoformat(),
+        "has_faces": bool(row["has_faces"]) if "has_faces" in row.keys() else False,
+        "face_count": int(row["face_count"] or 0) if "face_count" in row.keys() else 0,
+        "block_id": row["block_id"] if "block_id" in row.keys() else None,
     }
 
 
@@ -246,7 +269,9 @@ async def list_texture_assets(
         raise HTTPException(status_code=400, detail="Doku listeleme sınırı geçersiz.")
     rows = await _db().fetch(
         """SELECT id, minecraft_version, asset_kind, name, texture_path,
-                  resolution, preview_data, updated_at
+                  resolution, preview_data, updated_at, block_id,
+                  (face_data IS NOT NULL) AS has_faces,
+                  COALESCE(jsonb_object_length(face_data), 0) AS face_count
            FROM delux_auth.texture_studio_assets
            WHERE user_id=$1
              AND ($2::text IS NULL OR minecraft_version=$2)
@@ -265,7 +290,10 @@ async def get_texture_asset(asset_id: str, user=Depends(current_user)):
         raise HTTPException(status_code=400, detail="Doku kimliği geçersiz.") from None
     row = await _db().fetchrow(
         """SELECT id, minecraft_version, asset_kind, name, texture_path,
-                  resolution, image_data, preview_data, updated_at
+                  resolution, image_data, preview_data, updated_at, face_data,
+                  block_models, blockstate_data, block_id,
+                  (face_data IS NOT NULL) AS has_faces,
+                  COALESCE(jsonb_object_length(face_data), 0) AS face_count
            FROM delux_auth.texture_studio_assets WHERE id=$1 AND user_id=$2""",
         parsed, user["id"],
     )
@@ -274,6 +302,9 @@ async def get_texture_asset(asset_id: str, user=Depends(current_user)):
     return {"asset": {
         **_asset_summary(row),
         "data": row["image_data"],
+        "faces": row["face_data"] or {},
+        "block_models": row["block_models"] or {},
+        "blockstate_data": row["blockstate_data"],
     }}
 
 
@@ -294,6 +325,26 @@ async def save_texture_asset(body: TextureAssetBody, request: Request, user=Depe
         raise HTTPException(status_code=400, detail="Kaynak paketi doku yolu geçersiz.")
     image_bytes = _validate_png_data_url(body.data, "Doku", MAX_ASSET_BYTES)
     _validate_png_data_url(body.preview_data, "Önizleme", 96 * 1024)
+    allowed_faces = {"front", "back", "right", "left", "top", "bottom"}
+    if set(body.faces) - allowed_faces:
+        raise HTTPException(status_code=400, detail="Blok yüzü anahtarları geçersiz.")
+    face_bytes = 0
+    for face_name, face_data in body.faces.items():
+        face_bytes += _validate_png_data_url(face_data, f"{face_name} yüzü", MAX_ASSET_BYTES)
+    if face_bytes > 8 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Altı yüzün toplam doku boyutu 8 MB sınırını aşıyor.")
+    if body.block_id is not None and (
+        not re.fullmatch(r"(?:minecraft:)?[a-z0-9_./-]{1,112}", body.block_id)
+        or ".." in body.block_id
+    ):
+        raise HTTPException(status_code=400, detail="Blok kimliği geçersiz.")
+    try:
+        model_payload = json.dumps(body.block_models, ensure_ascii=False, separators=(",", ":"))
+        state_payload = json.dumps(body.blockstate_data, ensure_ascii=False, separators=(",", ":")) if body.blockstate_data is not None else "null"
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Blok model verisi geçersiz.") from None
+    if len(model_payload.encode("utf-8")) > 1_000_000 or len(state_payload.encode("utf-8")) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Blok model verisi 1 MB sınırını aşıyor.")
 
     existing = await _db().fetchrow(
         """SELECT id FROM delux_auth.texture_studio_assets
@@ -310,16 +361,24 @@ async def save_texture_asset(body: TextureAssetBody, request: Request, user=Depe
     row = await _db().fetchrow(
         """INSERT INTO delux_auth.texture_studio_assets
            (id, user_id, minecraft_version, asset_kind, name, texture_path,
-            resolution, image_data, preview_data)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+            resolution, image_data, preview_data, face_data, block_models,
+            blockstate_data, block_id)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13)
            ON CONFLICT(user_id, minecraft_version, texture_path) DO UPDATE SET
              asset_kind=EXCLUDED.asset_kind, name=EXCLUDED.name,
              resolution=EXCLUDED.resolution, image_data=EXCLUDED.image_data,
-             preview_data=EXCLUDED.preview_data, updated_at=now()
+             preview_data=EXCLUDED.preview_data, face_data=EXCLUDED.face_data,
+             block_models=EXCLUDED.block_models, blockstate_data=EXCLUDED.blockstate_data,
+             block_id=EXCLUDED.block_id, updated_at=now()
            RETURNING id, minecraft_version, asset_kind, name, texture_path,
-                     resolution, preview_data, updated_at""",
+                     resolution, preview_data, updated_at, block_id,
+                     (face_data IS NOT NULL) AS has_faces,
+                     COALESCE(jsonb_object_length(face_data), 0) AS face_count""",
         body.id, user["id"], body.version, body.kind, body.name, body.path,
         body.resolution, body.data, body.preview_data,
+        json.dumps(body.faces, ensure_ascii=False) if body.faces else None,
+        model_payload, state_payload if body.blockstate_data is not None else None,
+        body.block_id,
     )
     return {"ok": True, "asset": _asset_summary(row), "bytes": image_bytes}
 
