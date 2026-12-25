@@ -858,7 +858,10 @@ export default function TextureStudio({user,notify}) {
             <button className={tool==="fill"?"active":""} onClick={()=>setTool("fill")} title="Boya kovası"><PaintBucket size={16}/></button>
             <button className={tool==="picker"?"active":""} onClick={()=>setTool("picker")} title="Renk seçici"><Pipette size={16}/></button>
           </div>
-          <div className="ts-tool-group"><button onClick={undo} disabled={!history.current.length} title="Geri al"><Undo2 size={16}/></button><button onClick={redo} disabled={!redoStack.current.length} title="Yinele"><Redo2 size={16}/></button><button onClick={()=>{snapshot();canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);const nextData=canvasRef.current.toDataURL("image/png");setDraft(nextData);if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));setDirty(true);}} title="Temizle"><Trash2 size={15}/></button></div>
+          <div className="ts-tool-group"><button onClick={undo} disabled={!history.current.length} title="Geri al (Ctrl+Z)"><Undo2 size={16}/></button><button onClick={redo} disabled={!redoStack.current.length} title="Yinele (Ctrl+Y)"><Redo2 size={16}/></button><button onClick={()=>{snapshot();canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);const nextData=canvasRef.current.toDataURL("image/png");setDraft(nextData);if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));setDirty(true);}} title="Temizle"><Trash2 size={15}/></button></div>
+          <label className="ts-brush-control">FIRÇA <input type="range" min="1" max="8" value={brushSize} onChange={e=>setBrushSize(Number(e.target.value))}/><b>{brushSize}px</b></label>
+          <label className="ts-symmetry-toggle"><input type="checkbox" checked={mirrorX} onChange={e=>setMirrorX(e.target.checked)}/> X</label>
+          <label className="ts-symmetry-toggle"><input type="checkbox" checked={mirrorY} onChange={e=>setMirrorY(e.target.checked)}/> Y</label>
           <label className="ts-grid-toggle"><input type="checkbox" checked={gridVisible} onChange={e=>setGridVisible(e.target.checked)}/><Grid3X3 size={14}/> Izgara</label>
         </div>
         <div className="ts-canvas-space">
@@ -866,11 +869,12 @@ export default function TextureStudio({user,notify}) {
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onContextMenu={e=>e.preventDefault()} aria-label="Piksel çizim alanı"/>
             <canvas ref={gridRef} className={"ts-grid-canvas"+(gridVisible?"":" ts-grid-hidden")} width={resolution} height={resolution}/>
           </div>
-          <div className="ts-canvas-caption"><span><i/> ÇİZİM ALANI AKTİF</span><span>Sol tık boya · Sağ tık sil</span></div>
+          <div className="ts-canvas-caption"><span><i/> ÇİZİM ALANI AKTİF</span><span>Sol tık boya · Sağ tık sil · B/E/G/I araç · Ctrl+Z geri al</span></div>
         </div>
         <div className="ts-canvas-bottom">
           <label className="ts-select-resolution">ÇÖZÜNÜRLÜK<select value={resolution} onChange={e=>changeResolution(e.target.value)}>{[16,32,64,128].map(n=><option key={n} value={n}>{n} × {n}</option>)}</select></label>
           <label className="ts-upload-button"><Upload size={14}/> PNG İçe Aktar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{importImage(e.target.files?.[0]);e.target.value="";}}/></label>
+          <button className="ts-download-png" onClick={downloadCurrentFace}><Download size={14}/> YÜZÜ PNG İNDİR</button>
           <button className="ts-save-asset" onClick={saveTexture} disabled={assetSaving}><Layers3 size={14}/> {assetSaving?"KAYDEDİLİYOR":kind==="block"?"6 YÜZÜ KAYDET":"DOKUYU KAYDET"}</button>
         </div>
       </section>
