@@ -28,7 +28,7 @@ const CATEGORIES = [
   {id:"gui",label:"Arayüz",desc:"Envanter ve oyun arayüzü dokuları.",icon:"▤"},
   {id:"crosshair",label:"Crosshair",desc:"Oyun içi nişangâh tasarımı.",icon:"＋"}
 ];
-const COLORS = ["#52d88b","#d5f2e2","#263c34","#efb84b","#5d9df4","#bb8cff","#f37a86","#f3f3f3","#222831"];
+const COLORS = ["#8c9dff","#d4e2ff","#253352","#efb84b","#43d1e6","#bb8cff","#f37a86","#f3f3f3","#222831"];
 
 function compare(a,b) {
   const x=String(a).split(".").map(Number), y=String(b).split(".").map(Number);
@@ -120,7 +120,6 @@ export default function TextureStudio({user,notify}) {
   const [name,setName]=useState(()=>saved?.name||"custom_block");
   const [path,setPath]=useState(()=>saved?.path||texturePath(saved?.kind||"block",saved?.name||"custom_block",saved?.version||"1.8"));
   const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets:[]);
-  const [selectedCatalogEntry,setSelectedCatalogEntry]=useState(null);
   const [atlas,setAtlas]=useState(()=>saved?.atlas||"");
   const [draft,setDraft]=useState(()=>saved?.draft||"");
   const [gridVisible,setGridVisible]=useState(true);
@@ -218,7 +217,7 @@ export default function TextureStudio({user,notify}) {
     const ctx=canvasRef.current.getContext("2d",{willReadFrequently:true}),image=ctx.getImageData(0,0,resolution,resolution),pixels=image.data;
     const startIndex=(start.y*resolution+start.x)*4,target=[pixels[startIndex],pixels[startIndex+1],pixels[startIndex+2],pixels[startIndex+3]];
     const hex=color.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-    const next=tool==="eraser"?[0,0,0,0]:hex?[parseInt(hex[1],16),parseInt(hex[2],16),parseInt(hex[3],16),255]:[82,216,139,255];
+    const next=tool==="eraser"?[0,0,0,0]:hex?[parseInt(hex[1],16),parseInt(hex[2],16),parseInt(hex[3],16),255]:[140,157,255,255];
     if(target.every((value,index)=>value===next[index]))return;
     const seen=new Uint8Array(resolution*resolution),queue=[start.y*resolution+start.x];seen[queue[0]]=1;
     for(let cursor=0;cursor<queue.length;cursor++){
@@ -269,7 +268,6 @@ export default function TextureStudio({user,notify}) {
   const selectCatalogTexture=async entry=>{
     if(!entry)return;
     try{
-      setSelectedCatalogEntry(entry);
       setKind(entry.kind==="item"?"item":"block");
       setName(entry.name);
       setPath(entry.path);
