@@ -66,3 +66,131 @@
  .ll-mockup-app .ll-mockup-object{width:55%}
  .ll-mockup-controls{gap:4px}.ll-mockup-controls b{width:100%}
 }
+
+
+
+/* DELUX LOGO LAB — cinematic studio interface refresh */
+.logo-lab-page{
+ --ll-violet:#a78bfa;--ll-cyan:#45e6e0;--ll-pink:#ff5ca8;--ll-amber:#ffbd66;
+ position:relative;isolation:isolate;max-width:1680px;padding:30px clamp(14px,3vw,48px) 56px;
+ background:radial-gradient(ellipse at 12% 0%,#46206b42 0,transparent 34%),radial-gradient(ellipse at 86% 9%,#075b6940 0,transparent 30%);
+}
+.logo-lab-page:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.16;background-image:linear-gradient(#8b82aa16 1px,transparent 1px),linear-gradient(90deg,#8b82aa16 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(to bottom,#000,transparent 75%)}
+.logo-lab-head{position:relative;align-items:flex-end;min-height:160px;margin-bottom:20px;padding:28px 30px;border:1px solid #5b4a7d88;border-radius:20px;overflow:hidden;background:linear-gradient(112deg,#171326f2 0%,#171a2bf2 55%,#10262af2 100%);box-shadow:0 24px 70px #0005,inset 0 1px #ffffff13}
+.logo-lab-head:after{content:"";position:absolute;right:7%;top:-145px;width:340px;height:340px;border:1px solid #a78bfa38;border-radius:50%;box-shadow:0 0 0 25px #a78bfa09,0 0 0 55px #a78bfa07,0 0 90px #8b5cf633;pointer-events:none}
+.logo-lab-head>div:first-child{position:relative;z-index:1}
+.logo-lab-kicker{display:flex;align-items:center;gap:9px;color:#65e9df;font-size:10px;letter-spacing:2.7px}
+.logo-lab-kicker:before{content:"";width:24px;height:2px;background:linear-gradient(90deg,#43e5df,#ae8bff);box-shadow:0 0 12px #43e5df}
+.logo-lab-head h1{font-size:clamp(42px,6vw,72px);font-weight:950;letter-spacing:-4px;line-height:.96;margin:13px 0 12px;text-shadow:0 7px 35px #a78bfa30}
+.logo-lab-head h1 em{background:linear-gradient(100deg,#c3a8ff 0%,#f18ed1 48%,#50e7dc 100%);background-clip:text;-webkit-background-clip:text;color:transparent}
+.logo-lab-head p{max-width:580px;font-size:12px;line-height:1.7;color:#b9b4ce}
+.logo-lab-actions{position:relative;z-index:2}
+.logo-lab-actions button{min-height:40px;padding:0 15px;border-radius:10px;background:#ffffff08;border-color:#ffffff1b;font-size:10px;backdrop-filter:blur(12px)}
+.logo-lab-actions button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px #0005}
+.logo-lab-page .ll-primary{background:linear-gradient(110deg,#b99aff,#ed83cb 55%,#ffb76d);border:0;color:#160f22;box-shadow:0 7px 24px #b783ef38}
+.logo-lab-project{position:relative;padding:13px 17px;border-radius:13px;border-color:#34324d;background:linear-gradient(100deg,#151522,#111a24);box-shadow:0 10px 30px #0002}
+.logo-lab-project>label{font-size:8px;letter-spacing:1.5px;color:#7fe4de}
+.logo-lab-project input:not([type=file]){min-width:220px;font-weight:700;font-size:13px;border-color:#55506f}
+.logo-lab-project>div button,.logo-lab-project>div .ll-upload{background:#ffffff06;border-color:#ffffff16;border-radius:8px}
+.logo-lab-workspace{grid-template-columns:154px minmax(0,1fr) 286px;gap:14px;align-items:stretch}
+.ll-tools,.ll-properties,.ll-canvas-panel{border:1px solid #38344f;border-radius:15px;background:linear-gradient(155deg,#171725f5,#10131ef5);box-shadow:0 18px 48px #0003,inset 0 1px #ffffff08}
+.ll-tools{padding:16px 11px}
+.ll-tools small{color:#63ddd7;letter-spacing:2px;font-size:8px;padding:7px 8px 14px}
+.ll-tools button{position:relative;min-height:42px;margin:3px 0;padding:0 10px;border:1px solid transparent;border-radius:9px;font-size:10px;color:#b9b7ce;transition:.2s ease}
+.ll-tools button svg{width:17px;height:17px;color:#c2a5ff;stroke-width:1.8}
+.ll-tools button:hover{background:linear-gradient(100deg,#a78bfa20,#42dedb0d);border-color:#a78bfa45;color:#fff;transform:translateX(2px)}
+.ll-tools button:nth-of-type(5){margin-top:12px;background:linear-gradient(100deg,#a78bfa24,#ff5ca817);border:1px solid #a78bfa4c;color:#e8dcff}
+.ll-tools button:nth-of-type(5) svg{color:#ff8ccf}
+.ll-tools p{margin-top:20px;padding:12px 9px;border-top:1px solid #ffffff12;color:#6e7189;font-size:8px;letter-spacing:.4px}
+.ll-canvas-panel{padding:17px;min-height:620px;background:radial-gradient(ellipse at 50% 35%,#33264c55,transparent 55%),linear-gradient(145deg,#171725,#10131d)}
+.ll-canvas-label{padding:2px 4px 14px;color:#777d98;font-size:8px;letter-spacing:1.7px}
+.ll-canvas-label b{margin-left:8px;color:#6de3dd}
+.ll-canvas-label span:last-child{color:#b89cff}
+.ll-canvas{position:relative;display:grid;place-items:center;min-height:360px;aspect-ratio:900/620;border:1px solid #555071;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 70px #0006,0 18px 40px #0004}
+.ll-canvas:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff0a;border-radius:12px;background:radial-gradient(ellipse at 50% 45%,transparent 35%,#08091438 100%)}
+.ll-canvas svg{position:relative;z-index:1;max-height:100%;filter:drop-shadow(0 5px 16px #0005)}
+.ll-canvas-panel footer{padding:13px 5px 7px;color:#777b94;font-size:8px;letter-spacing:1.4px}
+.ll-canvas-panel footer span:first-child{color:#65e4d8}
+.ll-mockup-controls{margin-top:13px;padding:12px 3px 0;border-top:1px solid #ffffff12}
+.ll-mockup-controls b{color:#a99bc9;letter-spacing:1.5px}
+.ll-mockup-controls button{background:#ffffff06;border-color:#ffffff13;border-radius:8px}
+.ll-mockup-controls button.on{background:#a78bfa20;border-color:#b99aff;color:#e5d7ff}
+.ll-properties{padding:15px;background:linear-gradient(155deg,#191827,#11141f)}
+.ll-tabs{margin:-2px -2px 17px;border-color:#ffffff15}
+.ll-tabs button{font-size:8px;letter-spacing:1.2px;color:#85839d}
+.ll-tabs button.on{color:#73e4dd;border-color:#57ded8}
+.ll-fields{gap:15px}
+.ll-fields label{gap:8px;color:#a7a5bb;font-size:8px;letter-spacing:1px}
+.ll-fields input:not([type=range]),.ll-fields select{background:#0d111c;border:1px solid #39354e;border-radius:8px;padding:11px;color:#f8f4ff}
+.ll-fields input[type=color]{height:40px}
+.ll-fields input[type=range]{accent-color:#b69aff}
+.ll-layer-list{gap:7px}
+.ll-layer-list button{min-height:39px;padding:9px 10px;border-radius:8px;background:#ffffff05;border-color:#ffffff0c;color:#bdb9cf}
+.ll-layer-list button.on{background:linear-gradient(100deg,#a78bfa20,#45e6e010);border-color:#a78bfa80;color:#fff}
+.ll-delete{min-height:38px;border-radius:8px!important}
+.ll-ai{margin:17px -3px 0;padding:15px 3px 2px;border-top:1px solid #ffffff16}
+.ll-ai>b{font-size:9px;letter-spacing:1.1px;color:#ff9bd2}
+.ll-ai>b svg{color:#ff8dc8}
+.ll-ai-intro{font-size:9px;line-height:1.7;color:#a5a0b9}
+.ll-ai .ll-ai-brand,.ll-ai textarea{padding:12px;background:#0d111c;border:1px solid #413a59;border-radius:9px;color:#fff;font-size:10px}
+.ll-ai textarea{min-height:105px;line-height:1.6}
+.ll-ai .ll-ai-brand:focus,.ll-ai textarea:focus{border-color:#5ee1db;box-shadow:0 0 0 3px #45e6e014}
+.ll-ai-meta{font-size:8px;color:#8c8aa4}
+.ll-ai .ll-ai-generate{min-height:43px;margin-top:8px;border:0;border-radius:9px;background:linear-gradient(105deg,#a78bfa,#ed82c5 58%,#ffbd66);color:#1b1024;box-shadow:0 7px 22px #a78bfa2c;font-size:9px;letter-spacing:.7px}
+.ll-ai .ll-ai-generate:hover:not(:disabled){transform:translateY(-2px);filter:saturate(1.2)}
+.ll-ai-progress span{height:4px}
+.ll-concept-grid{gap:9px}
+.ll-ai .ll-concept-card{padding:8px;border-radius:10px;background:linear-gradient(145deg,#202034,#121723);border-color:#ffffff16}
+.ll-ai .ll-concept-card.active{border-color:#62e1da;box-shadow:0 0 0 1px #62e1da55,0 10px 28px #0005;background:linear-gradient(145deg,#27223c,#13252c)}
+.ll-concept-thumb{min-height:105px;border:1px solid #ffffff0b;background:repeating-conic-gradient(#303247 0% 25%,#1a1d2b 0% 50%) 50%/16px 16px}
+.ll-concept-thumb svg{height:100px}
+.ll-ai .ll-concept-card strong{font-size:9px;color:#f4edff}
+.ll-ai .ll-concept-card small{font-size:8px;color:#9b98b1}
+.ll-ai-result{padding:11px;border-color:#4e4968;border-radius:11px;background:linear-gradient(145deg,#201b31,#111923)}
+.ll-ai-preview{min-height:180px;border:1px solid #ffffff0b;border-radius:8px}
+.ll-ai-result>div:last-child button{min-height:36px;border-radius:8px}
+.logo-lab-export{margin-top:16px;padding:17px 19px;border-radius:14px;border-color:#393550;background:linear-gradient(100deg,#191626,#111923);box-shadow:0 16px 42px #0003}
+.logo-lab-export>div b{font-size:10px;letter-spacing:1.8px;color:#72e3dc}
+.logo-lab-export>div small{color:#9894ae;font-size:9px}
+.logo-lab-export label{display:flex;align-items:center;gap:7px;color:#b5b1c6}
+.logo-lab-export button{min-height:40px;border-radius:9px;background:#ffffff08;border-color:#ffffff1a;font-size:8px;letter-spacing:.7px}
+.logo-lab-export button:hover:not(:disabled){border-color:#62e1da;transform:translateY(-2px)}
+.ll-mockup-panel{border-radius:16px;border-color:#55466e;background:radial-gradient(ellipse at 50% 0%,#59377a55 0%,transparent 58%),linear-gradient(145deg,#171625,#10151d);box-shadow:0 18px 50px #0004}
+.ll-mockup-stage{min-height:390px}
+.ll-mockup-object{box-shadow:0 45px 85px #000a,0 0 45px #a78bfa18,inset 0 1px #ffffff55}
+@media(max-width:1100px){.logo-lab-workspace{grid-template-columns:130px minmax(0,1fr)}.ll-properties{grid-column:1/-1}.ll-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.ll-ai{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.ll-ai>b,.ll-ai-intro,.ll-ai-meta,.ll-ai-generate,.ll-ai-error,.ll-ai-progress,.ll-ai-results{grid-column:1/-1}}
+@media(max-width:680px){
+ .logo-lab-page{padding:14px 10px 32px}
+ .logo-lab-head{min-height:0;padding:22px 18px;gap:17px;border-radius:15px;align-items:flex-start}
+ .logo-lab-head:after{right:-160px;top:-190px}
+ .logo-lab-head h1{font-size:48px;letter-spacing:-3px}
+ .logo-lab-head p{font-size:10px;max-width:290px}
+ .logo-lab-actions{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr}
+ .logo-lab-actions button{padding:0 5px;font-size:9px}
+ .logo-lab-project{padding:13px;border-radius:11px}
+ .logo-lab-project>label{width:100%;justify-content:space-between}
+ .logo-lab-project input:not([type=file]){min-width:0;width:62%}
+ .logo-lab-project>div{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .logo-lab-project>div button,.logo-lab-project>div label{min-height:39px}
+ .logo-lab-workspace{grid-template-columns:1fr;gap:10px}
+ .ll-tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:9px}
+ .ll-tools small{grid-column:1/-1;padding:4px 5px 7px}
+ .ll-tools button{min-height:57px;flex-direction:column;justify-content:center;gap:5px;margin:0;padding:6px 2px;font-size:8px}
+ .ll-tools button:nth-of-type(5){margin:0}
+ .ll-tools button svg{width:18px;height:18px}
+ .ll-canvas-panel{min-height:0;padding:11px;border-radius:12px}
+ .ll-canvas{min-height:0;aspect-ratio:900/620}
+ .ll-canvas-panel footer{font-size:7px}
+ .ll-properties{grid-column:auto;padding:13px}
+ .ll-fields{grid-template-columns:1fr 1fr;gap:13px}
+ .ll-fields label:first-child{grid-column:1/-1}
+ .ll-ai{display:block}
+ .ll-concept-grid{grid-template-columns:1fr 1fr}
+ .ll-concept-thumb{min-height:83px}
+ .ll-concept-thumb svg{height:78px}
+ .logo-lab-export{display:grid;grid-template-columns:1fr 1fr;padding:13px;gap:8px}
+ .logo-lab-export>div{grid-column:1/-1;width:100%}
+ .logo-lab-export label{grid-column:1/-1;padding:5px 0}
+ .logo-lab-export button{min-width:0;padding:9px 5px;font-size:7px}
+ .ll-mockup-stage{min-height:250px}
+}
