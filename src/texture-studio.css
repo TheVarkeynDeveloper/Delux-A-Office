@@ -107,3 +107,10 @@
 .ts-catalog-spinner{width:14px;height:14px;border:2px solid rgba(140,157,255,.25);border-top-color:#8c9dff;border-radius:50%;animation:ts-spin .7s linear infinite}
 @media(max-width:1000px){.ts-catalog-body{grid-template-columns:minmax(0,1fr) 230px}}
 @media(max-width:760px){.ts-catalog-top{align-items:flex-start;flex-direction:column}.ts-catalog-import{justify-items:start}.ts-catalog-import small{text-align:left}.ts-catalog-body{grid-template-columns:1fr}.ts-catalog-preview{border-left:0;border-top:1px solid rgba(133,158,255,.12)}.ts-catalog-controls{align-items:stretch;flex-direction:column}.ts-catalog-search{max-width:none}.ts-catalog-grid{max-height:230px}}
+
+
+.ts-catalog-import-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.ts-catalog-import button.ts-catalog-official{border-color:rgba(80,215,190,.4);background:linear-gradient(110deg,rgba(80,215,190,.16),rgba(120,145,255,.12));color:#d9fff6}
+.ts-catalog-import button.ts-catalog-official:hover{border-color:#50d7be}
+@media(max-width:760px){.ts-catalog-import-actions{justify-content:flex-start}.ts-catalog-import button{font-size:8px;padding:0 9px}}
+

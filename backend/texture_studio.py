@@ -4,11 +4,14 @@ import asyncio
 import base64
 import json
 import os
+import re
+from urllib.parse import urlsplit
 from uuid import UUID
 from typing import Literal
 
 import aiohttp
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.auth import _check_origin, _db, current_user, SESSION_COOKIE
@@ -58,6 +61,113 @@ async def init_texture_studio() -> None:
             CREATE INDEX IF NOT EXISTS texture_studio_projects_user_updated_idx
             ON delux_auth.texture_studio_projects(user_id, updated_at DESC)
         """)
+
+
+
+MAX_VANILLA_JAR_BYTES = 200 * 1024 * 1024
+MOJANG_VERSION_MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+MOJANG_METADATA_HOSTS = {"piston-meta.mojang.com", "launchermeta.mojang.com"}
+MOJANG_CLIENT_JAR_RE = re.compile(
+    r"^https://piston-data\\.mojang\\.com/v1/objects/([a-f0-9]{40})/client\\.jar$"
+)
+
+
+@router.get("/vanilla/{version}/client.jar")
+async def download_vanilla_client(version: str):
+    """Stream the official client JAR for the selected release through a fixed Mojang-only proxy."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,16}", version):
+        raise HTTPException(status_code=400, detail="Minecraft sürüm kimliği geçersiz.")
+
+    timeout = aiohttp.ClientTimeout(total=45, connect=8, sock_read=25)
+    session = aiohttp.ClientSession(
+        timeout=timeout,
+        trust_env=False,
+        headers={"User-Agent": "Delux-Texture-Studio/1.0", "Accept": "application/json"},
+    )
+    jar_response = None
+    try:
+        async with session.get(MOJANG_VERSION_MANIFEST, allow_redirects=False) as response:
+            if response.status != 200:
+                raise HTTPException(status_code=502, detail="Mojang sürüm listesine ulaşılamadı.")
+            manifest = await response.json(content_type=None)
+
+        version_entry = next(
+            (entry for entry in manifest.get("versions", []) if entry.get("id") == version),
+            None,
+        )
+        if not version_entry:
+            raise HTTPException(status_code=404, detail=f"Java {version} Mojang sürüm listesinde bulunamadı.")
+
+        metadata_url = version_entry.get("url", "")
+        metadata_parts = urlsplit(metadata_url)
+        if (
+            metadata_parts.scheme != "https"
+            or metadata_parts.hostname not in MOJANG_METADATA_HOSTS
+            or metadata_parts.query
+            or metadata_parts.fragment
+        ):
+            raise HTTPException(status_code=502, detail="Mojang sürüm adresi doğrulanamadı.")
+
+        async with session.get(metadata_url, allow_redirects=False) as response:
+            if response.status != 200:
+                raise HTTPException(status_code=502, detail="Minecraft sürüm bilgisi indirilemedi.")
+            metadata = await response.json(content_type=None)
+
+        client_download = metadata.get("downloads", {}).get("client") or {}
+        download_url = client_download.get("url", "")
+        match = MOJANG_CLIENT_JAR_RE.fullmatch(download_url)
+        if not match:
+            raise HTTPException(status_code=502, detail="Resmî Minecraft istemci dosyası doğrulanamadı.")
+
+        expected_size = int(client_download.get("size") or 0)
+        if expected_size <= 0 or expected_size > MAX_VANILLA_JAR_BYTES:
+            raise HTTPException(status_code=413, detail="Seçilen sürümün JAR dosyası izin verilen boyut sınırını aşıyor.")
+
+        jar_response = await session.get(download_url, allow_redirects=False)
+        if jar_response.status != 200:
+            raise HTTPException(status_code=502, detail="Resmî Minecraft JAR dosyası indirilemedi.")
+        response_length = int(jar_response.headers.get("Content-Length") or expected_size)
+        if response_length <= 0 or response_length > MAX_VANILLA_JAR_BYTES:
+            raise HTTPException(status_code=413, detail="Minecraft JAR dosyası boyut sınırını aşıyor.")
+        if response_length != expected_size:
+            raise HTTPException(status_code=502, detail="İndirilen JAR boyutu Mojang verisiyle eşleşmiyor.")
+
+        first_chunk = await jar_response.content.read(256 * 1024)
+        if not first_chunk:
+            raise HTTPException(status_code=502, detail="Mojang boş bir JAR yanıtı döndürdü.")
+
+        async def stream_jar():
+            total = len(first_chunk)
+            try:
+                yield first_chunk
+                async for chunk in jar_response.content.iter_chunked(256 * 1024):
+                    total += len(chunk)
+                    if total > MAX_VANILLA_JAR_BYTES:
+                        raise RuntimeError("Minecraft JAR indirme boyut sınırını aştı.")
+                    yield chunk
+                if total != expected_size:
+                    raise RuntimeError("Minecraft JAR indirmesi eksik tamamlandı.")
+            finally:
+                jar_response.release()
+                await session.close()
+
+        headers = {
+            "Content-Disposition": f'attachment; filename="minecraft-{version}.jar"',
+            "Content-Length": str(expected_size),
+            "X-Mojang-SHA1": match.group(1),
+            "Cache-Control": "private, max-age=3600",
+        }
+        return StreamingResponse(stream_jar(), media_type="application/java-archive", headers=headers)
+    except HTTPException:
+        if jar_response is not None:
+            jar_response.release()
+        await session.close()
+        raise
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, TypeError, KeyError):
+        if jar_response is not None:
+            jar_response.release()
+        await session.close()
+        raise HTTPException(status_code=502, detail="Mojang sürüm dosyası şu anda alınamadı.") from None
 
 
 @router.get("/status")

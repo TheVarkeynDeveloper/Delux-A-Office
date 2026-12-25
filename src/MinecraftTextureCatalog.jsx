@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Box, ChevronDown, ChevronUp, Cuboid, Download, Search, ShieldCheck, Upload, X } from "lucide-react";
 import { parseMinecraftTextureArchive, readTextureCatalog, writeTextureCatalog } from "./minecraft-texture-catalog.js";
 
+const API = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\\/+$/, "");
+
 function useBlobUrl(blob) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -126,28 +128,59 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
     if (notify) notify(message);
   }
 
+  async function extractAndSave(file, sourceLabel) {
+    const nextCatalog = await parseMinecraftTextureArchive(file, version);
+    setCatalog(nextCatalog);
+    setSelected(null);
+    setTab(kind === "item" ? "items" : "blocks");
+    setSearch("");
+    setShowCount(96);
+    try {
+      await writeTextureCatalog(version, nextCatalog);
+      announce(sourceLabel + " Java " + version + " kataloğu tarayıcıya kaydedildi. " + nextCatalog.blocks.length + " blok, " + nextCatalog.items.length + " eşya.");
+    } catch (storageError) {
+      announce("Katalog hazır; tarayıcı kalıcı kayda izin vermedi. Sayfayı kapatmadan kullanabilirsin.");
+    }
+  }
+
   async function importArchive(file) {
     if (!file) return;
     try {
       setBusy(true);
       setStatus("Java " + version + " arşivi taranıyor…");
-      const nextCatalog = await parseMinecraftTextureArchive(file, version);
-      setCatalog(nextCatalog);
-      setSelected(null);
-      setTab(kind === "item" ? "items" : "blocks");
-      setSearch("");
-      setShowCount(96);
-      try {
-        await writeTextureCatalog(version, nextCatalog);
-        announce("Java " + version + " kataloğu çıkarıldı ve bu tarayıcıya kaydedildi. " + nextCatalog.blocks.length + " blok, " + nextCatalog.items.length + " eşya.");
-      } catch (storageError) {
-        announce("Katalog hazır; tarayıcı kalıcı kayda izin vermedi. Sayfayı kapatmadan kullanabilirsin.");
-      }
+      await extractAndSave(file, "İçe aktarılan");
     } catch (error) {
       announce(error.message || "Minecraft arşivi taranamadı.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function importOfficialVersion() {
+    try {
+      setBusy(true);
+      setStatus("Mojang sunucusundan Java " + version + " resmî istemci dosyası indiriliyor…");
+      const response = await fetch(API + "/api/v1/texture-studio/vanilla/" + encodeURIComponent(version) + "/client.jar", {
+        method: "GET",
+        credentials: "include",
+        headers: { Accept: "application/java-archive" }
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        throw new Error(error.detail || "Resmî Minecraft dosyası indirilemedi.");
+      }
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 200 * 1024 * 1024) {
+        throw new Error("İndirilen dosya boş veya 200 MB sınırını aşıyor.");
+      }
+      setStatus("Resmî Java " + version + " dosyası alındı; blok ve eşya modelleri çıkarılıyor…");
+      const file = new File([blob], "minecraft-" + version + ".jar", { type: "application/java-archive" });
+      await extractAndSave(file, "Mojang'dan indirilen resmî");
+    } catch (error) {
+      announce(error.message || "Resmî Minecraft dosyası alınamadı.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -187,12 +220,17 @@ export default function MinecraftTextureCatalog({ version, kind, selectedPath, a
         <div><small>VANILLA ASSET BROWSER · JAVA {version}</small><h2>Blok ve eşya kataloğu</h2><p>Seçtiğin sürümün gerçek oyun dokularını içe aktar, blokları 3D döndür ve düzenle.</p></div>
       </div>
       <div className="ts-catalog-import">
-        <input ref={fileRef} type="file" accept=".jar,.zip,application/java-archive,application/zip" onChange={event => importArchive(event.target.files?.[0])}/>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
-          {busy ? <span className="ts-catalog-spinner"/> : <Upload size={15}/>}
-          {busy ? "ARŞİV TARANIYOR" : "VANILLA JAR / ZIP İÇE AKTAR"}
-        </button>
-        <small>Yalnızca seçtiğin Java {version} sürümü · Dosya tarayıcıda işlenir</small>
+        <div className="ts-catalog-import-actions">
+          <button type="button" className="ts-catalog-official" onClick={importOfficialVersion} disabled={busy}>
+            {busy ? <span className="ts-catalog-spinner"/> : <Download size={15}/>}
+            {busy ? "SÜRÜM HAZIRLANIYOR" : "MOJANG'DAN OTOMATİK AL"}
+          </button>
+          <input ref={fileRef} type="file" accept=".jar,.zip,application/java-archive,application/zip" onChange={event => importArchive(event.target.files?.[0])}/>
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
+            <Upload size={15}/> JAR / ZIP İÇE AKTAR
+          </button>
+        </div>
+        <small>Resmî Java {version} dokuları sürümüne özel çıkarılır ve tarayıcıya kaydedilir.</small>
       </div>
     </div>
 
