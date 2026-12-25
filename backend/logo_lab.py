@@ -132,7 +132,7 @@ def _sanitize_svg(answer: str) -> str:
     return ET.tostring(root, encoding="unicode", short_empty_elements=True)
 
 
-def _validate_logo_quality(svg: str) -> None:
+def _validate_logo_quality(svg: str, expected_brand: str = "") -> None:
     """Reject placeholder SVGs with too few visible shapes or no wordmark."""
     try:
         root = ET.fromstring(svg)
@@ -160,7 +160,10 @@ def _validate_logo_quality(svg: str) -> None:
 
     visit(root)
     wordmark = " ".join(part for part in text_parts if part).strip()
-    if shape_count < 4 or len(wordmark) < 2:
+    normalized_wordmark = re.sub(r"\\s+", " ", wordmark).casefold()
+    normalized_brand = re.sub(r"\\s+", " ", expected_brand).strip().casefold()
+    brand_missing = bool(normalized_brand and normalized_brand not in normalized_wordmark)
+    if shape_count < 4 or len(wordmark) < 2 or brand_missing:
         raise HTTPException(
             status_code=502,
             detail="AI kaliteli bir logo taslağı üretemedi. Daha açıklayıcı bir tasarım tarifi dene.",
@@ -245,7 +248,7 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
                     timeout_seconds=100,
                 )
                 svg = _sanitize_svg(answer)
-                _validate_logo_quality(svg)
+                _validate_logo_quality(svg, brand)
                 return {
                     "id": f"concept-{index + 1}",
                     "name": concept_name,
