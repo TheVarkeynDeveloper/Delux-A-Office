@@ -250,7 +250,7 @@ export async function parseMinecraftTextureArchive(file, version) {
 
   if (!blocks.length) {
     for (const [relative, texture] of textures) {
-      if (!/^blocks?\//gi.test(relative)) continue;
+      if (!/^blocks?\//i.test(relative)) continue;
       const name = relative.split("/").pop().replace(/\.png$/i, "");
       blocks.push({
         id: "minecraft:" + name, kind: "block", name, displayName: titleFromId(name),
@@ -261,7 +261,7 @@ export async function parseMinecraftTextureArchive(file, version) {
   } else {
     const known = new Set(blocks.map(item => item.name));
     for (const [relative, texture] of textures) {
-      if (!/^blocks?\//gi.test(relative)) continue;
+      if (!/^blocks?\//i.test(relative)) continue;
       const name = relative.split("/").pop().replace(/\.png$/i, "");
       if (known.has(name) || blockTextureNames.has(texture.path)) continue;
       blocks.push({
