@@ -214,6 +214,21 @@ export async function parseMinecraftTextureArchive(file, version) {
     return { ...inherited, ...(model.textures || {}) };
   };
 
+  const resolveModelDefinition = (modelId, seen = new Set()) => {
+    const key = cleanModelId(modelId);
+    if (!key || seen.has(key)) return {};
+    seen.add(key);
+    const model = models.get(key) || {};
+    const inherited = model.parent ? resolveModelDefinition(model.parent, seen) : {};
+    const merged = {
+      ...inherited,
+      ...model,
+      textures: { ...(inherited.textures || {}), ...(model.textures || {}) }
+    };
+    delete merged.parent;
+    return merged;
+  };
+
   const pickTexture = (map, names) => {
     for (const name of names) {
       let value = map[name];
@@ -273,7 +288,7 @@ export async function parseMinecraftTextureArchive(file, version) {
       previewBlob: south.blob,
       blockState: state,
       modelRefs: resolvedModelRefs,
-      modelSet: resolvedModelRefs.map(id => ({ id, model: models.get(id) || null })).filter(item => item.model)
+      modelSet: resolvedModelRefs.map(id => ({ id, model: resolveModelDefinition(id) })).filter(item => Object.keys(item.model).length)
     });
   }
 
