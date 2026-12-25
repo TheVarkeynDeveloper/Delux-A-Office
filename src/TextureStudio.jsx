@@ -97,6 +97,30 @@ function makeZip(files) {
   u32(ev,12,centralBytes);u32(ev,16,offset);u16(ev,20,0);
   return new Blob([...local,...central,end],{type:"application/zip"});
 }
+const BLOCK_FACES = [
+  {id:"front",label:"ÖN",minecraft:"south",blobKey:"frontBlob"},
+  {id:"back",label:"ARKA",minecraft:"north",blobKey:"backBlob"},
+  {id:"right",label:"SAĞ",minecraft:"east",blobKey:"rightBlob"},
+  {id:"left",label:"SOL",minecraft:"west",blobKey:"leftBlob"},
+  {id:"top",label:"ÜST",minecraft:"up",blobKey:"topBlob"},
+  {id:"bottom",label:"ALT",minecraft:"down",blobKey:"bottomBlob"}
+];
+
+async function blobToTextureData(blob,size) {
+  if(!blob)return "";
+  const url=URL.createObjectURL(blob);
+  try{
+    const image=await imageFromUrl(url);
+    const canvas=document.createElement("canvas");
+    canvas.width=size;canvas.height=size;
+    const ctx=canvas.getContext("2d");
+    ctx.imageSmoothingEnabled=false;
+    ctx.clearRect(0,0,size,size);
+    ctx.drawImage(image,0,0,size,size);
+    return canvas.toDataURL("image/png");
+  }finally{URL.revokeObjectURL(url);}
+}
+
 function imageFromUrl(source) {
   return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(new Error("Görsel açılamadı."));image.src=source;});
 }
@@ -122,6 +146,9 @@ export default function TextureStudio({user,notify}) {
   const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets.map(asset=>({...asset,version:asset.version||saved?.version||"1.8"})):[]);
   const [atlas,setAtlas]=useState(()=>saved?.atlas||"");
   const [draft,setDraft]=useState(()=>saved?.draft||"");
+  const [faceTextures,setFaceTextures]=useState(()=>saved?.faceTextures||{});
+  const [selectedFace,setSelectedFace]=useState(()=>saved?.selectedFace||"front");
+  const [blockMeta,setBlockMeta]=useState(()=>saved?.blockMeta||null);
   const [gridVisible,setGridVisible]=useState(true);
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -178,12 +205,13 @@ export default function TextureStudio({user,notify}) {
   useEffect(()=>{
     try {
       localStorage.setItem(STORE_KEY,JSON.stringify({
-        projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft
+        projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,
+        faceTextures,selectedFace,blockMeta
       }));
     } catch {
       setNotice("Yerel kayıt alanı doldu. Paketi ZIP olarak indirip eski dokuları azalt.");
     }
-  },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft]);
+  },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,faceTextures,selectedFace,blockMeta]);
 
   useEffect(()=>{
     let live=true;
@@ -254,7 +282,14 @@ export default function TextureStudio({user,notify}) {
       return;
     }
     snapshot();
-    if(tool==="fill"){fillAt(point);setDraft(canvasRef.current.toDataURL("image/png"));setDirty(true);return;}
+    if(tool==="fill"){
+      fillAt(point);
+      const nextData=canvasRef.current.toDataURL("image/png");
+      setDraft(nextData);
+      if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));
+      setDirty(true);
+      return;
+    }
     drawing.current=true;lastPoint.current=point;paint(ctx,point,erase);
   };
   const onPointerMove=event=>{
@@ -266,18 +301,28 @@ export default function TextureStudio({user,notify}) {
   const onPointerUp=()=>{
     if(!drawing.current)return;
     drawing.current=false;lastPoint.current=null;
-    if(canvasRef.current)setDraft(canvasRef.current.toDataURL("image/png"));
+    if(canvasRef.current){
+      const nextData=canvasRef.current.toDataURL("image/png");
+      setDraft(nextData);
+      if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));
+    }
     setDirty(true);
   };
   const undo=async()=>{
     if(!history.current.length)return;
     redoStack.current.push(canvasRef.current.toDataURL("image/png"));
     await loadDraft(history.current.pop());
+    const nextData=canvasRef.current.toDataURL("image/png");
+    if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));
+    setDirty(true);
   };
   const redo=async()=>{
     if(!redoStack.current.length)return;
     history.current.push(canvasRef.current.toDataURL("image/png"));
     await loadDraft(redoStack.current.pop());
+    const nextData=canvasRef.current.toDataURL("image/png");
+    if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));
+    setDirty(true);
   };
   const selectCatalogTexture=async entry=>{
     if(!entry)return;
@@ -285,34 +330,76 @@ export default function TextureStudio({user,notify}) {
       if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden başka dokuya geçilsin mi?"))return;
       setDirty(false);
       setKind(entry.kind==="item"?"item":"block");
-      setName(entry.name);
-      setPath(entry.path);
-      const sourceBlob=entry.kind==="item"?(entry.previewBlob):(entry.sideBlob||entry.previewBlob);
-      if(!sourceBlob)throw new Error("Seçilen dokunun görseli bulunamadı.");
-      const imageUrl=URL.createObjectURL(sourceBlob);
-      try{
-        const image=await imageFromUrl(imageUrl);
-        const target=[16,32,64,128].reduce((best,value)=>Math.abs(value-image.naturalWidth)<Math.abs(best-image.naturalWidth)?value:best,16);
-        const temp=document.createElement("canvas");temp.width=image.naturalWidth;temp.height=image.naturalHeight;
-        const context=temp.getContext("2d");context.imageSmoothingEnabled=false;context.drawImage(image,0,0);
-        const dataUrl=temp.toDataURL("image/png");
-        if(target!==resolution){resizeDraft.current=dataUrl;setResolution(target);}
-        else await loadDraft(dataUrl);
-      }finally{URL.revokeObjectURL(imageUrl);}
-      say(entry.displayName+" dokusu editöre aktarıldı.");
+      setName(entry.name);setPath(entry.path);
+      history.current=[];redoStack.current=[];
+      setSelectedFace("front");
+      if(entry.kind==="item"){
+        setFaceTextures({});setBlockMeta(null);
+        const sourceBlob=entry.previewBlob;
+        if(!sourceBlob)throw new Error("Seçilen eşyanın görseli bulunamadı.");
+        const url=URL.createObjectURL(sourceBlob);
+        try{
+          const image=await imageFromUrl(url);
+          const target=[16,32,64,128].reduce((best,value)=>Math.abs(value-image.naturalWidth)<Math.abs(best-image.naturalWidth)?value:best,16);
+          const dataUrl=await blobToTextureData(sourceBlob,target);
+          if(target!==resolution){resizeDraft.current=dataUrl;setResolution(target);}
+          else await loadDraft(dataUrl);
+        }finally{URL.revokeObjectURL(url);}
+      }else{
+        const defaultBlob=entry.frontBlob||entry.sideBlob||entry.previewBlob;
+        if(!defaultBlob)throw new Error("Seçilen bloğun görseli bulunamadı.");
+        const url=URL.createObjectURL(defaultBlob);
+        let target=16;
+        try{
+          const image=await imageFromUrl(url);
+          target=[16,32,64,128].reduce((best,value)=>Math.abs(value-image.naturalWidth)<Math.abs(best-image.naturalWidth)?value:best,16);
+        }finally{URL.revokeObjectURL(url);}
+        const nextFaces={};
+        for(const face of BLOCK_FACES){
+          const blob=entry[face.blobKey]||entry.sideBlob||entry.previewBlob||defaultBlob;
+          nextFaces[face.id]=await blobToTextureData(blob,target);
+        }
+        setFaceTextures(nextFaces);
+        setBlockMeta({
+          blockId:entry.id||("minecraft:"+entry.name),
+          name:entry.name,
+          blockState:entry.blockState||null,
+          modelSet:Array.isArray(entry.modelSet)?entry.modelSet:[],
+          modelRefs:Array.isArray(entry.modelRefs)?entry.modelRefs:[]
+        });
+        const initial=nextFaces.front||nextFaces.back;
+        setDraft(initial);
+        if(target!==resolution){resizeDraft.current=initial;setResolution(target);}
+        else await loadDraft(initial);
+      }
+      say(entry.displayName+" dokusu 3D editöre aktarıldı.");
     }catch(error){say(error.message||"Doku editöre aktarılamadı.",true);}
+  };
+  const selectBlockFace=async nextFace=>{
+    if(!BLOCK_FACES.some(face=>face.id===nextFace)||nextFace===selectedFace||kind!=="block")return;
+    const currentData=canvasRef.current?.toDataURL("image/png")||draft;
+    const merged={...faceTextures,[selectedFace]:currentData};
+    setFaceTextures(merged);setSelectedFace(nextFace);
+    history.current=[];redoStack.current=[];
+    if(merged[nextFace])await loadDraft(merged[nextFace]);
+    else{
+      if(canvasRef.current)canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);
+      setDraft("");
+    }
+    setDirty(false);
+    say((BLOCK_FACES.find(face=>face.id===nextFace)?.label||"")+" yüzü düzenleme alanında.");
   };
   const changeCategory=next=>{
     if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Kategori değiştirilsin mi?"))return;
     setDirty(false);
-    setKind(next);
+    setKind(next);setFaceTextures({});setBlockMeta(null);setSelectedFace("front");
     const nextName=next==="block"?"custom_block":next==="item"?"custom_item":next==="crosshair"?"custom_crosshair":"custom_gui";
     setName(nextName);setPath(texturePath(next,nextName,version));
   };
   const changeVersion=next=>{
     if(dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Sürüm değiştirilirse mevcut çizim kapanacak. Devam edilsin mi?"))return;
     setDirty(false);
-    setVersion(next);
+    setVersion(next);setFaceTextures({});setBlockMeta(null);setSelectedFace("front");
     const savedForVersion=assets.find(asset=>(asset.version||version)===next&&asset.kind===kind&&asset.name===name);
     setPath(savedForVersion?.path||texturePath(kind,name,next));
     history.current=[];redoStack.current=[];
@@ -332,7 +419,11 @@ export default function TextureStudio({user,notify}) {
     if(!file)return;
     if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>4*1024*1024){say("PNG, JPG veya WebP seç. Dosya sınırı 4 MB.",true);return;}
     const reader=new FileReader();
-    reader.onload=async()=>{try{await loadDraft(String(reader.result));setDirty(true);say("Görsel çizim alanına aktarıldı.");}catch{say("Görsel okunamadı.",true);}};
+    reader.onload=async()=>{try{
+      await loadDraft(String(reader.result));
+      if(kind==="block"&&canvasRef.current)setFaceTextures(old=>({...old,[selectedFace]:canvasRef.current.toDataURL("image/png")}));
+      setDirty(true);say("Görsel "+(kind==="block"?selectedFace+" yüzüne ":"")+"aktarıldı.");
+    }catch{say("Görsel okunamadı.",true);}};
     reader.onerror=()=>say("Dosya okunamadı.",true);reader.readAsDataURL(file);
   };
   const saveTexture=async()=>{
@@ -344,7 +435,9 @@ export default function TextureStudio({user,notify}) {
     const existing=assets.find(x=>(x.version||version)===version&&x.path===assetPath);
     const cloudExisting=cloudAssets.find(x=>x.version===version&&x.path===assetPath);
     const assetId=existing?.id||cloudExisting?.id||id();
-    const data=canvasRef.current.toDataURL("image/png");
+    const currentCanvasData=canvasRef.current.toDataURL("image/png");
+    const facesToSave=kind==="block"?{...faceTextures,[selectedFace]:currentCanvasData}:{};
+    const data=kind==="block"?(facesToSave.front||facesToSave.back||currentCanvasData):currentCanvasData;
     const previewCanvas=document.createElement("canvas");
     previewCanvas.width=48;previewCanvas.height=48;
     const previewContext=previewCanvas.getContext("2d");
@@ -352,7 +445,7 @@ export default function TextureStudio({user,notify}) {
     previewContext.clearRect(0,0,48,48);
     previewContext.drawImage(canvasRef.current,0,0,48,48);
     const previewData=previewCanvas.toDataURL("image/png");
-    const item={id:assetId,kind,name:safe,path:assetPath,version,resolution,data,preview_data:previewData,updatedAt:new Date().toISOString()};
+    const item={id:assetId,kind,name:safe,path:assetPath,version,resolution,data,faces:facesToSave,blockMeta:kind==="block"?blockMeta:null,preview_data:previewData,updatedAt:new Date().toISOString()};
     setAssets(old=>{const index=old.findIndex(x=>(x.version||version)===version&&x.path===item.path);return index<0?[...old,item]:old.map((x,i)=>i===index?item:x);});
     setDirty(false);
     if(!user){
@@ -364,7 +457,13 @@ export default function TextureStudio({user,notify}) {
       const response=await fetch(API+"/api/v1/texture-studio/assets",{
         method:"POST",credentials:"include",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id:assetId,kind,name:safe,path:assetPath,version,resolution,data,preview_data:previewData})
+        body:JSON.stringify({
+          id:assetId,kind,name:safe,path:assetPath,version,resolution,data,preview_data:previewData,
+          faces:facesToSave,
+          block_id:kind==="block"?(blockMeta?.blockId||("minecraft:"+safe)):null,
+          block_models:kind==="block"?Object.fromEntries((blockMeta?.modelSet||[]).map(item=>[item.id,item.model])):{},
+          blockstate_data:kind==="block"?(blockMeta?.blockState||null):null
+        })
       });
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.detail||"Bulut kaydı tamamlanamadı.");
@@ -405,15 +504,25 @@ export default function TextureStudio({user,notify}) {
         if(!response.ok)throw new Error(result.detail||"Bulut dokusu açılamadı.");
         fullAsset=result.asset;
       }
-      if(!fullAsset.data)throw new Error("Doku görseli bulunamadı.");
+      const restoredFaces=fullAsset.faces&&typeof fullAsset.faces==="object"?fullAsset.faces:{};
       const targetVersion=FORMATS[fullAsset.version]?fullAsset.version:version;
+      const targetFace=restoredFaces.front?"front":(Object.keys(restoredFaces)[0]||"front");
+      const openData=restoredFaces[targetFace]||fullAsset.data;
+      if(!openData)throw new Error("Doku görseli bulunamadı.");
       setVersion(targetVersion);
       setKind(fullAsset.kind);setName(fullAsset.name);setPath(fullAsset.path);
-      setDirty(false);
+      setFaceTextures(restoredFaces);
+      setBlockMeta(fullAsset.blockMeta||{
+        blockId:fullAsset.block_id||null,
+        blockState:fullAsset.blockstate_data||null,
+        modelSet:Object.entries(fullAsset.block_models||{}).map(([id,model])=>({id,model})),
+        modelRefs:Object.keys(fullAsset.block_models||{})
+      });
+      setSelectedFace(targetFace);setDirty(false);
       if(Number(fullAsset.resolution)!==resolution&&[16,32,64,128].includes(Number(fullAsset.resolution))){
-        resizeDraft.current=fullAsset.data;setResolution(Number(fullAsset.resolution));
-      } else await loadDraft(fullAsset.data);
-      say(fullAsset.name+" arşivden editöre açıldı.");
+        resizeDraft.current=openData;setResolution(Number(fullAsset.resolution));
+      }else await loadDraft(openData);
+      say(fullAsset.name+" dokusu arşivden 3D editöre açıldı.");
     }catch(error){say(error.message||"Doku açılamadı.",true);}
   };
   const archiveAssets=useMemo(()=>{
@@ -425,7 +534,13 @@ export default function TextureStudio({user,notify}) {
     for(const asset of cloudAssets){
       const key=asset.version+"::"+asset.path;
       const local=merged.get(key);
-      merged.set(key,{...asset,...(local?.data?{data:local.data}:{}),cloud:true});
+      merged.set(key,{
+        ...asset,
+        ...(local?.data?{data:local.data}:{}),
+        ...(local?.faces?{faces:local.faces}:{}),
+        ...(local?.blockMeta?{blockMeta:local.blockMeta}:{}),
+        cloud:true
+      });
     }
     return Array.from(merged.values()).sort((a,b)=>String(b.updated_at||b.updatedAt||"").localeCompare(String(a.updated_at||a.updatedAt||"")));
   },[assets,cloudAssets,version]);
@@ -440,19 +555,115 @@ export default function TextureStudio({user,notify}) {
   const exportPack=async()=>{
     try{
       setBusy(true);
-      const activeTexture={kind,name:safeName(name).split("/").pop(),path,version,resolution,data:canvasRef.current.toDataURL("image/png")};
+      const currentCanvasData=canvasRef.current.toDataURL("image/png");
+      const facesForExport=kind==="block"?{...faceTextures,[selectedFace]:currentCanvasData}:{};
+      const activeTexture={
+        kind,name:safeName(name).split("/").pop(),path,version,resolution,
+        data:kind==="block"?(facesForExport.front||facesForExport.back||currentCanvasData):currentCanvasData,
+        faces:facesForExport,blockMeta
+      };
       const savedForVersion=archiveAssets.filter(item=>item.version===version&&item.path!==activeTexture.path);
       const hydrated=await Promise.all(savedForVersion.map(async asset=>{
-        if(asset.data)return asset;
+        if(asset.data&&asset.faces)return asset;
+        if(!asset.cloud&&asset.data)return asset;
         if(!asset.cloud)throw new Error(asset.name+" görsel verisi bulunamadı.");
         const response=await fetch(API+"/api/v1/texture-studio/assets/"+encodeURIComponent(asset.id),{credentials:"include"});
         const result=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(result.detail||asset.name+" bulut dokusu alınamadı.");
-        return {...asset,data:result.asset.data};
+        const full=result.asset||{};
+        return {
+          ...asset,...full,
+          blockMeta:full.blockMeta||{
+            blockId:full.block_id||null,
+            blockState:full.blockstate_data||null,
+            modelSet:Object.entries(full.block_models||{}).map(([id,model])=>({id,model})),
+            modelRefs:Object.keys(full.block_models||{})
+          }
+        };
       }));
       const items=[...hydrated,activeTexture];
       const files=[{name:"pack.mcmeta",bytes:new TextEncoder().encode(packMetadata(version,description))}],paths=new Set(["pack.mcmeta"]);
+      const addFile=(target,source)=>{
+        if(!target.startsWith("assets/minecraft/")||target.includes("..")||target.includes("\\\\"))throw new Error("Geçersiz kaynak paketi yolu: "+target);
+        if(paths.has(target))throw new Error("ZIP içinde tekrarlanan dosya yolu: "+target);
+        paths.add(target);
+        files.push({name:target,bytes:source instanceof Uint8Array?source:fromDataUrl(source)});
+      };
+      const addBlockAsset=asset=>{
+        const meta=asset.blockMeta||{
+          blockId:asset.block_id||("minecraft:"+asset.name),
+          blockState:asset.blockstate_data||null,
+          modelSet:Object.entries(asset.block_models||{}).map(([id,model])=>({id,model})),
+          modelRefs:Object.keys(asset.block_models||{})
+        };
+        const blockId=String(meta.blockId||asset.block_id||("minecraft:"+asset.name)).replace(/^minecraft:/,"");
+        const cleanBlock=safeName(blockId).replace(/\\/g,"_").replace(/\//g,"_");
+        const textureFolder=compare(version,"1.13")>=0?"block":"blocks";
+        const textureRefs={};
+        for(const face of BLOCK_FACES){
+          const source=asset.faces?.[face.id]||asset.data;
+          if(!source)continue;
+          const textureName="dht/"+cleanBlock+"_"+face.minecraft;
+          addFile("assets/minecraft/textures/"+textureFolder+"/"+textureName+".png",source);
+          textureRefs[face.minecraft]=textureFolder+"/"+textureName;
+        }
+        if(!Object.keys(textureRefs).length)return;
+        const modelSet=Array.isArray(meta.modelSet)?meta.modelSet:[];
+        const modelRefs=Array.isArray(meta.modelRefs)?meta.modelRefs:[];
+        const sourceModels=modelSet.length?modelSet:(modelRefs.length?modelRefs.map(id=>({id,model:null})):[]);
+        if(!sourceModels.length)sourceModels.push({id:"block/"+cleanBlock,model:null});
+        const modelMap={},newModelIds=[];
+        sourceModels.forEach((sourceModel,index)=>{
+          const oldId=String(sourceModel.id||("block/"+cleanBlock)).replace(/^minecraft:/,"");
+          const newId="minecraft:block/dht/"+cleanBlock+"_"+index;
+          const modelPath="assets/minecraft/models/block/dht/"+cleanBlock+"_"+index+".json";
+          const model=sourceModel.model?JSON.parse(JSON.stringify(sourceModel.model)):{};
+          const hasElements=Array.isArray(model.elements);
+          model.textures={...(model.textures||{})};
+          if(hasElements){
+            for(const face of BLOCK_FACES){
+              model.textures["dht_"+face.minecraft]=textureRefs[face.minecraft]||textureRefs.south||textureRefs.north||textureFolder+"/dht/"+cleanBlock+"_south";
+            }
+            for(const element of model.elements){
+              if(!element?.faces)continue;
+              for(const face of BLOCK_FACES){
+                if(element.faces[face.minecraft])element.faces[face.minecraft].texture="#dht_"+face.minecraft;
+              }
+            }
+          }else{
+            model.parent="minecraft:block/cube";
+            delete model.elements;
+            for(const face of BLOCK_FACES){
+              model.textures[face.minecraft]=textureRefs[face.minecraft]||textureRefs.south||textureRefs.north||textureFolder+"/dht/"+cleanBlock+"_south";
+            }
+            model.textures.particle=textureRefs.south||textureRefs.north||textureFolder+"/dht/"+cleanBlock+"_south";
+          }
+          addFile(modelPath,new TextEncoder().encode(JSON.stringify(model)));
+          modelMap[oldId]=newId;
+          modelMap["minecraft:"+oldId]=newId;
+          newModelIds.push(newId);
+        });
+        const rewriteState=value=>{
+          if(Array.isArray(value))return value.map(rewriteState);
+          if(!value||typeof value!=="object")return value;
+          const next={};
+          for(const [key,child] of Object.entries(value)){
+            if(key==="model"&&typeof child==="string"){
+              const normalized=child.replace(/^minecraft:/,"");
+              next[key]=modelMap[normalized]||newModelIds[0];
+            }else next[key]=rewriteState(child);
+          }
+          return next;
+        };
+        const state=meta.blockState||asset.blockstate_data;
+        const exportedState=state?rewriteState(state):{variants:{"":{model:newModelIds[0]}}};
+        addFile("assets/minecraft/blockstates/"+blockId+".json",new TextEncoder().encode(JSON.stringify(exportedState)));
+      };
       for(const asset of items){
+        if(asset.kind==="block"&&asset.faces&&Object.keys(asset.faces).length){
+          addBlockAsset(asset);
+          continue;
+        }
         let target=asset.path,source=asset.data;
         if(asset.kind==="crosshair"&&compare(version,"1.20.2")<0){
           if(!atlas)throw new Error("1.8–1.20.1 için vanilla icons.png atlasını yüklemelisin.");
@@ -460,14 +671,12 @@ export default function TextureStudio({user,notify}) {
           merged.width=base.naturalWidth;merged.height=base.naturalHeight;const context=merged.getContext("2d");context.imageSmoothingEnabled=false;
           context.drawImage(base,0,0);context.drawImage(cross,0,0,16,16);source=merged.toDataURL("image/png");target="assets/minecraft/textures/gui/icons.png";
         }
-        if(paths.has(target))throw new Error("ZIP içinde tekrarlanan dosya yolu: "+target);
-        if(!target.startsWith("assets/minecraft/textures/")||!target.endsWith(".png")||target.includes(".."))throw new Error("Geçersiz doku yolu: "+target);
-        paths.add(target);files.push({name:target,bytes:fromDataUrl(source)});
+        addFile(target,source);
       }
       const blob=makeZip(files),url=URL.createObjectURL(blob),anchor=document.createElement("a");
-      anchor.href=url;anchor.download=safeName(projectName).replace(/\//g,"-")+"-"+version+".zip";
+      anchor.href=url;anchor.download=safeName(projectName).replace(/\\//g,"-")+"-"+version+".zip";
       document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);
-      say("Resource Pack ZIP hazır · "+formatBytes(blob.size));
+      say("Resource Pack ZIP hazır · "+formatBytes(blob.size)+" · "+files.length+" dosya");
     }catch(error){say(error.message||"ZIP oluşturulamadı.",true);}
     finally{setBusy(false);}
   };
@@ -475,7 +684,7 @@ export default function TextureStudio({user,notify}) {
     if(!user){say("Cloud Vault için Delux hesabına giriş yap.",true);return;}
     try{
       setBusy(true);
-      const body={id:projectId,name:projectName,version,data:{description,resolution,kind,color,textureName:name,path,assets,atlas,draft:canvasRef.current.toDataURL("image/png")}};
+      const body={id:projectId,name:projectName,version,data:{description,resolution,kind,color,textureName:name,path,assets,atlas,draft:canvasRef.current.toDataURL("image/png"),faceTextures,selectedFace,blockMeta}};
       const response=await fetch(API+"/api/v1/texture-studio/projects",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"Proje kaydedilemedi.");
@@ -497,7 +706,8 @@ export default function TextureStudio({user,notify}) {
       setColor(d.color||"#52d88b");setName(d.textureName||"custom_block");
       setResolution([16,32,64,128].includes(Number(d.resolution))?Number(d.resolution):16);
       setPath(d.path||"assets/minecraft/textures/blocks/custom_block.png");setAssets(Array.isArray(d.assets)?d.assets.map(asset=>({...asset,version:asset.version||p.version||"1.8"})):[]);
-      setAtlas(d.atlas||"");resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
+      setAtlas(d.atlas||"");setFaceTextures(d.faceTextures||{});setSelectedFace(d.selectedFace||"front");setBlockMeta(d.blockMeta||null);
+      resizeDraft.current=d.draft||"";if(d.draft&&Number(d.resolution)===resolution)await loadDraft(d.draft);
       say("Proje açıldı.");
     }catch(error){say(error.message,true);}
   };
@@ -517,6 +727,7 @@ export default function TextureStudio({user,notify}) {
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.detail||"AI görseli üretilemedi.");
       await loadDraft("data:"+(data.mime_type||"image/png")+";base64,"+data.image_base64);
+      if(kind==="block"&&canvasRef.current)setFaceTextures(old=>({...old,[selectedFace]:canvasRef.current.toDataURL("image/png")}));
       setDirty(true);
       setAiMessage("Görsel hazır. İncele ve kütüphaneye ekle.");say("AI dokusu editöre aktarıldı.");
     }catch(error){setAiMessage(error.message);say(error.message,true);}
@@ -544,7 +755,7 @@ export default function TextureStudio({user,notify}) {
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
     </section>
 
-    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} onSelect={selectCatalogTexture} onSaveCurrent={saveTexture} saving={assetSaving} notify={notify}/>
+    <MinecraftTextureCatalog version={version} kind={kind} selectedPath={path} activeTextureData={draft} activeFaceTextures={faceTextures} currentFace={selectedFace} onSelectFace={selectBlockFace} onSelect={selectCatalogTexture} onSaveCurrent={saveTexture} saving={assetSaving} notify={notify}/>
 
     <div className="ts-main-grid">
       <aside className="ts-left-panel">
@@ -564,7 +775,13 @@ export default function TextureStudio({user,notify}) {
       </aside>
 
       <section className="ts-editor-panel">
-        <div className="ts-editor-head"><div><small>PIXEL WORKSPACE / {kind.toUpperCase()}</small><h2>{selectedCategory.label} editörü</h2></div><div className="ts-editor-stats"><span>{resolution} × {resolution} PX</span><span>JAVA {version}</span></div></div>
+        <div className="ts-editor-head"><div><small>PIXEL WORKSPACE / {kind.toUpperCase()}</small><h2>{selectedCategory.label} editörü{kind==="block"?" · "+(BLOCK_FACES.find(face=>face.id===selectedFace)?.label||"ÖN YÜZ"):""}</h2></div><div className="ts-editor-stats"><span>{resolution} × {resolution} PX</span><span>JAVA {version}</span></div></div>
+        {kind==="block"&&<div className="ts-face-workbench">
+          <div className="ts-face-workbench-head"><div><small>3D BLOCK SURFACE MAP</small><b>Boyanacak yüzü seç</b></div><span>{BLOCK_FACES.filter(face=>faceTextures[face.id]).length}/6 HAZIR</span></div>
+          <div className="ts-face-workbench-tabs">{BLOCK_FACES.map(face=><button type="button" key={face.id} className={selectedFace===face.id?"active":""} onClick={()=>selectBlockFace(face.id)}>
+            <span className={"ts-face-chip ts-face-chip-"+face.id}/><b>{face.label}</b><small>{face.minecraft.toUpperCase()}</small>
+          </button>)}</div>
+        </div>}
         <div className="ts-toolbar">
           <div className="ts-tool-group">
             <button className={tool==="pen"?"active":""} onClick={()=>setTool("pen")} title="Kalem"><Brush size={16}/></button>
@@ -572,7 +789,7 @@ export default function TextureStudio({user,notify}) {
             <button className={tool==="fill"?"active":""} onClick={()=>setTool("fill")} title="Boya kovası"><PaintBucket size={16}/></button>
             <button className={tool==="picker"?"active":""} onClick={()=>setTool("picker")} title="Renk seçici"><Pipette size={16}/></button>
           </div>
-          <div className="ts-tool-group"><button onClick={undo} disabled={!history.current.length} title="Geri al"><Undo2 size={16}/></button><button onClick={redo} disabled={!redoStack.current.length} title="Yinele"><Redo2 size={16}/></button><button onClick={()=>{snapshot();canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);setDraft(canvasRef.current.toDataURL("image/png"));}} title="Temizle"><Trash2 size={15}/></button></div>
+          <div className="ts-tool-group"><button onClick={undo} disabled={!history.current.length} title="Geri al"><Undo2 size={16}/></button><button onClick={redo} disabled={!redoStack.current.length} title="Yinele"><Redo2 size={16}/></button><button onClick={()=>{snapshot();canvasRef.current.getContext("2d").clearRect(0,0,resolution,resolution);const nextData=canvasRef.current.toDataURL("image/png");setDraft(nextData);if(kind==="block")setFaceTextures(old=>({...old,[selectedFace]:nextData}));setDirty(true);}} title="Temizle"><Trash2 size={15}/></button></div>
           <label className="ts-grid-toggle"><input type="checkbox" checked={gridVisible} onChange={e=>setGridVisible(e.target.checked)}/><Grid3X3 size={14}/> Izgara</label>
         </div>
         <div className="ts-canvas-space">
@@ -585,7 +802,7 @@ export default function TextureStudio({user,notify}) {
         <div className="ts-canvas-bottom">
           <label className="ts-select-resolution">ÇÖZÜNÜRLÜK<select value={resolution} onChange={e=>changeResolution(e.target.value)}>{[16,32,64,128].map(n=><option key={n} value={n}>{n} × {n}</option>)}</select></label>
           <label className="ts-upload-button"><Upload size={14}/> PNG İçe Aktar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{importImage(e.target.files?.[0]);e.target.value="";}}/></label>
-          <button className="ts-save-asset" onClick={saveTexture}><Layers3 size={14}/> Kütüphaneye Ekle</button>
+          <button className="ts-save-asset" onClick={saveTexture} disabled={assetSaving}><Layers3 size={14}/> {assetSaving?"KAYDEDİLİYOR":kind==="block"?"6 YÜZÜ KAYDET":"DOKUYU KAYDET"}</button>
         </div>
       </section>
 
