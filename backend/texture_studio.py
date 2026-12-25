@@ -98,9 +98,15 @@ async def get_texture_project(project_id: str, user=Depends(current_user)):
     )
     if not row:
         raise HTTPException(status_code=404, detail="Proje bulunamadı.")
+    project_data = row["project_data"]
+    if isinstance(project_data, str):
+        try:
+            project_data = json.loads(project_data)
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=500, detail="Kayıtlı proje verisi okunamadı.") from None
     return {"project": {
         "id": str(row["id"]), "name": row["name"], "version": row["minecraft_version"],
-        "data": row["project_data"],
+        "data": project_data,
     }}
 
 

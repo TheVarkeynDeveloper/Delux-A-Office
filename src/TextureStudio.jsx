@@ -299,7 +299,8 @@ export default function TextureStudio({user,notify}) {
   const exportPack=async()=>{
     try{
       setBusy(true);
-      const items=assets.length?assets:[{kind,name:safeName(name).split("/").pop(),path,resolution,data:canvasRef.current.toDataURL("image/png")}];
+      const activeTexture={kind,name:safeName(name).split("/").pop(),path,resolution,data:canvasRef.current.toDataURL("image/png")};
+      const items=[...assets.filter(item=>item.path!==activeTexture.path),activeTexture];
       const files=[{name:"pack.mcmeta",bytes:new TextEncoder().encode(packMetadata(version,description))}],paths=new Set(["pack.mcmeta"]);
       for(const asset of items){
         let target=asset.path,source=asset.data;
