@@ -189,3 +189,41 @@
   .ts-vault-title p{max-width:220px}
   .ts-vault-asset-info{padding-left:7px;padding-right:7px}
 }
+
+
+/* DELUX 3D FACE PAINT WORKBENCH */
+.ts-face-workbench{margin:0 0 11px;padding:11px;border:1px solid rgba(140,157,255,.2);border-radius:12px;background:radial-gradient(circle at 8% 0,rgba(75,220,240,.08),transparent 32%),linear-gradient(145deg,#131c33,#0b1222);box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.ts-face-workbench-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.ts-face-workbench-head small{display:block;color:#8799cf;font:8px "DM Mono",monospace;letter-spacing:1px}
+.ts-face-workbench-head b{display:block;margin-top:4px;color:#eef2ff;font-size:11px}
+.ts-face-workbench-head>span{padding:5px 7px;border:1px solid rgba(88,226,190,.23);border-radius:6px;background:rgba(88,226,190,.06);color:#79e5c7;font:8px "DM Mono",monospace}
+.ts-face-workbench-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.ts-face-workbench-tabs button{min-width:0;min-height:54px;padding:7px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(137,155,218,.19);border-radius:8px;background:linear-gradient(150deg,#17213a,#10182b);color:#92a2d0;transition:transform .15s,border-color .15s,box-shadow .15s}
+.ts-face-workbench-tabs button:hover{transform:translateY(-1px);border-color:rgba(75,220,240,.45);color:#e8fbff}
+.ts-face-workbench-tabs button.active{border-color:#8c9dff;background:linear-gradient(145deg,rgba(140,157,255,.2),rgba(75,220,240,.09));color:#f0f4ff;box-shadow:0 0 18px rgba(140,157,255,.12),inset 0 0 0 1px rgba(140,157,255,.12)}
+.ts-face-workbench-tabs button b{font-size:8px;letter-spacing:.4px}
+.ts-face-workbench-tabs button small{font:6px "DM Mono",monospace;color:#7383af}
+.ts-face-chip{width:20px;height:20px;border:1px solid rgba(230,239,255,.28);border-radius:5px;background:linear-gradient(135deg,#6879aa,#354569);box-shadow:inset 0 0 8px rgba(255,255,255,.12)}
+.ts-face-chip-front,.ts-face-mini-front{background:linear-gradient(135deg,#6aa1b4,#38516f)}
+.ts-face-chip-back,.ts-face-mini-back{background:linear-gradient(135deg,#6578a4,#273552)}
+.ts-face-chip-right,.ts-face-mini-right{background:linear-gradient(135deg,#4b94a3,#273b55)}
+.ts-face-chip-left,.ts-face-mini-left{background:linear-gradient(135deg,#8c79bd,#3b3b69)}
+.ts-face-chip-top,.ts-face-mini-top{background:linear-gradient(135deg,#80bda5,#355c64)}
+.ts-face-chip-bottom,.ts-face-mini-bottom{background:linear-gradient(135deg,#6b6884,#2d304d)}
+.ts-face-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:4px 0 9px}
+.ts-face-selector button{height:29px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(137,155,218,.18);border-radius:6px;background:#121a30;color:#899ac8;font-size:8px;font-weight:900}
+.ts-face-selector button.active{border-color:#8c9dff;background:rgba(140,157,255,.15);color:#eff2ff;box-shadow:0 0 12px rgba(140,157,255,.1)}
+.ts-face-mini{width:11px;height:11px;border:1px solid rgba(240,245,255,.38);border-radius:3px}
+.ts-cube-face{cursor:pointer;transition:filter .15s,box-shadow .15s}
+.ts-cube-face.face-selected{outline:2px solid #5ce5e2;outline-offset:-2px;box-shadow:inset 0 0 0 3px rgba(92,229,226,.42),0 0 15px rgba(92,229,226,.24)}
+.ts-cube-face:hover{filter:brightness(1.2)}
+.ts-catalog-preview .ts-face-selector{margin-top:4px}
+.ts-catalog-preview .ts-face-selector button{font-size:7px;height:27px}
+.ts-editor-panel{position:relative}
+.ts-editor-panel:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(75,220,240,.3),rgba(140,157,255,.45),transparent);pointer-events:none}
+@media(max-width:700px){
+  .ts-face-workbench{padding:9px}
+  .ts-face-workbench-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ts-face-workbench-tabs button{min-height:48px}
+  .ts-face-selector{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

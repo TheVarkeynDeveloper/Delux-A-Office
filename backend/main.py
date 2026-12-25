@@ -52,6 +52,7 @@ GLOBAL_API_RATE_LIMIT = 180
 GLOBAL_API_RATE_WINDOW_SECONDS = 60
 MAX_API_BODY_BYTES = 6 * 1024 * 1024
 MAX_TEXTURE_PROJECT_BODY_BYTES = 16 * 1024 * 1024
+MAX_TEXTURE_ASSET_BODY_BYTES = 16 * 1024 * 1024
 GLOBAL_API_REQUESTS: dict[str, deque[float]] = defaultdict(deque)
 GLOBAL_API_RATE_LOCK = asyncio.Lock()
 LAST_GLOBAL_API_PRUNE = 0.0
@@ -161,6 +162,8 @@ async def security_headers(request: Request, call_next):
                 body_limit = (
                     MAX_TEXTURE_PROJECT_BODY_BYTES
                     if request.method == "POST" and request.url.path == "/api/v1/texture-studio/projects"
+                    else MAX_TEXTURE_ASSET_BODY_BYTES
+                    if request.method == "POST" and request.url.path == "/api/v1/texture-studio/assets"
                     else MAX_API_BODY_BYTES
                 )
                 if int(content_length) > body_limit:
