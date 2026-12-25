@@ -819,7 +819,7 @@ export default function TextureStudio({user,notify}) {
       <div className="ts-project-fields">
         <input value={projectName} onChange={e=>setProjectName(e.target.value)} maxLength={70} aria-label="Paket adı"/>
         <select value={version} onChange={e=>changeVersion(e.target.value)} aria-label="Minecraft sürümü">{availableVersions.map(item=><option key={item.id} value={item.id}>Java {item.id}{item.id===latestRelease?" · EN SON":""}</option>)}</select>
-        <span className="ts-format">FORMAT <b>{FORMATS[version]}</b></span>
+        <span className="ts-format">FORMAT <b>{getPackFormat(version)}</b></span>
       </div>
       <div className="ts-project-actions"><button className="ts-button ts-button-soft" onClick={saveProject} disabled={busy}><Save size={14}/> Kaydet</button><button className="ts-button ts-button-primary" onClick={exportPack} disabled={busy}><Download size={14}/> ZIP İndir</button></div>
     </section>
