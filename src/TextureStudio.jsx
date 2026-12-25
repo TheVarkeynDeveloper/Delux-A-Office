@@ -148,6 +148,9 @@ export default function TextureStudio({user,notify}) {
   const [resolution,setResolution]=useState(()=>[16,32,64,128].includes(Number(saved?.resolution))?Number(saved.resolution):16);
   const [kind,setKind]=useState(()=>CATEGORIES.some(x=>x.id===saved?.kind)?saved.kind:"block");
   const [tool,setTool]=useState("pen"),[color,setColor]=useState(()=>/^#[0-9a-f]{6}$/i.test(saved?.color||"")?saved.color:"#52d88b");
+  const [brushSize,setBrushSize]=useState(()=>Math.max(1,Math.min(8,Number(saved?.brushSize)||1)));
+  const [mirrorX,setMirrorX]=useState(Boolean(saved?.mirrorX));
+  const [mirrorY,setMirrorY]=useState(Boolean(saved?.mirrorY));
   const [name,setName]=useState(()=>saved?.name||"custom_block");
   const [path,setPath]=useState(()=>saved?.path||texturePath(saved?.kind||"block",saved?.name||"custom_block",saved?.version||"1.8"));
   const [assets,setAssets]=useState(()=>Array.isArray(saved?.assets)?saved.assets.map(asset=>({...asset,version:asset.version||saved?.version||"1.8"})):[]);
@@ -213,12 +216,12 @@ export default function TextureStudio({user,notify}) {
     try {
       localStorage.setItem(STORE_KEY,JSON.stringify({
         projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,
-        faceTextures,selectedFace,blockMeta
+        faceTextures,selectedFace,blockMeta,brushSize,mirrorX,mirrorY
       }));
     } catch {
       setNotice("Yerel kayıt alanı doldu. Paketi ZIP olarak indirip eski dokuları azalt.");
     }
-  },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,faceTextures,selectedFace,blockMeta]);
+  },[projectId,projectName,description,version,resolution,kind,color,name,path,assets,atlas,draft,faceTextures,selectedFace,blockMeta,brushSize,mirrorX,mirrorY]);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -273,8 +276,15 @@ export default function TextureStudio({user,notify}) {
       y:Math.max(0,Math.min(resolution-1,Math.floor((event.clientY-rect.top)/rect.height*resolution)))};
   };
   const paint=(ctx,p,erase)=>{
-    ctx.globalCompositeOperation=erase?"destination-out":"source-over";ctx.fillStyle=erase?"rgba(0,0,0,0)":color;
-    ctx.fillRect(p.x,p.y,1,1);ctx.globalCompositeOperation="source-over";
+    ctx.globalCompositeOperation=erase?"destination-out":"source-over";
+    ctx.fillStyle=erase?"rgba(0,0,0,0)":color;
+    const points=[[p.x,p.y]];
+    if(mirrorX)points.push([resolution-1-p.x,p.y]);
+    if(mirrorY)points.push([p.x,resolution-1-p.y]);
+    if(mirrorX&&mirrorY)points.push([resolution-1-p.x,resolution-1-p.y]);
+    const offset=Math.floor(brushSize/2);
+    for(const [x,y] of points)ctx.fillRect(x-offset,y-offset,brushSize,brushSize);
+    ctx.globalCompositeOperation="source-over";
   };
   const line=(ctx,a,b,erase)=>{
     let x=a.x,y=a.y,dx=Math.abs(b.x-a.x),sx=a.x<b.x?1:-1,dy=-Math.abs(b.y-a.y),sy=a.y<b.y?1:-1,err=dx+dy;
