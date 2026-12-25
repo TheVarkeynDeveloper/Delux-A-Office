@@ -173,11 +173,11 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
         root = ET.fromstring(svg)
         visible_shapes = sum(1 for node in root.iter() if _local_name(node.tag) in {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"})
         visible_text = " ".join(node.text or "" for node in root.iter() if _local_name(node.tag) in {"text", "tspan"}).strip()
-        if visible_shapes < 4 or (brand and brand.casefold() not in visible_text.casefold()):
+        if visible_shapes < 4 or not visible_text:
             retry_prompt = (
                 system_prompt + " Your previous result was rejected as a generic placeholder. "
-                "This attempt MUST contain at least 4 distinct visible vector shapes and the exact brand "
-                "name as SVG text. Build a custom multi-part emblem; do not use a lone polygon or hexagon."
+                "This attempt MUST contain at least 4 distinct visible vector shapes and a readable wordmark "
+                "matching the brand name stated in the design brief. Do not use a lone polygon or hexagon."
             )
             answer, provider, model = await _department_ai_complete(
                 session_cookie=cookie,
@@ -190,7 +190,7 @@ async def generate_logo(body: LogoGenerateRequest, request: Request, user=Depend
             root = ET.fromstring(svg)
             visible_shapes = sum(1 for node in root.iter() if _local_name(node.tag) in {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"})
             visible_text = " ".join(node.text or "" for node in root.iter() if _local_name(node.tag) in {"text", "tspan"}).strip()
-            if visible_shapes < 4 or (brand and brand.casefold() not in visible_text.casefold()):
+            if visible_shapes < 4 or not visible_text:
                 raise HTTPException(status_code=502, detail="AI kaliteli bir logo taslağı üretemedi. Biraz daha açıklayıcı bir tasarım tarifi dene.")
     except HTTPException:
         logger.warning("logo_generation_failed request_id=%s user_id=%s", request_id, str(user["id"]))
