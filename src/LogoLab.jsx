@@ -197,10 +197,31 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
    const defs=children.filter(n=>n.localName==="defs").map(serialize).join("");
    const parts=children.filter(n=>n.localName!=="defs");
    if(!parts.length)throw new Error("Logo katmanları bulunamadı.");
-   const additions=parts.map((node,index)=>{
+   const additions=parts.flatMap((node,index)=>{
     const partName=node.getAttribute("id")||node.getAttribute("data-layer")||("Logo parçası "+(index+1));
-    const markup=defs+serialize(node);
-    return {id:id(),type:"svg",label:partName.replace(/[-_]/g," ").slice(0,28),x:450,y:310,scale:1,opacity:1,fill:"#8b5cf6",markup};
+    const cleanName=partName.replace(/[-_]/g," ").slice(0,28);
+    const clone=node.cloneNode(true);
+    const textNodes=clone.localName==="text"?[clone]:[...clone.querySelectorAll("text")];
+    const made=[];
+    if(!node.getAttribute("transform")){
+     textNodes.forEach((textNode,textIndex)=>{
+      const text=String(textNode.textContent||"").trim();
+      if(!text)return;
+      made.push({
+       id:id(),type:"text",label:textIndex===0?cleanName:(cleanName+" "+(textIndex+1)),
+       x:Number(textNode.getAttribute("x"))||450,y:Number(textNode.getAttribute("y"))||430,
+       text,fill:textNode.getAttribute("fill")||"#f8fafc",
+       fontSize:Math.min(180,Math.max(8,Number(textNode.getAttribute("font-size"))||42)),
+       fontWeight:Number(textNode.getAttribute("font-weight"))||700,
+       letterSpacing:Number(textNode.getAttribute("letter-spacing"))||0
+      });
+      if(textNode!==clone)textNode.remove();
+     });
+    }
+    if(clone.localName!=="text"&&(clone.children.length>0||made.length===0)){
+     made.push({id:id(),type:"svg",label:cleanName,x:450,y:310,scale:1,opacity:1,fill:"#8b5cf6",markup:defs+serialize(clone)});
+    }
+    return made;
    });
    commit([...items,...additions]);setSelectedId(additions[0].id);setTab("layers");notify?.("Logo ayrı düzenlenebilir vektör katmanlarına eklendi.");
   }catch(error){setAiError(error.message||"Logo editöre eklenemedi.");}
