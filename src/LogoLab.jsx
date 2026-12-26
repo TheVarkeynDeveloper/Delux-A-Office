@@ -15,7 +15,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const serialize=node=>new XMLSerializer().serializeToString(node);
 
 function makeSvg(items,transparent){
- const body=items.map(o=>{
+ const body=items.filter(o=>!o.hidden).map(o=>{
   if(o.type==="svg")return '<g transform="translate('+(o.x-450)+' '+(o.y-310)+') scale('+(o.scale||1)+')" opacity="'+(o.opacity??1)+'">'+o.markup+'</g>';
   const common='fill="'+esc(o.fill||"#fff")+'" opacity="'+(o.opacity??1)+'"';
   if(o.type==="text")return '<text x="'+o.x+'" y="'+o.y+'" text-anchor="middle" font-family="Arial,sans-serif" font-size="'+o.fontSize+'" font-weight="'+(o.fontWeight||600)+'" letter-spacing="'+(o.letterSpacing||0)+'" '+common+'>'+esc(o.text)+'</text>';
