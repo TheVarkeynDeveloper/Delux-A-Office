@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw,Eye,EyeOff,Lock,Unlock} from "lucide-react";
+import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw,Eye,EyeOff,Lock,Unlock,ArrowUp,ArrowDown} from "lucide-react";
 import "./logo-lab.css";
 
 const API_BASE=(import.meta.env.VITE_API_BASE_URL||"https://deluxhacktools-api.onrender.com").replace(new RegExp("/+$"),"");
@@ -120,6 +120,11 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   if(!selected)return;
   const copy={...selected,id:id(),x:Math.min(850,(selected.x||450)+24),y:Math.min(580,(selected.y||310)+24),label:(label(selected)+" kopya").slice(0,32)};
   commit([...items,copy]);setSelectedId(copy.id);setTab("properties");
+ };
+ const reorderSelected=direction=>{
+  const index=items.findIndex(item=>item.id===selectedId),target=index+direction;
+  if(index<0||target<0||target>=items.length)return;
+  const next=[...items];[next[index],next[target]]=[next[target],next[index]];commit(next);
  };
  useEffect(()=>{
   const onKeyDown=e=>{
@@ -364,7 +369,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
         <label>X KONUM · {Math.round(selected.x)}<input type="range" min="0" max="900" value={selected.x} onChange={e=>patch("x",+e.target.value)}/></label>
         <label>Y KONUM · {Math.round(selected.y)}<input type="range" min="0" max="620" value={selected.y} onChange={e=>patch("y",+e.target.value)}/></label>
         <label>SAYDAMLIK<input type="range" min="0" max="100" value={Math.round((selected.opacity??1)*100)} onChange={e=>patch("opacity",+e.target.value/100)}/></label>
-        <div className="ll-align-tools"><button onClick={()=>patch("x",450)}>Yatay ortala</button><button onClick={()=>patch("y",310)}>Dikey ortala</button></div><button onClick={duplicate}><Plus size={14}/> Katmanı çoğalt</button><button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
+        <div className="ll-align-tools"><button onClick={()=>patch("x",450)}>Yatay ortala</button><button onClick={()=>patch("y",310)}>Dikey ortala</button><button onClick={()=>reorderSelected(1)} disabled={items.findIndex(x=>x.id===selectedId)===items.length-1}><ArrowUp size={12}/> Öne getir</button><button onClick={()=>reorderSelected(-1)} disabled={items.findIndex(x=>x.id===selectedId)===0}><ArrowDown size={12}/> Arkaya gönder</button></div><button onClick={duplicate}><Plus size={14}/> Katmanı çoğalt</button><button className="ll-delete" onClick={()=>{commit(items.filter(x=>x.id!==selectedId));setSelectedId("");}}><Trash2 size={14}/> Katmanı sil</button>
        </div>
       :<p className="ll-empty">Düzenlemek için bir katman seç.</p>
     }
