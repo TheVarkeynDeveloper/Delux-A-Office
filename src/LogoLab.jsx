@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw} from "lucide-react";
+import {Circle,Download,Layers,Plus,Redo2,Save,Square,Trash2,Type,Undo2,WandSparkles,Box,FileText,RefreshCw,Eye,EyeOff,Lock,Unlock} from "lucide-react";
 import "./logo-lab.css";
 
 const API_BASE=(import.meta.env.VITE_API_BASE_URL||"https://deluxhacktools-api.onrender.com").replace(new RegExp("/+$"),"");
@@ -136,7 +136,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
     const dx=e.key==="ArrowLeft"?-step:e.key==="ArrowRight"?step:0;
     const dy=e.key==="ArrowUp"?-step:e.key==="ArrowDown"?step:0;
     const current=items.find(item=>item.id===selectedId);
-    if(current){
+    if(current&&!current.locked){
      e.preventDefault();
      commit(items.map(item=>item.id===selectedId?{...item,x:Math.max(0,Math.min(900,item.x+dx)),y:Math.max(0,Math.min(620,item.y+dy))}:item));
     }
@@ -272,7 +272,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   const layer=e.target.closest?.("[data-layer-id]");
   if(!layer||!e.currentTarget.contains(layer))return;
   const layerId=layer.getAttribute("data-layer-id"),item=items.find(x=>x.id===layerId);
-  if(!item)return;
+  if(!item||item.locked)return;
   const rect=e.currentTarget.getBoundingClientRect();
   dragRef.current={id:layerId,startX:e.clientX,startY:e.clientY,originX:item.x,originY:item.y,rect,initial:items,moved:false};
   setSelectedId(layerId);
@@ -319,7 +319,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
      <svg viewBox="0 0 900 620" role="img" aria-label="Logo tasarım tuvali" onPointerDown={beginCanvasDrag} onPointerMove={moveCanvasDrag} onPointerUp={endCanvasDrag} onPointerCancel={endCanvasDrag}>
       {showGrid&&<defs><pattern id="ll-editor-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 10 0 L 0 0 0 10" fill="none" stroke="#a78bfa" strokeOpacity=".13" strokeWidth="1"/></pattern></defs>}
       {showGrid&&<rect width="900" height="620" fill="url(#ll-editor-grid)" pointerEvents="none"/>}
-      {items.map(o=>o.type==="svg"
+      {items.filter(o=>!o.hidden).map(o=>o.type==="svg"
        ?<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} transform={"translate("+(o.x-450)+" "+(o.y-310)+") scale("+(o.scale||1)+")"} opacity={o.opacity??1} style={{cursor:"pointer"}} dangerouslySetInnerHTML={{__html:o.markup}}/>
        :<g key={o.id} data-layer-id={o.id} onClick={()=>setSelectedId(o.id)} className={selectedId===o.id?"ll-selected":""} style={{cursor:"grab",touchAction:"none"}}>{o.type==="text"?<text x={o.x} y={o.y} textAnchor="middle" fill={o.fill} fontSize={o.fontSize} fontWeight={o.fontWeight||600} letterSpacing={o.letterSpacing||0} opacity={o.opacity??1}>{o.text}</text>:o.type==="rect"?<rect x={o.x-o.w/2} y={o.y-o.h/2} width={o.w} height={o.h} rx={o.rx||0} fill={o.fill} opacity={o.opacity??1}/>:<circle cx={o.x} cy={o.y} r={o.r||40} fill={o.fill} stroke={o.stroke||"none"} strokeWidth={o.strokeWidth||0} opacity={o.opacity??1}/>}</g>
       )}
@@ -332,7 +332,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
    <aside className="ll-properties">
     <div className="ll-tabs"><button className={tab==="properties"?"on":""} onClick={()=>setTab("properties")}>ÖZELLİKLER</button><button className={tab==="layers"?"on":""} onClick={()=>setTab("layers")}>KATMANLAR</button></div>
     {tab==="layers"
-     ?<div className="ll-layer-list">{[...items].reverse().map(o=><button className={selectedId===o.id?"on":""} key={o.id} onClick={()=>setSelectedId(o.id)}><Layers size={14}/>{label(o)}</button>)}</div>
+     ?<div className="ll-layer-list">{[...items].reverse().map(o=><div className={"ll-layer-row "+(selectedId===o.id?"on":"")} key={o.id}><button className="ll-layer-select" onClick={()=>setSelectedId(o.id)}><Layers size={14}/><span>{label(o)}</span></button><button className="ll-layer-toggle" title={o.hidden?"Katmanı göster":"Katmanı gizle"} aria-label={o.hidden?"Katmanı göster":"Katmanı gizle"} onClick={()=>commit(items.map(x=>x.id===o.id?{...x,hidden:!x.hidden}:x))}>{o.hidden?<EyeOff size={14}/>:<Eye size={14}/>}</button><button className="ll-layer-toggle" title={o.locked?"Kilidi aç":"Katmanı kilitle"} aria-label={o.locked?"Kilidi aç":"Katmanı kilitle"} onClick={()=>commit(items.map(x=>x.id===o.id?{...x,locked:!x.locked}:x))}>{o.locked?<Lock size={14}/>:<Unlock size={14}/>}</button></div>)}</div>
      :selected
       ?<div className="ll-fields">
         {selected.type==="svg"&&<label>VEKTÖR ÖLÇEĞİ<input type="range" min="0.2" max="1.8" step="0.01" value={selected.scale||1} onChange={e=>patch("scale",+e.target.value)}/></label>}
@@ -381,7 +381,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
 
   <div className="logo-lab-export">
    <div><b>EXPORT CENTER</b><small>Vektör, yüksek çözünürlüklü görsel ve marka kılavuzu.</small></div>
-   <label><input type="checkbox" checked={transparent} onChange={e=>setTransparent(e.target.checked)}/> Şeffaf arka plan</label>
+   <label><input type="checkbox" checked={transparent} onChange={e=>setTransparent(e.target.checked)}/> Şeffaf arka plan</label><label className="ll-bg-picker">Tuval rengi <input type="color" value={background} onChange={e=>{setBackground(e.target.value);setSaved(false);}}/></label>
    <button onClick={()=>exportFile("svg")}><Download size={15}/> SVG İNDİR</button>
    <button onClick={()=>exportFile("png")}><Download size={15}/> PNG İNDİR · 2×</button>
    <button className="ll-primary" disabled={pdfBusy} onClick={exportPdf}><FileText size={15}/>{pdfBusy?"PDF HAZIRLANIYOR":"BRAND KIT PDF"}</button>
