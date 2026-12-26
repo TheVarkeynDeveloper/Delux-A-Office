@@ -14,7 +14,7 @@ const id=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
 const serialize=node=>new XMLSerializer().serializeToString(node);
 
-function makeSvg(items,transparent){
+function makeSvg(items,transparent,bgColor="#10121c"){
  const body=items.filter(o=>!o.hidden).map(o=>{
   if(o.type==="svg")return '<g transform="translate('+(o.x-450)+' '+(o.y-310)+') scale('+(o.scale||1)+')" opacity="'+(o.opacity??1)+'">'+o.markup+'</g>';
   const common='fill="'+esc(o.fill||"#fff")+'" opacity="'+(o.opacity??1)+'"';
@@ -22,7 +22,7 @@ function makeSvg(items,transparent){
   if(o.type==="rect")return '<rect x="'+(o.x-o.w/2)+'" y="'+(o.y-o.h/2)+'" width="'+o.w+'" height="'+o.h+'" rx="'+(o.rx||0)+'" '+common+'/>';
   return '<circle cx="'+o.x+'" cy="'+o.y+'" r="'+(o.r||40)+'" '+common+' stroke="'+esc(o.stroke||"none")+'" stroke-width="'+(o.strokeWidth||0)+'"/>';
  }).join("");
- return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+(transparent?"":'<rect width="100%" height="100%" fill="#10121c"/>')+body+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+(transparent?"":'<rect width="100%" height="100%" fill="'+esc(bgColor)+'"/>')+body+'</svg>';
 }
 
 function recolorSvgMarkup(markup,color){
@@ -163,7 +163,7 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   }catch{notify?.("Proje okunamadı.");}
  };
  const exportFile=kind=>{
-  const svg=makeSvg(items,kind==="svg"||transparent),url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+  const svg=makeSvg(items,transparent,background),url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
   if(kind==="svg"){
    const a=document.createElement("a");a.href=url;a.download=(brandName||name||"delux-logo")+".svg";a.click();URL.revokeObjectURL(url);return;
   }
@@ -201,11 +201,11 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
     const doc=new DOMParser().parseFromString(String(reader.result),"image/svg+xml");
     const root=doc.documentElement;
     if(doc.querySelector("parsererror")||root.localName!=="svg")throw new Error("Geçerli bir SVG dosyası seç.");
-    root.querySelectorAll("script,foreignObject,iframe,object,embed,image,audio,video").forEach(node=>node.remove());
-    root.querySelectorAll("*").forEach(node=>{
+    root.querySelectorAll("script,style,foreignObject,iframe,object,embed,image,audio,video,animate,animateTransform,animateMotion,set,discard").forEach(node=>node.remove());
+    [root,...root.querySelectorAll("*")].forEach(node=>{
      [...node.attributes].forEach(attr=>{
       const key=attr.name.toLowerCase(),value=attr.value.trim().toLowerCase();
-      if(key.startsWith("on")||key==="href"||key==="xlink:href"||value.includes("javascript:")||value.includes("expression(")||value.includes("url(http")||value.includes("url(//")||value.includes("url(data:"))node.removeAttribute(attr.name);
+      if(key.startsWith("on")||key==="href"||key==="xlink:href"||key==="src"||key==="srcset"||key==="formaction"||value.includes("javascript:")||value.includes("expression(")||(value.includes("url(")&&!value.includes("url(#")))node.removeAttribute(attr.name);
       if(key==="style"&&(value.includes("url(")||value.includes("expression")))node.removeAttribute(attr.name);
      });
     });
