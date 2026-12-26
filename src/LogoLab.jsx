@@ -193,18 +193,38 @@ export default function LogoLab({notify,user,apiBase=API_BASE}){
   finally{setPdfBusy(false);}
  };
  const importSvg=e=>{
-  const f=e.target.files?.[0];if(!f)return;
-  if(f.size>2*1024*1024||!f.name.toLowerCase().endsWith(".svg"))return notify?.("2 MB altındaki SVG dosyası seç.");
-  const r=new FileReader();
-  r.onload=()=>{
-   const doc=new DOMParser().parseFromString(String(r.result),"image/svg+xml");
-   if(doc.querySelector("parsererror"))return notify?.("SVG okunamadı.");
-   const nodes=[...doc.querySelectorAll("text")].slice(0,25).map(n=>({id:id(),type:"text",x:Number(n.getAttribute("x"))||450,y:Number(n.getAttribute("y"))||300,text:(n.textContent||"").slice(0,100),fill:n.getAttribute("fill")||"#fff",fontSize:Math.min(160,Math.max(8,Number(n.getAttribute("font-size"))||32)),fontWeight:600,letterSpacing:0}));
-   if(!nodes.length)return notify?.("Bu sürüm SVG içinden metin öğelerini düzenlenebilir olarak alır.");
-   commit([...items,...nodes]);setSelectedId(nodes[0].id);
+  const file=e.target.files?.[0];if(!file)return;
+  if(file.size>2*1024*1024||!file.name.toLowerCase().endsWith(".svg")){notify?.("2 MB altındaki SVG dosyası seç.");e.target.value="";return;}
+  const reader=new FileReader();
+  reader.onload=()=>{
+   try{
+    const doc=new DOMParser().parseFromString(String(reader.result),"image/svg+xml");
+    const root=doc.documentElement;
+    if(doc.querySelector("parsererror")||root.localName!=="svg")throw new Error("Geçerli bir SVG dosyası seç.");
+    root.querySelectorAll("script,foreignObject,iframe,object,embed,image,audio,video").forEach(node=>node.remove());
+    root.querySelectorAll("*").forEach(node=>{
+     [...node.attributes].forEach(attr=>{
+      const key=attr.name.toLowerCase(),value=attr.value.trim().toLowerCase();
+      if(key.startsWith("on")||key==="href"||key==="xlink:href"||value.includes("javascript:")||value.includes("expression(")||value.includes("url(http")||value.includes("url(//")||value.includes("url(data:"))node.removeAttribute(attr.name);
+      if(key==="style"&&(value.includes("url(")||value.includes("expression")))node.removeAttribute(attr.name);
+     });
+    });
+    const view=(root.getAttribute("viewBox")||"0 0 "+(parseFloat(root.getAttribute("width"))||900)+" "+(parseFloat(root.getAttribute("height"))||620)).trim().split(/[ ,]+/).map(Number);
+    if(view.length!==4||view.some(n=>!Number.isFinite(n))||view[2]<=0||view[3]<=0)throw new Error("SVG görünüm alanı okunamadı.");
+    const [vx,vy,vw,vh]=view,scale=Math.min(520/vw,360/vh);
+    const defs=[...root.children].filter(n=>n.localName==="defs").map(serialize).join("");
+    const artwork=[...root.children].filter(n=>n.localName!=="defs").map(serialize).join("");
+    if(!artwork)throw new Error("SVG içinde aktarılabilir çizim bulunamadı.");
+    const markup=defs+'<g transform="translate(450 310) scale('+scale+') translate('+(-vx-vw/2)+' '+(-vy-vh/2)+')">'+artwork+'</g>';
+    const layer={id:id(),type:"svg",label:file.name.replace(/\.svg$/i,"").slice(0,28)||"İçe aktarılan SVG",x:450,y:310,scale:1,opacity:1,fill:"#8b5cf6",markup};
+    commit([...items,layer]);setSelectedId(layer.id);setTab("properties");notify?.("SVG vektör katmanı olarak içe aktarıldı.");
+   }catch(error){notify?.(error.message||"SVG içe aktarılamadı.");}
+   finally{e.target.value="";}
   };
-  r.readAsText(f);e.target.value="";
+  reader.onerror=()=>{notify?.("Dosya okunamadı.");e.target.value="";};
+  reader.readAsText(file);
  };
+
  const label=o=>o.label||(o.type==="text"?(o.text||"Metin").slice(0,20):o.type==="rect"?"Dikdörtgen":o.type==="svg"?"Vektör parçası":"Daire");
  const generateAI=async()=>{
   if(!canUseAI){setAiError("AI Logo Studio yalnızca VIP üyeler için açıktır.");return;}
