@@ -7363,3 +7363,47 @@ html[data-theme="light"] .voice-connection-state.disconnected{color:#bd3737}
 html[data-theme="light"] .voice-speaking-tag{color:#16834d}
 html[data-theme="light"] .voice-member-summary>b,
 html[data-theme="light"] .voice-mic-meter-top>b{color:#b65b19}
+
+
+/* DELUX SIDEBAR — visible vertical scroll rail on desktop and touch devices.
+   A later legacy theme override set overflow:hidden and disabled the nav scroll area. */
+html[data-theme="dark"] body .shell > aside.sidebar,
+html:not([data-theme="light"]) body .shell > aside.sidebar,
+html[data-theme="light"] body .shell > aside.sidebar,
+html body .shell > aside.sidebar {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(229, 117, 255, .9) rgba(126, 60, 155, .18);
+}
+html body .shell > aside.sidebar::-webkit-scrollbar {
+  width: 9px;
+}
+html body .shell > aside.sidebar::-webkit-scrollbar-track {
+  margin: 9px 0;
+  border-radius: 99px;
+  background: rgba(126, 60, 155, .16);
+}
+html body .shell > aside.sidebar::-webkit-scrollbar-thumb {
+  min-height: 42px;
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ff8acb, #b66cff 55%, #ff9a50);
+  background-clip: padding-box;
+  box-shadow: 0 0 10px rgba(218, 102, 255, .35);
+}
+html body .shell > aside.sidebar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ffc0e4, #d7a0ff 55%, #ffd0a0);
+  background-clip: padding-box;
+}
+@media (max-width: 760px) {
+  html body .shell > aside.sidebar {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+}
