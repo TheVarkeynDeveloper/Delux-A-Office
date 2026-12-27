@@ -328,7 +328,7 @@ async def list_texture_assets(
         """SELECT id, minecraft_version, asset_kind, name, texture_path,
                   resolution, preview_data, updated_at, block_id,
                   (face_data IS NOT NULL) AS has_faces,
-                  COALESCE(jsonb_object_length(face_data), 0) AS face_count
+                  (SELECT COUNT(*) FROM jsonb_object_keys(COALESCE(face_data, '{}'::jsonb))) AS face_count
            FROM delux_auth.texture_studio_assets
            WHERE user_id=$1
              AND ($2::text IS NULL OR minecraft_version=$2)
@@ -350,7 +350,7 @@ async def get_texture_asset(asset_id: str, user=Depends(current_user)):
                   resolution, image_data, preview_data, updated_at, face_data,
                   block_models, blockstate_data, block_id,
                   (face_data IS NOT NULL) AS has_faces,
-                  COALESCE(jsonb_object_length(face_data), 0) AS face_count
+                  (SELECT COUNT(*) FROM jsonb_object_keys(COALESCE(face_data, '{}'::jsonb))) AS face_count
            FROM delux_auth.texture_studio_assets WHERE id=$1 AND user_id=$2""",
         parsed, user["id"],
     )
@@ -442,7 +442,7 @@ async def save_texture_asset(body: TextureAssetBody, request: Request, user=Depe
            RETURNING id, minecraft_version, asset_kind, name, texture_path,
                      resolution, preview_data, updated_at, block_id,
                      (face_data IS NOT NULL) AS has_faces,
-                     COALESCE(jsonb_object_length(face_data), 0) AS face_count""",
+                     (SELECT COUNT(*) FROM jsonb_object_keys(COALESCE(face_data, '{}'::jsonb))) AS face_count""",
         body.id, user["id"], body.version, body.kind, body.name, body.path,
         body.resolution, body.data, body.preview_data,
         json.dumps(body.faces, ensure_ascii=False) if body.faces else None,
