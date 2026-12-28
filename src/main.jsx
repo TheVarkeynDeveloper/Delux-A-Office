@@ -4,7 +4,7 @@ import {
   Bot, Activity, AlertCircle, Database, ArrowLeft, ArrowRight, ArrowUpRight, Bell, Check, CheckCircle2, ChevronRight,
   CircleHelp, Clipboard, Code2, Cpu, Crosshair, Crown, Download, ExternalLink, FileCode2, FolderOpen, Instagram,
   Gamepad2, Gauge, Globe2, HardDrive, ImagePlus, LayoutDashboard, LockKeyhole, MapPin, Menu, Moon, Sun, MessageSquareText, Network, Paperclip, Plus, Send, ShoppingBag, Upload,
-  RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap
+  RefreshCw, RotateCcw, Search, Shield, ShieldCheck, SlidersHorizontal, Terminal, Ticket, Trash2, UserRound, Users, Flag, DoorOpen, Volume2, VolumeX, Mic, MicOff, Headphones, Clock3, Settings2, Wrench, X, Zap, Film
 } from "lucide-react";
 import "./style.css";
 import "./posthog.js";
@@ -17,6 +17,7 @@ const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 const InstaTrace = React.lazy(() => import("./InstaTrace.jsx"));
 const TextureStudio = React.lazy(() => import("./TextureStudio.jsx"));
 const LogoLab = React.lazy(() => import("./LogoLab.jsx"));
+const WatchParty = React.lazy(() => import("./WatchParty.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -655,14 +656,15 @@ function AnonymousLaunchScreen({ mode, onComplete }) {
     return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
   }, [mode, onComplete]);
   const isVoice = mode === "voice";
-  const stage = progress < 22 ? "ANONİM OTURUM OLUŞTURULUYOR" :
+  const isCinema = mode === "cinema";
+  const stage = progress < 22 ? (isCinema ? "SİNEMA ODASI HAZIRLANIYOR" : "ANONİM OTURUM OLUŞTURULUYOR") :
     progress < 46 ? "GÜVENLİ AĞ DÜĞÜMLERİ BULUNUYOR" :
-    progress < 70 ? (isVoice ? "SES KANALLARI HAZIRLANIYOR" : "CANLI MESAJ AKIŞI SENKRONİZE EDİLİYOR") :
-    progress < 94 ? (isVoice ? "LIVE AUDIO BAĞLANTISI KURULUYOR" : "ŞİFRELİ MESAJ KANALI AÇILIYOR") :
+    progress < 70 ? (isVoice ? "SES KANALLARI HAZIRLANIYOR" : isCinema ? "SENKRON OYNATMA KANALI HAZIRLANIYOR" : "CANLI MESAJ AKIŞI SENKRONİZE EDİLİYOR") :
+    progress < 94 ? (isVoice ? "LIVE AUDIO BAĞLANTISI KURULUYOR" : isCinema ? "3D SİNEMA SALONU OLUŞTURULUYOR" : "ŞİFRELİ MESAJ KANALI AÇILIYOR") :
     "SON KONTROLLER TAMAMLANIYOR";
-  return <section className={"anon-launch-screen " + (isVoice ? "anon-launch-voice" : "anon-launch-text")} aria-live="polite">
+  return <section className={"anon-launch-screen " + (isVoice ? "anon-launch-voice" : isCinema ? "anon-launch-cinema" : "anon-launch-text")} aria-live="polite">
     <div className="anon-launch-grid"/>
-    <div className="anon-launch-top"><span><i/> DELUX ANONYMOUS NETWORK</span><b>NODE / {isVoice ? "VOICE" : "TEXT"}</b></div>
+    <div className="anon-launch-top"><span><i/> {isCinema ? "DELUX COMMUNITY CINEMA" : "DELUX ANONYMOUS NETWORK"}</span><b>NODE / {isVoice ? "VOICE" : isCinema ? "CINEMA" : "TEXT"}</b></div>
     <div className="anon-launch-main">
       <div className="anon-launch-emblem">
         <span className="anon-launch-ring anon-launch-ring-one"/>
@@ -671,14 +673,14 @@ function AnonymousLaunchScreen({ mode, onComplete }) {
         <i className="anon-launch-orbit-dot"/>
       </div>
       <div className="anon-launch-kicker">IDENTITY MASKED <i/> ENCRYPTED SESSION</div>
-      <h2>ANONİM <em>{isVoice ? "SES AĞI" : "MESAJ AĞI"}</em></h2>
-      <p>{isVoice ? "Ses odaları güvenli bağlantı için hazırlanıyor." : "Canlı mesaj ağı senkronize ediliyor. Anonim oturumun hazırlanıyor."}</p>
+      <h2>{isCinema ? <>DELUX <em>WATCH PARTY</em></> : <>ANONİM <em>{isVoice ? "SES AĞI" : "MESAJ AĞI"}</em></>}</h2>
+      <p>{isVoice ? "Ses odaları güvenli bağlantı için hazırlanıyor." : isCinema ? "Davet kodlu sinema odan ve senkron yayın kanalı hazırlanıyor." : "Canlı mesaj ağı senkronize ediliyor. Anonim oturumun hazırlanıyor."}</p>
       <div className="anon-launch-progress-head"><span>{stage}</span><b>{progress}%</b></div>
       <div className="anon-launch-track"><span style={{width:progress + "%"}}/></div>
       <div className="anon-launch-status"><i/>{progress === 100 ? "BAĞLANTI HAZIR" : "DELUX CORE / INITIALIZING"}</div>
       <div className="anon-launch-packets"><span/><span/><span/><span/><span/><span/><span/></div>
     </div>
-    <div className="anon-launch-bottom"><span>YOUR IDENTITY IS HIDDEN</span><b>DELUX <i>HACK TOOLS</i></b><span>{isVoice ? "REALTIME AUDIO" : "GLOBAL TEXT STREAM"}</span></div>
+    <div className="anon-launch-bottom"><span>{isCinema ? "PRIVATE WATCH ROOM" : "YOUR IDENTITY IS HIDDEN"}</span><b>DELUX <i>HACK TOOLS</i></b><span>{isVoice ? "REALTIME AUDIO" : isCinema ? "SYNC CINEMA" : "GLOBAL TEXT STREAM"}</span></div>
   </section>;
 }
 
@@ -695,9 +697,11 @@ function AnonymousChatHub({ user, notify }) {
     {mode === "choose" ? <div className="anon-mode-grid">
       <button className="anon-mode-card anon-mode-text" onClick={()=>openMode("text")}><span className="anon-mode-icon"><MessageSquareText size={30}/></span><span className="anon-mode-kicker">GLOBAL TEXT NETWORK</span><b>ANONİM MESAJ SOHBETİ</b><small>Canlı ortak mesaj akışına katıl. Mesaj kuralları ve gönderim aralığı korunur.</small><i>SOHBETE GİR <ArrowUpRight size={16}/></i></button>
       <button className="anon-mode-card anon-mode-voice" onClick={()=>openMode("voice")}><span className="anon-mode-icon"><Volume2 size={30}/></span><span className="anon-mode-kicker">LIVE AUDIO ROOMS</span><b>ANONİM SESLİ SOHBET</b><small>2, 3 veya 4 kişilik ses odası seç. Mikrofon izni yalnızca katılınca istenir.</small><i>SESLİ ODALARI AÇ <ArrowUpRight size={16}/></i></button>
-    </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":"DELUX TEXT NETWORK"}</span></div>}
+      <button className="anon-mode-card anon-mode-cinema" onClick={()=>openMode("cinema")}><span className="anon-mode-icon"><Film size={30}/></span><span className="anon-mode-kicker">DELUX COMMUNITY CINEMA</span><b>DELUX WATCH PARTY</b><small>Davet kodlu sinema odası kur. Film seçme isteği gönder, birlikte onaylayın, senkron izle ve 3D salonda buluş.</small><i>SİNEMAYA GİR <ArrowUpRight size={16}/></i></button>
+    </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":mode==="cinema"?"DELUX WATCH PARTY":"DELUX TEXT NETWORK"}</span></div>}
     {mode === "text" && <AnonymousChatPage user={user} notify={notify}/>}
     {mode === "voice" && <AnonymousVoicePage user={user}/>}
+    {mode === "cinema" && <React.Suspense fallback={<SectionLoading page="anonymous-chat" selected="DELUX WATCH PARTY"/>}><WatchParty user={user} apiBase={API_BASE} notify={notify} onExit={()=>setMode("choose")}/></React.Suspense>}
   </section>;
 }
 

@@ -30,6 +30,7 @@ from backend.username_search import router as username_search_router
 from backend.python_analyzer import router as python_analyzer_router
 from backend.anonymous_chat import router as anonymous_chat_router, init_anonymous_chat
 from backend.anonymous_voice import router as anonymous_voice_router, init_anonymous_voice
+from backend.watch_party import router as watch_party_router, init_watch_party
 from backend.game_lab import router as game_lab_router, init_game_lab
 from backend.telegram_control import router as telegram_control_router, init_telegram
 from backend.vpn_control import router as vpn_control_router
@@ -84,6 +85,7 @@ app.include_router(username_search_router)
 app.include_router(python_analyzer_router)
 app.include_router(anonymous_chat_router)
 app.include_router(anonymous_voice_router)
+app.include_router(watch_party_router)
 app.include_router(game_lab_router)
 app.include_router(telegram_control_router)
 app.include_router(vpn_control_router)
@@ -101,6 +103,7 @@ async def startup_auth_database():
     await init_database_files()
     await init_anonymous_chat()
     await init_anonymous_voice()
+    await init_watch_party()
     await init_game_lab()
     await init_telegram()
     await init_insta_trace()
