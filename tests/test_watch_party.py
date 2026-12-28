@@ -85,6 +85,14 @@ class WatchPartyContractsTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             ProposalBody(title="Missing URL")
 
+    def test_proposal_action_defaults_to_suggest_and_accepts_host_start(self):
+        default = ProposalBody(title="Test video", url="https://youtu.be/aqz-KE-bpKQ", rights_confirmed=True)
+        self.assertEqual(default.action, "suggest")
+        direct = ProposalBody(title="Test video", url="https://youtu.be/aqz-KE-bpKQ", rights_confirmed=True, action="host_start")
+        self.assertEqual(direct.action, "host_start")
+        with self.assertRaises(ValidationError):
+            ProposalBody(title="Test video", url="https://youtu.be/aqz-KE-bpKQ", action="bypass")
+
     def test_vote_accepts_only_approve_or_reject(self):
         self.assertEqual(ProposalVoteBody(vote="approve").vote, "approve")
         with self.assertRaises(ValidationError):

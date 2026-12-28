@@ -12,18 +12,24 @@ import "./watch-party-v4.css";
 const API_ROOT = "/api/v1/watch-party";
 
 async function request(apiBase, path, options = {}) {
-  const response = await fetch(apiBase + API_ROOT + path, {
-    credentials: "include",
-    cache: "no-store",
-    ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || "İstek tamamlanamadı.");
-  return data;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs || 15000);
+  try {
+    const response = await fetch(apiBase + API_ROOT + path, {
+      credentials: "include", cache: "no-store", ...options,
+      signal: options.signal || controller.signal,
+      headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
+    });
+    const raw = await response.text();
+    let data = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { detail: raw.slice(0, 220) }; }
+    if (!response.ok) throw new Error(data.detail || data.message || `Sunucu hatası (HTTP ${response.status}).`);
+    return data;
+  } catch (err) {
+    if (err.name === "AbortError") throw new Error("Sunucu yanıt vermedi. Bağlantını kontrol edip tekrar dene.");
+    if (err instanceof TypeError) throw new Error("Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.");
+    throw err;
+  } finally { window.clearTimeout(timeout); }
 }
 
 function ensureYouTubeAPI() {
@@ -391,7 +397,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     const timer = window.setTimeout(async () => {
       setSearchBusy(true);
       try {
-        const data = await request(apiBase, "/videos/search?q=" + encodeURIComponent(searchTerm.trim()) + "&limit=8");
+        const data = await request(apiBase, "/videos/search?q=" + encodeURIComponent(searchTerm.trim()) + "&limit=8", { timeoutMs: 22000 });
         if (alive) setSearchResults(data.results || []);
       } catch (err) {
         if (alive) setError(err.message);
@@ -405,8 +411,8 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     };
   }, [apiBase, searchTerm, videoMode, !!session]);
 
-  const submitProposal = async event => {
-    event.preventDefault();
+  const submitProposal = async (event, action = "suggest") => {
+    event?.preventDefault?.();
     if (!session) return;
     const title = videoMode === "search" ? selectedVideo?.title?.slice(0, 160) : (manualTitle.trim().slice(0, 160) || manualLink.trim());
     const url = videoMode === "search" ? selectedVideo?.url : manualLink.trim();
@@ -417,13 +423,13 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     try {
       const data = await request(apiBase, "/rooms/" + session.code + "/proposals", {
         method: "POST",
-        body: JSON.stringify({ title, url, rights_confirmed: rightsConfirmed }),
+        body: JSON.stringify({ title, url, rights_confirmed: rightsConfirmed, action }),
       });
       setSelectedVideo(null);
       setManualLink("");
       setManualTitle("");
       setRightsConfirmed(false);
-      notify?.(data.status === "approved" ? "Video seçimi onaylandı." : "Video seçme isteği odaya gönderildi.");
+      notify?.(data.status === "started" ? "Yönetici olarak video açıldı." : data.status === "approved" ? "Video seçimi onaylandı." : "Video önerisi odaya gönderildi.");
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -673,7 +679,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
           <span>{micOn ? "MİKROFON AÇIK" : "MİKROFON KAPALI"}</span>
         </button>
       </div>
-      <div className="wp-live-count"><Users size={15}/>{members.length}/{roomState?.room?.capacity || session.capacity}</div>
+      <div className="wp-live-count" title="Sunucudan düzenli güncellenen aktif oda üyesi sayısı"><i className="wpv5-live-dot"/> <Users size={15}/><b>{members.length}</b>/{roomState?.room?.capacity || session.capacity}<small>CANLI</small></div>
     </div>
 
     <div className="wp-room-layout wpv2-room-layout">
@@ -762,10 +768,18 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
               <label><span>VİDEO BAŞLIĞI</span><input value={manualTitle} onChange={event => setManualTitle(event.target.value)} placeholder="Video adı (isteğe bağlı)" maxLength={160}/></label>
               <label><span>VİDEO BAĞLANTISI</span><input value={manualLink} onChange={event => setManualLink(event.target.value)} placeholder="YouTube veya HTTPS MP4/WebM bağlantısı" maxLength={2048}/></label>
             </div>}
-            <form className="wpv2-proposal-submit" onSubmit={submitProposal}>
+            <div className="wpv2-proposal-submit">
               <label className="wp-rights-check"><input type="checkbox" checked={rightsConfirmed} onChange={event => setRightsConfirmed(event.target.checked)}/><span>Bu içeriği birlikte izleme ve paylaşma hakkım olduğunu onaylıyorum.</span></label>
-              <button className="wp-primary" disabled={busy || !rightsConfirmed || (videoMode === "search" ? !selectedVideo : !manualLink.trim())}>{busy ? <RefreshCw className="wp-spin" size={15}/> : <Film size={15}/>} SEÇİMİ ODAYA GÖNDER</button>
-            </form>
+              <div className="wpv5-action-row">
+                <button type="button" className="wp-primary wpv5-host-action" disabled={busy || !isHost || !rightsConfirmed || (videoMode === "search" ? !selectedVideo : !manualLink.trim())} onClick={() => submitProposal(null, "host_start")} title={isHost ? "Seçili videoyu yönetici olarak doğrudan başlat" : "Bu işlem yalnızca oda yöneticisine açık"}>
+                  {busy ? <RefreshCw className="wp-spin" size={15}/> : <Crown size={15}/>} YÖNETİCİ OLARAK VİDEOYU AÇ
+                </button>
+                <button type="button" className="wp-primary wpv5-suggest-action" disabled={busy || !rightsConfirmed || (videoMode === "search" ? !selectedVideo : !manualLink.trim())} onClick={() => submitProposal(null, "suggest")}>
+                  {busy ? <RefreshCw className="wp-spin" size={15}/> : <Users size={15}/>} ODAYA VİDEO ÖNER
+                </button>
+              </div>
+              {!isHost && <small className="wpv5-host-hint">Videoyu doğrudan açma yetkisi oda yöneticisinde; sen öneri gönderebilirsin.</small>}
+            </div>
           </>}
         </section>
       </main>
