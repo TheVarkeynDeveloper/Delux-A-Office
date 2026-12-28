@@ -69,7 +69,7 @@ class WatchPartyContractsTests(unittest.TestCase):
                 WatchPartyJoinBody(code=value)
 
     def test_proposal_requires_a_title_and_media_url(self):
-        valid = ProposalBody(title="Public domain short film", url="https://youtu.be/aqz-KE-bpKQ")
+        valid = ProposalBody(title="Public domain short film", url="https://youtu.be/aqz-KE-bpKQ", rights_confirmed=True)
         self.assertEqual(valid.title, "Public domain short film")
         with self.assertRaises(ValidationError):
             ProposalBody(title="", url="https://youtu.be/aqz-KE-bpKQ")
