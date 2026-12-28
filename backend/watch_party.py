@@ -595,6 +595,11 @@ async def create_proposal(code: str, body: ProposalBody, request: Request, user=
                 if str(room["owner_user_id"]) != str(user["id"]):
                     raise HTTPException(status_code=403, detail="Videoyu doğrudan yalnızca oda yöneticisi başlatabilir. Odaya öner seçeneğini kullan.")
                 await conn.execute("""
+                    UPDATE public.watch_party_proposals
+                    SET status='cancelled',resolved_at=now()
+                    WHERE room_id=$1 AND status='pending'
+                """, room["id"])
+                await conn.execute("""
                     UPDATE public.watch_party_rooms
                     SET playback_source=$2::jsonb,playback_position=0,is_playing=false,playback_updated_at=now()
                     WHERE id=$1
