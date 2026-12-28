@@ -62,6 +62,15 @@ class WatchPartyContractsTests(unittest.TestCase):
             with self.subTest(capacity=value), self.assertRaises(ValidationError):
                 WatchPartyCreateBody(capacity=value)
 
+    def test_room_visibility_defaults_to_private(self):
+        self.assertEqual(WatchPartyCreateBody().visibility, "private")
+
+    def test_room_visibility_can_be_public_or_private(self):
+        self.assertEqual(WatchPartyCreateBody(visibility="public").visibility, "public")
+        self.assertEqual(WatchPartyCreateBody(visibility="private").visibility, "private")
+        with self.assertRaises(ValidationError):
+            WatchPartyCreateBody(visibility="friends")
+
     def test_join_code_has_strict_format(self):
         self.assertEqual(WatchPartyJoinBody(code="AB12CD").code, "AB12CD")
         for value in ("abc123", "ABC-12", "ABC", "1234567"):
