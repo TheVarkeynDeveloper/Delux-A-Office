@@ -33,7 +33,7 @@ def normalize_search_entries(entries, limit: int = 8) -> list[dict]:
         if not isinstance(entry, dict):
             continue
         video_id = str(entry.get("id") or "").strip()
-        if not (len(video_id) == 11 and all(ch.isalnum() or ch in "_-" for ch in video_id)):
+        if not (video_id.isascii() and len(video_id) == 11 and all(ch.isalnum() or ch in "_-" for ch in video_id)):
             continue
         title = " ".join(str(entry.get("title") or "").split())[:180]
         if not title:
@@ -42,7 +42,9 @@ def normalize_search_entries(entries, limit: int = 8) -> list[dict]:
         thumbnails = entry.get("thumbnails") or []
         if isinstance(thumbnails, list):
             for item in reversed(thumbnails):
-                candidate = str((item or {}).get("url") or "")
+                if not isinstance(item, dict):
+                    continue
+                candidate = str(item.get("url") or "")
                 if candidate.startswith(("https://i.ytimg.com/", "https://yt3.ggpht.com/")):
                     thumbnail = candidate[:1000]
                     break
@@ -170,6 +172,12 @@ def _consume_search_slot(user_id: str) -> None:
     if len(bucket) >= SEARCH_MAX_REQUESTS:
         raise HTTPException(status_code=429, detail="Video arama sınırına ulaştın. Bir dakika sonra tekrar dene.")
     bucket.append(now)
+    if len(_SEARCH_REQUESTS) > 4096:
+        for key, requests in list(_SEARCH_REQUESTS.items()):
+            while requests and now - requests[0] > SEARCH_WINDOW_SECONDS:
+                requests.popleft()
+            if not requests:
+                _SEARCH_REQUESTS.pop(key, None)
 
 
 def _search_youtube(query: str, limit: int) -> list[dict]:
