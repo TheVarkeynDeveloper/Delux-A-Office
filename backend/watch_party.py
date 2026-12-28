@@ -122,6 +122,7 @@ class ProposalBody(BaseModel):
     title: str = Field(min_length=2, max_length=160)
     url: str = Field(min_length=8, max_length=2048)
     rights_confirmed: bool = False
+    action: Literal["host_start", "suggest"] = "suggest"
 
 
 class ProposalVoteBody(BaseModel):
@@ -195,6 +196,7 @@ async def init_watch_party() -> None:
                 room_name varchar(80) UNIQUE NOT NULL,
                 owner_user_id uuid NOT NULL REFERENCES delux_auth.users(id) ON DELETE CASCADE,
                 capacity smallint NOT NULL CHECK (capacity BETWEEN 2 AND 12),
+                visibility varchar(8) NOT NULL DEFAULT 'private' CHECK (visibility IN ('public','private')),
                 playback_source jsonb,
                 playback_position double precision NOT NULL DEFAULT 0,
                 is_playing boolean NOT NULL DEFAULT false,
@@ -202,6 +204,11 @@ async def init_watch_party() -> None:
                 created_at timestamptz NOT NULL DEFAULT now(),
                 closed_at timestamptz
             )
+        """)
+        await conn.execute("""
+            ALTER TABLE public.watch_party_rooms
+            ADD COLUMN IF NOT EXISTS visibility varchar(8) NOT NULL DEFAULT 'private'
+            CHECK (visibility IN ('public','private'))
         """)
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS public.watch_party_members (
@@ -584,6 +591,16 @@ async def create_proposal(code: str, body: ProposalBody, request: Request, user=
         async with conn.transaction():
             room = await _room_by_code(conn, code, lock=True)
             await _require_member(conn, room["id"], user["id"])
+            if body.action == "host_start":
+                if str(room["owner_user_id"]) != str(user["id"]):
+                    raise HTTPException(status_code=403, detail="Videoyu doğrudan yalnızca oda yöneticisi başlatabilir. Odaya öner seçeneğini kullan.")
+                await conn.execute("""
+                    UPDATE public.watch_party_rooms
+                    SET playback_source=$2::jsonb,playback_position=0,is_playing=false,playback_updated_at=now()
+                    WHERE id=$1
+                """, room["id"], json.dumps(source, ensure_ascii=False))
+                await _emit(conn, room["id"], user["id"], "media_selected", {"title": body.title.strip(), "source": source})
+                return {"proposal_id": None, "status": "started", "source": source}
             await conn.execute("""
                 UPDATE public.watch_party_proposals SET status='expired',resolved_at=now()
                 WHERE room_id=$1 AND status='pending' AND expires_at <= now()
