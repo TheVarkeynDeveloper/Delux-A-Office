@@ -4,6 +4,7 @@ from pydantic import ValidationError
 from backend.watch_party import (
     WatchPartyCreateBody,
     WatchPartyJoinBody,
+    RoomCodeBody,
     ProposalBody,
     ProposalVoteBody,
     normalize_media_source,
@@ -70,6 +71,11 @@ class WatchPartyContractsTests(unittest.TestCase):
         self.assertEqual(WatchPartyCreateBody(visibility="private").visibility, "private")
         with self.assertRaises(ValidationError):
             WatchPartyCreateBody(visibility="friends")
+
+    def test_room_close_uses_a_valid_room_code_contract(self):
+        self.assertEqual(RoomCodeBody(code="AB12CD").code, "AB12CD")
+        with self.assertRaises(ValidationError):
+            RoomCodeBody(code="bad")
 
     def test_join_code_has_strict_format(self):
         self.assertEqual(WatchPartyJoinBody(code="AB12CD").code, "AB12CD")

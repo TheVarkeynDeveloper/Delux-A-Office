@@ -103,3 +103,12 @@
 .wpv5-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#a6ff8c;box-shadow:0 0 8px #a6ff8c;animation:wpv5-live-pulse 1.6s ease-in-out infinite}
 .wp-live-count small{font:800 8px/1 'DM Mono',monospace;letter-spacing:.7px;color:#a6ff8c}
 @keyframes wpv5-live-pulse{50%{opacity:.45}}
+
+/* Watch Party v6 — host room management and premium control bar */
+.wpv6-close-room{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 12px;border:1px solid #a64c63;border-radius:9px;background:linear-gradient(135deg,#4b1826,#2b111b);color:#ffdce4;font:900 9px/1 'DM Mono',monospace;letter-spacing:.65px;box-shadow:0 0 18px #7b233522;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.wpv6-close-room:hover:not(:disabled){transform:translateY(-1px);border-color:#ff829b;box-shadow:0 0 20px #d13d6544}
+.wpv6-close-room:disabled{opacity:.5;cursor:wait}
+.wpv6-close-room:focus-visible{outline:2px solid #ff9db1;outline-offset:3px}
+.wpv3-room-topbar{gap:clamp(7px,1vw,14px)}
+@media(max-width:760px){.wpv6-close-room{order:5;min-height:40px;padding:0 10px;font-size:8px}.wpv3-room-topbar{flex-wrap:wrap}.wpv3-room-topbar .wp-room-code{order:2}.wpv3-room-topbar .wpv3-audio-toolbar{order:4;width:100%;justify-content:stretch}.wpv3-room-topbar .wp-live-count{order:3;margin-left:auto}}
+@media(max-width:430px){.wpv6-close-room{font-size:7px;letter-spacing:.2px;padding:0 8px}.wpv3-room-topbar .wp-back{font-size:8px}}
