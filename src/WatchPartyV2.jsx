@@ -59,7 +59,7 @@ function durationLabel(value) {
 }
 
 function Lobby({ apiBase, capacity, setCapacity, visibility, setVisibility, joinCode, setJoinCode, rooms, roomsBusy, refreshRooms, createRoom, joinRoom, busy, error }) {
-  return <section className="wp-shell wpv2-shell">
+  return <section className="wp-shell wpv2-shell wpv3-shell wpv3-lobby">
     <header className="wp-hero wpv2-hero">
       <div className="wp-hero-copy">
         <span className="wp-kicker"><span/> DELUX COMMUNITY CINEMA</span>
@@ -209,8 +209,8 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     audioElementsRef.current.clear();
     setMicOn(false);
     setLiveConnected(false);
+    headphonesMutedRef.current = false;
     setHeadphonesMuted(false);
-    audioElementsRef.current.clear();
   };
 
   const attachLiveKit = async data => {
