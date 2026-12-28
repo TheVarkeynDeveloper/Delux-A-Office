@@ -70,6 +70,8 @@ export default function WatchParty({ user, apiBase, notify }) {
   const [error, setError] = useState("");
   const [audioError, setAudioError] = useState("");
   const [micOn, setMicOn] = useState(false);
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
   const [copyLabel, setCopyLabel] = useState("KODU KOPYALA");
   const [videoReady, setVideoReady] = useState(false);
 
@@ -91,10 +93,7 @@ export default function WatchParty({ user, apiBase, notify }) {
   const members = roomState?.members || [];
   const proposal = roomState?.proposal;
   const isHost = !!playback?.is_host;
-  const chatEvents = useMemo(
-    () => (roomState?.events || []).filter(event => event.type === "chat").slice(-16),
-    [roomState?.events]
-  );
+  const chatEvents = chatMessages;
 
   useEffect(() => {
     sessionRef.current = session;
@@ -131,6 +130,7 @@ export default function WatchParty({ user, apiBase, notify }) {
     });
     audioElementsRef.current.clear();
     setMicOn(false);
+    setLiveConnected(false);
   };
 
   const attachLiveKit = async (data) => {
@@ -152,6 +152,7 @@ export default function WatchParty({ user, apiBase, notify }) {
       });
       await room.connect(data.url, data.token);
       liveKitRoomRef.current = room;
+      setLiveConnected(true);
     } catch (err) {
       setAudioError("Sinema ve film senkronu açık; sesli oda bağlantısı kurulamadı: " + (err?.message || "LiveKit bağlantısı"));
     }
@@ -160,6 +161,7 @@ export default function WatchParty({ user, apiBase, notify }) {
   const enterSession = async (data) => {
     cursorRef.current = 0;
     setRoomState(null);
+    setChatMessages([]);
     setSession({ ...data, isHost: !!data.is_host });
     setError("");
     setAudioError("");
@@ -210,6 +212,7 @@ export default function WatchParty({ user, apiBase, notify }) {
     await disconnectLiveKit();
     setSession(null);
     setRoomState(null);
+    setChatMessages([]);
     cursorRef.current = 0;
     setBusy(false);
   };
@@ -225,6 +228,11 @@ export default function WatchParty({ user, apiBase, notify }) {
         );
         if (!alive) return;
         setRoomState(data);
+        setChatMessages(current => {
+          const known = new Set(current.map(item => item.id));
+          const incoming = (data.events || []).filter(item => item.type === "chat" && !known.has(item.id));
+          return [...current, ...incoming].slice(-60);
+        });
         setSession(current => current ? ({ ...current, isHost: !!data.playback?.is_host }) : current);
         if (Number.isFinite(data.last_event_id)) cursorRef.current = data.last_event_id;
         for (const event of data.events || []) {
@@ -517,7 +525,7 @@ export default function WatchParty({ user, apiBase, notify }) {
               <div className="wp-screen-topline"><span><i/> DELUX CINEMA DISPLAY</span><b>{source ? "NOW SHOWING" : "READY FOR YOUR FILM"}</b></div>
               <div className="wp-player-stage">
                 {source?.kind === "youtube" ? <div className="wp-yt-mount" ref={ytMountRef}/> :
-                  source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata"/> :
+                  source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata" onPlay={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, true); }} onPause={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, false); }} onSeeked={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, !videoRef.current?.paused); }} /> :
                   <div className="wp-empty-screen"><Film size={38}/><b>BU AKŞAM NE İZLİYORUZ?</b><span>Film seçme isteği gönder ve arkadaşlarının onayını al.</span></div>}
                 {source && <div className="wp-player-overlay"><span>{videoReady ? "PLAYER READY" : "PLAYER CONNECTING"}</span><b>{source.quality_note || "Kaynak kalitesi"}</b></div>}
               </div>
@@ -537,7 +545,7 @@ export default function WatchParty({ user, apiBase, notify }) {
         </div>
 
         <div className="wp-film-bar">
-          <div><span className="wp-card-kicker">ŞU ANKİ GÖSTERİM</span><h3>{source ? (roomState?.proposal?.title || "Seçili film") : "Henüz film seçilmedi"}</h3><p>{source ? "Kaynağın sunduğu çözünürlükte oynatılır." : "Önce bir film seçme isteği gönder."}</p></div>
+          <div><span className="wp-card-kicker">ŞU ANKİ GÖSTERİM</span><h3>{source ? (source.title || "Seçili film") : "Henüz film seçilmedi"}</h3><p>{source ? "Kaynağın sunduğu çözünürlükte oynatılır." : "Önce bir film seçme isteği gönder."}</p></div>
           <div className="wp-quality"><Sparkles size={15}/><b>HD / 4K READY</b><small>Kaynağa bağlı</small></div>
         </div>
         <div className="wp-playback-controls">
@@ -575,7 +583,7 @@ export default function WatchParty({ user, apiBase, notify }) {
             {String(member.user_id) === String(roomState?.room?.owner_user_id) && <i/>}
           </div>)}</div>
           <div className="wp-room-audio">
-            <button className={micOn ? "is-on" : ""} onClick={toggleMic} disabled={!liveKitRoomRef.current}>
+            <button className={micOn ? "is-on" : ""} onClick={toggleMic} disabled={!liveConnected}>
               {micOn ? <Mic size={15}/> : <MicOff size={15}/>} {micOn ? "MİKROFONU KAPAT" : "MİKROFONU AÇ"}
             </button>
             <small><Volume2 size={13}/> Sesli sohbet LiveKit üzerinden</small>
