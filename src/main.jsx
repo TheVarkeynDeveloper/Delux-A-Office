@@ -17,7 +17,7 @@ const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 const InstaTrace = React.lazy(() => import("./InstaTrace.jsx"));
 const TextureStudio = React.lazy(() => import("./TextureStudio.jsx"));
 const LogoLab = React.lazy(() => import("./LogoLab.jsx"));
-const WatchParty = React.lazy(() => import("./WatchParty.jsx"));
+const WatchParty = React.lazy(() => import("./WatchPartyV2.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
