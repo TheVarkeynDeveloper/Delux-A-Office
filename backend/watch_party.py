@@ -360,10 +360,6 @@ async def join_room(body: WatchPartyJoinBody, request: Request, user=Depends(cur
                     room["id"], user["id"],
                 )
             else:
-                await conn.execute(
-                    "DELETE FROM public.watch_party_members WHERE user_id=$1",
-                    user["id"],
-                )
                 await conn.execute("""
                     INSERT INTO public.watch_party_members(room_id,user_id,identity,alias)
                     VALUES($1,$2,$3,$4)
