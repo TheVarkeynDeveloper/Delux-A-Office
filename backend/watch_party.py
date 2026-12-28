@@ -99,6 +99,7 @@ def evaluate_proposal_votes(electorate: set[str], votes: dict[str, str]) -> str:
 class WatchPartyCreateBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     capacity: int = Field(default=8, ge=ROOM_CAPACITY_MIN, le=ROOM_CAPACITY_MAX)
+    visibility: Literal["public", "private"] = "private"
 
 
 class WatchPartyJoinBody(BaseModel):
@@ -308,9 +309,9 @@ async def create_room(body: WatchPartyCreateBody, request: Request, user=Depends
     alias = _alias()
     try:
         await db.execute("""
-            INSERT INTO public.watch_party_rooms(id,room_code,room_name,owner_user_id,capacity)
-            VALUES($1,$2,$3,$4,$5)
-        """, room_id, code, room_name, user["id"], body.capacity)
+            INSERT INTO public.watch_party_rooms(id,room_code,room_name,owner_user_id,capacity,visibility)
+            VALUES($1,$2,$3,$4,$5,$6)
+        """, room_id, code, room_name, user["id"], body.capacity, body.visibility)
         await db.execute("""
             INSERT INTO public.watch_party_members(room_id,user_id,identity,alias)
             VALUES($1,$2,$3,$4)
@@ -323,7 +324,7 @@ async def create_room(body: WatchPartyCreateBody, request: Request, user=Depends
         await db.execute("UPDATE public.watch_party_rooms SET closed_at=now() WHERE id=$1", room_id)
         raise HTTPException(status_code=500, detail="Sinema bağlantısı üretilemedi.") from exc
     return {
-        "room_id": str(room_id), "code": code, "capacity": body.capacity,
+        "room_id": str(room_id), "code": code, "capacity": body.capacity, "visibility": body.visibility,
         "identity": identity, "alias": alias, "url": url, "token": token,
         "is_host": True,
     }
@@ -367,7 +368,7 @@ async def join_room(body: WatchPartyJoinBody, request: Request, user=Depends(cur
                 await _emit(conn, room["id"], user["id"], "member_joined", {"alias": alias})
     token = _issue_token(url, key, secret, identity, alias, room["room_name"])
     return {
-        "room_id": str(room["id"]), "code": room["room_code"], "capacity": room["capacity"],
+        "room_id": str(room["id"]), "code": room["room_code"], "capacity": room["capacity"], "visibility": room["visibility"],
         "identity": identity, "alias": alias, "url": url, "token": token,
         "is_host": str(room["owner_user_id"]) == str(user["id"]),
     }
@@ -535,7 +536,7 @@ async def room_state(
                 "is_host": str(room["owner_user_id"]) == str(user["id"]),
             }
             return {
-                "room": {"code": code, "capacity": room["capacity"], "owner_user_id": str(room["owner_user_id"])},
+                "room": {"code": code, "capacity": room["capacity"], "visibility": room["visibility"], "owner_user_id": str(room["owner_user_id"])},
                 "members": [{"user_id": item["user_id"], "alias": item["alias"]} for item in active_rows],
                 "proposal": proposal,
                 "playback": playback,
