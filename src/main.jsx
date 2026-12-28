@@ -656,14 +656,15 @@ function AnonymousLaunchScreen({ mode, onComplete }) {
     return () => { window.clearInterval(timer); window.clearTimeout(finishTimer); };
   }, [mode, onComplete]);
   const isVoice = mode === "voice";
-  const stage = progress < 22 ? "ANONİM OTURUM OLUŞTURULUYOR" :
+  const isCinema = mode === "cinema";
+  const stage = progress < 22 ? (isCinema ? "SİNEMA ODASI HAZIRLANIYOR" : "ANONİM OTURUM OLUŞTURULUYOR") :
     progress < 46 ? "GÜVENLİ AĞ DÜĞÜMLERİ BULUNUYOR" :
-    progress < 70 ? (isVoice ? "SES KANALLARI HAZIRLANIYOR" : "CANLI MESAJ AKIŞI SENKRONİZE EDİLİYOR") :
-    progress < 94 ? (isVoice ? "LIVE AUDIO BAĞLANTISI KURULUYOR" : "ŞİFRELİ MESAJ KANALI AÇILIYOR") :
+    progress < 70 ? (isVoice ? "SES KANALLARI HAZIRLANIYOR" : isCinema ? "SENKRON OYNATMA KANALI HAZIRLANIYOR" : "CANLI MESAJ AKIŞI SENKRONİZE EDİLİYOR") :
+    progress < 94 ? (isVoice ? "LIVE AUDIO BAĞLANTISI KURULUYOR" : isCinema ? "3D SİNEMA SALONU OLUŞTURULUYOR" : "ŞİFRELİ MESAJ KANALI AÇILIYOR") :
     "SON KONTROLLER TAMAMLANIYOR";
-  return <section className={"anon-launch-screen " + (isVoice ? "anon-launch-voice" : "anon-launch-text")} aria-live="polite">
+  return <section className={"anon-launch-screen " + (isVoice ? "anon-launch-voice" : isCinema ? "anon-launch-cinema" : "anon-launch-text")} aria-live="polite">
     <div className="anon-launch-grid"/>
-    <div className="anon-launch-top"><span><i/> DELUX ANONYMOUS NETWORK</span><b>NODE / {isVoice ? "VOICE" : "TEXT"}</b></div>
+    <div className="anon-launch-top"><span><i/> {isCinema ? "DELUX COMMUNITY CINEMA" : "DELUX ANONYMOUS NETWORK"}</span><b>NODE / {isVoice ? "VOICE" : isCinema ? "CINEMA" : "TEXT"}</b></div>
     <div className="anon-launch-main">
       <div className="anon-launch-emblem">
         <span className="anon-launch-ring anon-launch-ring-one"/>
@@ -672,14 +673,14 @@ function AnonymousLaunchScreen({ mode, onComplete }) {
         <i className="anon-launch-orbit-dot"/>
       </div>
       <div className="anon-launch-kicker">IDENTITY MASKED <i/> ENCRYPTED SESSION</div>
-      <h2>ANONİM <em>{isVoice ? "SES AĞI" : "MESAJ AĞI"}</em></h2>
-      <p>{isVoice ? "Ses odaları güvenli bağlantı için hazırlanıyor." : "Canlı mesaj ağı senkronize ediliyor. Anonim oturumun hazırlanıyor."}</p>
+      <h2>{isCinema ? <>DELUX <em>WATCH PARTY</em></> : <>ANONİM <em>{isVoice ? "SES AĞI" : "MESAJ AĞI"}</em></>}</h2>
+      <p>{isVoice ? "Ses odaları güvenli bağlantı için hazırlanıyor." : isCinema ? "Davet kodlu sinema odan ve senkron yayın kanalı hazırlanıyor." : "Canlı mesaj ağı senkronize ediliyor. Anonim oturumun hazırlanıyor."}</p>
       <div className="anon-launch-progress-head"><span>{stage}</span><b>{progress}%</b></div>
       <div className="anon-launch-track"><span style={{width:progress + "%"}}/></div>
       <div className="anon-launch-status"><i/>{progress === 100 ? "BAĞLANTI HAZIR" : "DELUX CORE / INITIALIZING"}</div>
       <div className="anon-launch-packets"><span/><span/><span/><span/><span/><span/><span/></div>
     </div>
-    <div className="anon-launch-bottom"><span>YOUR IDENTITY IS HIDDEN</span><b>DELUX <i>HACK TOOLS</i></b><span>{isVoice ? "REALTIME AUDIO" : "GLOBAL TEXT STREAM"}</span></div>
+    <div className="anon-launch-bottom"><span>{isCinema ? "PRIVATE WATCH ROOM" : "YOUR IDENTITY IS HIDDEN"}</span><b>DELUX <i>HACK TOOLS</i></b><span>{isVoice ? "REALTIME AUDIO" : isCinema ? "SYNC CINEMA" : "GLOBAL TEXT STREAM"}</span></div>
   </section>;
 }
 
