@@ -441,10 +441,23 @@ async def room_state(
         async with conn.transaction():
             room = await _room_by_code(conn, code, lock=True)
             await _require_member(conn, room["id"], user["id"])
-            await conn.execute("""
+            stale_members = await conn.fetch("""
                 DELETE FROM public.watch_party_members
                 WHERE room_id=$1 AND last_seen <= now() - interval '60 seconds'
+                RETURNING user_id::text AS user_id
             """, room["id"])
+            if stale_members:
+                pending = await conn.fetchrow("""
+                    SELECT id FROM public.watch_party_proposals
+                    WHERE room_id=$1 AND status='pending'
+                    ORDER BY created_at DESC LIMIT 1
+                """, room["id"])
+                if pending:
+                    await conn.execute(
+                        "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE id=$1",
+                        pending["id"],
+                    )
+                    await _emit(conn, room["id"], user["id"], "proposal_cancelled", {"reason": "member_timeout"})
             active_rows = await conn.fetch("""
                 SELECT user_id::text AS user_id,alias
                 FROM public.watch_party_members
