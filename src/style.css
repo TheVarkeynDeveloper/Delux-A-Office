@@ -7410,3 +7410,12 @@ html body .shell > aside.sidebar::-webkit-scrollbar-thumb:hover {
 
 .anon-mode-cinema{grid-column:1/-1;border-color:rgba(177,129,255,.38);background:linear-gradient(120deg,rgba(132,76,190,.15),rgba(12,13,17,.97) 58%,rgba(50,31,67,.28))}.anon-mode-cinema .anon-mode-icon{border-color:rgba(183,145,255,.48);background:rgba(126,75,183,.16);color:#c5a0ff;box-shadow:0 0 25px rgba(157,104,236,.18)}.anon-mode-cinema .anon-mode-kicker,.anon-mode-cinema>i{color:#c5a0ff}.anon-mode-cinema:after{background:radial-gradient(circle,rgba(168,119,255,.2),transparent 70%)}
 @media(max-width:700px){.anon-mode-cinema{grid-column:auto}}
+
+.anon-launch-cinema .anon-launch-ring{border-color:rgba(191,145,255,.42);box-shadow:0 0 26px rgba(155,99,226,.12)}
+.anon-launch-cinema .anon-launch-ring-two{border-color:rgba(166,255,107,.24)}
+.anon-launch-cinema .anon-launch-avatar{border-color:#a980d9;box-shadow:0 0 38px rgba(164,111,231,.3)}
+.anon-launch-cinema .anon-launch-orbit-dot{background:#c5a0ff;box-shadow:0 0 16px #c5a0ff}
+.anon-launch-cinema .anon-launch-kicker,.anon-launch-cinema .anon-launch-progress-head b{color:#c5a0ff}
+.anon-launch-cinema .anon-launch-track span{background:linear-gradient(90deg,#a6ff6b,#c5a0ff);box-shadow:0 0 14px #b58aff66}
+.anon-launch-cinema .anon-launch-status i{background:#c5a0ff;box-shadow:0 0 10px #c5a0ff}
+.anon-launch-cinema .anon-launch-bottom span:last-child{color:#c5a0ff}
