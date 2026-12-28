@@ -245,16 +245,10 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     setBusy(true);
     setError("");
     try {
-      const data = await request(apiBase, "/rooms", { method: "POST", body: JSON.stringify({ capacity }) });
-      try {
-        await request(apiBase, "/rooms/" + encodeURIComponent(data.code) + "/visibility", {
-          method: "PATCH", body: JSON.stringify({ visibility }),
-        });
-      } catch (visibilityError) {
-        await request(apiBase, "/rooms/leave", { method: "POST", body: JSON.stringify({ code: data.code }) }).catch(() => {});
-        throw visibilityError;
-      }
-      data.visibility = visibility;
+      const data = await request(apiBase, "/rooms", {
+        method: "POST",
+        body: JSON.stringify({ capacity, visibility }),
+      });
       await enterRoom(data);
       notify?.(visibility === "public" ? "Herkese açık sinema odası oluşturuldu." : "Gizli sinema odası oluşturuldu.");
     } catch (err) { setError(err.message); }
