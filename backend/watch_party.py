@@ -380,20 +380,30 @@ async def leave_room(body: RoomCodeBody, request: Request, user=Depends(current_
     async with db.acquire() as conn:
         async with conn.transaction():
             room = await _room_by_code(conn, body.code, lock=True)
+            await _require_member(conn, room["id"], user["id"])
             await conn.execute(
                 "DELETE FROM public.watch_party_members WHERE room_id=$1 AND user_id=$2",
                 room["id"], user["id"],
             )
+            # A pending proposal depended on this room's current membership set.
+            # Cancel it so a departed member cannot block or silently authorize a choice.
+            pending = await conn.fetchrow("""
+                SELECT id::text AS id FROM public.watch_party_proposals
+                WHERE room_id=$1 AND status='pending'
+                ORDER BY created_at DESC LIMIT 1
+            """, room["id"])
+            if pending:
+                await conn.execute(
+                    "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE id=$1",
+                    UUID(pending["id"]),
+                )
+                await _emit(conn, room["id"], user["id"], "proposal_cancelled", {"reason": "member_left"})
             remaining = await conn.fetchrow(
                 "SELECT user_id,alias FROM public.watch_party_members WHERE room_id=$1 ORDER BY joined_at LIMIT 1",
                 room["id"],
             )
             if not remaining:
-                await conn.execute("UPDATE public.watch_party_rooms SET closed_at=now() WHERE id=$1", room["id"])
-                await conn.execute(
-                    "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE room_id=$1 AND status='pending'",
-                    room["id"],
-                )
+                await conn.execute("UPDATE public.watch_party_rooms SET closed_at=now(),is_playing=false WHERE id=$1", room["id"])
             else:
                 if str(room["owner_user_id"]) == str(user["id"]):
                     await conn.execute(
