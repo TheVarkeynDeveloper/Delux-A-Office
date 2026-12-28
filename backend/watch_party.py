@@ -96,6 +96,11 @@ def evaluate_proposal_votes(electorate: set[str], votes: dict[str, str]) -> str:
     return "pending"
 
 
+def room_needs_reconciliation(stale_member_count: int, active_member_ids: list[str], owner_user_id: str) -> bool:
+    """Only lock the room row when stale seats or a missing host need reconciliation."""
+    return stale_member_count > 0 or str(owner_user_id) not in {str(member_id) for member_id in active_member_ids}
+
+
 class WatchPartyCreateBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     capacity: int = Field(default=8, ge=ROOM_CAPACITY_MIN, le=ROOM_CAPACITY_MAX)
@@ -440,31 +445,48 @@ async def room_state(
     db = _db()
     async with db.acquire() as conn:
         async with conn.transaction():
-            room = await _room_by_code(conn, code, lock=True)
+            # Normal polling is read-only and must not queue behind every other
+            # viewer. Acquire a row lock only when stale seats or a missing host
+            # actually require cleanup or host handoff.
+            room = await _room_by_code(conn, code)
             await _require_member(conn, room["id"], user["id"])
-            stale_members = await conn.fetch("""
-                DELETE FROM public.watch_party_members
+            stale_count = await conn.fetchval("""
+                SELECT count(*) FROM public.watch_party_members
                 WHERE room_id=$1 AND last_seen <= now() - interval '60 seconds'
-                RETURNING user_id::text AS user_id
             """, room["id"])
-            if stale_members:
-                pending = await conn.fetchrow("""
-                    SELECT id FROM public.watch_party_proposals
-                    WHERE room_id=$1 AND status='pending'
-                    ORDER BY created_at DESC LIMIT 1
-                """, room["id"])
-                if pending:
-                    await conn.execute(
-                        "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE id=$1",
-                        pending["id"],
-                    )
-                    await _emit(conn, room["id"], user["id"], "proposal_cancelled", {"reason": "member_timeout"})
             active_rows = await conn.fetch("""
                 SELECT user_id::text AS user_id,alias
                 FROM public.watch_party_members
-                WHERE room_id=$1
+                WHERE room_id=$1 AND last_seen > now() - interval '60 seconds'
                 ORDER BY joined_at
             """, room["id"])
+            active_ids = [row["user_id"] for row in active_rows]
+            if room_needs_reconciliation(stale_count or 0, active_ids, str(room["owner_user_id"])):
+                room = await _room_by_code(conn, code, lock=True)
+                await _require_member(conn, room["id"], user["id"])
+                stale_members = await conn.fetch("""
+                    DELETE FROM public.watch_party_members
+                    WHERE room_id=$1 AND last_seen <= now() - interval '60 seconds'
+                    RETURNING user_id::text AS user_id
+                """, room["id"])
+                if stale_members:
+                    pending = await conn.fetchrow("""
+                        SELECT id FROM public.watch_party_proposals
+                        WHERE room_id=$1 AND status='pending'
+                        ORDER BY created_at DESC LIMIT 1
+                    """, room["id"])
+                    if pending:
+                        await conn.execute(
+                            "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE id=$1",
+                            pending["id"],
+                        )
+                        await _emit(conn, room["id"], user["id"], "proposal_cancelled", {"reason": "member_timeout"})
+                active_rows = await conn.fetch("""
+                    SELECT user_id::text AS user_id,alias
+                    FROM public.watch_party_members
+                    WHERE room_id=$1 AND last_seen > now() - interval '60 seconds'
+                    ORDER BY joined_at
+                """, room["id"])
             active_ids = [row["user_id"] for row in active_rows]
             current_owner = str(room["owner_user_id"])
             next_owner, changed = choose_room_host(active_ids, current_owner)

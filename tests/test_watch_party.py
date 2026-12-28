@@ -126,6 +126,12 @@ class HostRecoveryTests(unittest.TestCase):
         from backend.watch_party import choose_room_host
         self.assertEqual(choose_room_host([], "stale-owner"), ("", True))
 
+    def test_room_state_only_needs_lock_when_stale_seats_or_missing_owner_exist(self):
+        from backend.watch_party import room_needs_reconciliation
+        self.assertFalse(room_needs_reconciliation(0, ["owner", "member"], "owner"))
+        self.assertTrue(room_needs_reconciliation(1, ["owner", "member"], "owner"))
+        self.assertTrue(room_needs_reconciliation(0, ["member"], "owner"))
+
 
 if __name__ == "__main__":
     unittest.main()
