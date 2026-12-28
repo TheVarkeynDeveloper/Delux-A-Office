@@ -489,7 +489,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     const video = videoRef.current;
     if (!video) return;
     if (action === "toggle") {
-      if (video.paused) video.play().catch(() => setError("Oynatma için ekrana dokun."));
+      if (video.paused) video.play().catch(() => setAutoplayBlocked(true));
       else video.pause();
     } else {
       video.currentTime = Math.max(0, video.currentTime + action);
@@ -518,7 +518,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     } else if (videoRef.current) {
       const video = videoRef.current;
       if (Math.abs(video.currentTime - target) > 2.8) video.currentTime = target;
-      if (nextPlayback.playing && video.paused) video.play().catch(() => setError("Oynatma için ekrana dokun."));
+      if (nextPlayback.playing && video.paused) video.play().catch(() => setAutoplayBlocked(true));
       if (!nextPlayback.playing && !video.paused) video.pause();
     }
     window.setTimeout(() => { suppressRef.current = false; }, 700);
@@ -684,7 +684,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
               <div className="wp-screen-topline"><span><i/> DELUX CINEMA DISPLAY</span><b>{source ? "NOW SHOWING" : "READY FOR YOUR FILM"}</b></div>
               <div className="wp-player-stage">
                 {source?.kind === "youtube" ? <div className="wp-yt-mount" key={source.video_id} ref={ytMountRef}/>
-                  : source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata"
+                  : source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline controls={!isHost} preload="metadata"
                     onLoadedMetadata={() => { setVideoReady(true); setPlayerError(null); if (playbackRef.current && !sessionRef.current?.isHost) applyRemotePlayback(playbackRef.current); }}
                     onError={() => { setVideoReady(false); setPlayerError({code:0,message:"Video dosyasına erişilemiyor veya tarayıcı bu biçimi desteklemiyor.",url:source.url}); }}
                     onPlay={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, true); }}
@@ -700,7 +700,12 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
                 </div>}
                 {autoplayBlocked && !playerError && <div className="wpv3-autoplay-notice">
                   <span>Tarayıcı otomatik oynatmayı durdurdu. Senkron izlemeyi başlatmak için dokun.</span>
-                  <button type="button" onClick={() => { setAutoplayBlocked(false); controlPlayback("toggle"); }}><Play size={14}/> İZLEMEYİ BAŞLAT</button>
+                  <button type="button" onClick={() => {
+                    setAutoplayBlocked(false);
+                    if (isHost) controlPlayback("toggle");
+                    else if (source?.kind === "youtube") ytPlayerRef.current?.playVideo();
+                    else videoRef.current?.play?.().catch(() => setAutoplayBlocked(true));
+                  }}><Play size={14}/> İZLEMEYİ BAŞLAT</button>
                 </div>}
               </div>
               <button type="button" className="wpv2-fullscreen" onClick={toggleFullscreen} title="Tam ekran"><Maximize2 size={16}/></button>
