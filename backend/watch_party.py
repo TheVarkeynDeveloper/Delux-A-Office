@@ -498,6 +498,7 @@ async def create_proposal(code: str, body: ProposalBody, request: Request, user=
         raise HTTPException(status_code=400, detail="Bu içeriği paylaşma/izleme iznine sahip olduğunu onaylamalısın.")
     try:
         source = normalize_media_source(body.url)
+        source["title"] = body.title.strip()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     db = _db()
