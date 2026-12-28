@@ -40,6 +40,7 @@ class VideoSearchNormalizationTests(unittest.TestCase):
         results = normalize_search_entries([
             {"id": "short", "title": "Invalid ID"},
             {"id": "aqz-KE-bpKQ", "title": "   "},
+            {"id": "àqz-KE-bpKQ", "title": "Unicode ID"},
             None,
             "not-an-entry",
         ])
