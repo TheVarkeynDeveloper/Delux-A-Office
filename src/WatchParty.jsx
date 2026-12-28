@@ -56,7 +56,7 @@ function ensureYouTubeAPI() {
   });
 }
 
-export default function WatchParty({ user, apiBase, notify }) {
+export default function WatchParty({ user, apiBase, notify, onExit }) {
   const [capacity, setCapacity] = useState(8);
   const [joinCode, setJoinCode] = useState("");
   const [session, setSession] = useState(null);
@@ -215,6 +215,7 @@ export default function WatchParty({ user, apiBase, notify }) {
     setChatMessages([]);
     cursorRef.current = 0;
     setBusy(false);
+    onExit?.();
   };
 
   useEffect(() => {
@@ -421,7 +422,7 @@ export default function WatchParty({ user, apiBase, notify }) {
   }, [source?.kind, source?.video_id]);
 
   useEffect(() => {
-    if (source?.kind === "direct" && roomState?.playback && !isHost) {
+    if (source && roomState?.playback && !isHost) {
       applyRemotePlayback(roomState.playback);
     }
   }, [roomState?.playback?.updated_at, source?.url, isHost]);
@@ -535,7 +536,7 @@ export default function WatchParty({ user, apiBase, notify }) {
             <div className="wp-floor"/>
             <div className="wp-seats">
               {members.slice(0, 12).map((member, index) => <div className={"wp-seat seat-" + (index % 6)} key={member.user_id}>
-                <span className="wp-seat-avatar"><i>{index === 0 ? "★" : "●"}</i></span>
+                <span className="wp-seat-avatar"><i>{String(member.user_id) === String(roomState?.room?.owner_user_id) ? "★" : "●"}</i></span>
                 <b>{member.alias || "Anonim"}</b>
                 {roomState?.playback?.is_host && index === 0 && <small>YÖNETİCİ</small>}
               </div>)}
@@ -546,7 +547,7 @@ export default function WatchParty({ user, apiBase, notify }) {
 
         <div className="wp-film-bar">
           <div><span className="wp-card-kicker">ŞU ANKİ GÖSTERİM</span><h3>{source ? (source.title || "Seçili film") : "Henüz film seçilmedi"}</h3><p>{source ? "Kaynağın sunduğu çözünürlükte oynatılır." : "Önce bir film seçme isteği gönder."}</p></div>
-          <div className="wp-quality"><Sparkles size={15}/><b>HD / 4K READY</b><small>Kaynağa bağlı</small></div>
+          <div className="wp-quality"><Sparkles size={15}/><b>HD / 4K DESTEĞİ</b><small>Kaynağa bağlı</small></div>
         </div>
         <div className="wp-playback-controls">
           <button onClick={() => controlPlayback(-10)} disabled={!isHost || !source} title="10 saniye geri">−10</button>
@@ -579,7 +580,7 @@ export default function WatchParty({ user, apiBase, notify }) {
         <div className="wp-side-card">
           <div className="wp-section-head"><div><span className="wp-card-kicker">CANLI KATILIM</span><h3>İzleyiciler</h3></div><b>{members.length}/{roomState?.room?.capacity || session.capacity}</b></div>
           <div className="wp-member-list">{members.map((member, index) => <div className="wp-member" key={member.user_id}>
-            <span className="wp-member-avatar">{index === 0 ? <Crown size={15}/> : <Users size={15}/>}</span><span><b>{member.alias}</b><small>{String(member.user_id) === String(roomState?.room?.owner_user_id) ? "ODA SAHİBİ" : "SEYİRCİ"}</small></span>
+            <span className="wp-member-avatar">{String(member.user_id) === String(roomState?.room?.owner_user_id) ? <Crown size={15}/> : <Users size={15}/>}</span><span><b>{member.alias}</b><small>{String(member.user_id) === String(roomState?.room?.owner_user_id) ? "ODA SAHİBİ" : "SEYİRCİ"}</small></span>
             {String(member.user_id) === String(roomState?.room?.owner_user_id) && <i/>}
           </div>)}</div>
           <div className="wp-room-audio">
