@@ -13,6 +13,10 @@ const PROVIDERS = [
   { name: "Pluto TV", url: "https://pluto.tv/", note: "Ücretsiz canlı kanallar ve isteğe bağlı içerikler.", kind: "external" },
   { name: "Plex", url: "https://www.plex.tv/watch-free/", note: "Ücretsiz reklam destekli film ve diziler.", kind: "external" },
   { name: "ARTE", url: "https://www.arte.tv/", note: "Ücretsiz film, belgesel ve kültür içerikleri.", kind: "external" },
+  { name: "Netflix", url: "https://www.netflix.com/", note: "Resmî yayın sitesi; abonelik ve gömme kısıtları geçerlidir.", kind: "external" },
+  { name: "Disney+", url: "https://www.disneyplus.com/", note: "Resmî yayın sitesi; abonelik ve gömme kısıtları geçerlidir.", kind: "external" },
+  { name: "Exxen", url: "https://www.exxen.com/", note: "Resmî yayın sitesi; abonelik ve gömme kısıtları geçerlidir.", kind: "external" },
+  { name: "Prime Video", url: "https://www.primevideo.com/", note: "Resmî yayın sitesi; abonelik ve gömme kısıtları geçerlidir.", kind: "external" },
 ];
 
 const API_ROOT = "/api/v1/watch-party";
@@ -525,8 +529,8 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
             <div className="wp-screen-frame">
               <div className="wp-screen-topline"><span><i/> DELUX CINEMA DISPLAY</span><b>{source ? "NOW SHOWING" : "READY FOR YOUR FILM"}</b></div>
               <div className="wp-player-stage">
-                {source?.kind === "youtube" ? <div className="wp-yt-mount" ref={ytMountRef}/> :
-                  source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata" onPlay={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, true); }} onPause={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, false); }} onSeeked={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, !videoRef.current?.paused); }} /> :
+                {source?.kind === "youtube" ? <div className="wp-yt-mount" key={source?.video_id} ref={ytMountRef}/> :
+                  source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata" onLoadedMetadata={() => { if (playbackRef.current && !sessionRef.current?.isHost) applyRemotePlayback(playbackRef.current); }} onPlay={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, true); }} onPause={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, false); }} onSeeked={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, !videoRef.current?.paused); }} /> :
                   <div className="wp-empty-screen"><Film size={38}/><b>BU AKŞAM NE İZLİYORUZ?</b><span>Film seçme isteği gönder ve arkadaşlarının onayını al.</span></div>}
                 {source && <div className="wp-player-overlay"><span>{videoReady ? "PLAYER READY" : "PLAYER CONNECTING"}</span><b>{source.quality_note || "Kaynak kalitesi"}</b></div>}
               </div>
