@@ -1,0 +1,89 @@
+/* Delux Watch Party v3 — stronger hierarchy, theatre-first layout, and one-touch audio controls */
+.wpv3-shell{position:relative;isolation:isolate;padding:clamp(8px,1.3vw,18px);border:1px solid #28233a;border-radius:22px;background:radial-gradient(ellipse at 18% 0%,#b37cff16,transparent 36%),radial-gradient(ellipse at 92% 30%,#ff8a4b10,transparent 28%),linear-gradient(155deg,#090a11,#080d0b 62%,#0c0b13);box-shadow:0 24px 90px #0008}
+.wpv3-shell:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(0deg,transparent 0 42px,#c5a1ff06 43px 44px),repeating-linear-gradient(90deg,transparent 0 42px,#c5a1ff05 43px 44px);mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.wpv3-lobby .wpv2-hero{min-height:255px;border:1px solid #54416e;border-radius:18px;background:radial-gradient(ellipse at 86% 22%,#a96cff38,transparent 29%),radial-gradient(ellipse at 55% 100%,#ff8b4b16,transparent 35%),linear-gradient(110deg,#0c1711,#181225 72%,#101018);box-shadow:inset 0 1px #ffffff10,0 22px 60px #0007}
+.wpv3-lobby .wpv2-hero h2{font-size:clamp(34px,5vw,55px);letter-spacing:-2.5px}
+.wpv3-lobby .wpv2-hero h2 em{color:#d0a6ff;text-shadow:0 0 32px #bc83ff88}
+.wpv3-lobby .wp-hero-art{transform:scale(1.1) rotate(-2deg)}
+.wpv3-lobby .wpv2-create-card,.wpv3-lobby .wpv2-join-card{border:1px solid #344a3b;border-radius:16px;background:linear-gradient(145deg,#121b17,#0a1110 65%,#13101c);box-shadow:inset 0 1px #ffffff08,0 14px 38px #0005}
+.wpv3-lobby .wpv2-create-card h3,.wpv3-lobby .wpv2-join-card h3{font-size:19px}
+.wpv3-lobby .wp-primary{min-height:46px;background:linear-gradient(110deg,#b7ff83,#edffb0);box-shadow:0 8px 22px #a6ff8c16}
+.wpv3-lobby .wpv2-public-rooms{border:1px solid #514064;border-radius:17px;background:radial-gradient(ellipse at 85% 0%,#b887ff1a,transparent 35%),linear-gradient(145deg,#11141a,#0a1110 75%,#15101b);box-shadow:0 16px 40px #0005}
+.wpv3-lobby .wpv2-room-card{border:1px solid #3a3d43;border-radius:12px;background:linear-gradient(145deg,#18201b,#0d1212 68%,#17111d);box-shadow:inset 0 1px #ffffff08}
+.wpv3-lobby .wpv2-room-card:hover{border-color:#b08be0;box-shadow:0 9px 28px #a675ed20}
+.wpv3-room-topbar{display:grid;grid-template-columns:auto auto minmax(330px,1fr) auto;align-items:center;gap:13px;padding:13px 15px;border:1px solid #51406a;border-radius:15px;background:radial-gradient(ellipse at 72% 0%,#ad7bff20,transparent 42%),linear-gradient(105deg,#15121d,#0d1712 72%,#10111a);box-shadow:inset 0 1px #ffffff0c,0 12px 30px #0005}
+.wpv3-room-topbar .wp-room-code{padding:0 12px;border-left:1px solid #42334f;border-right:1px solid #42334f}
+.wpv3-room-topbar .wp-live-count{justify-self:end;white-space:nowrap;padding:9px 11px;border:1px solid #334538;border-radius:9px;background:#101b14;color:#c8dfc9}
+.wpv3-audio-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
+.wpv3-audio-toolbar button{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border:1px solid #4c3b61;border-radius:9px;background:linear-gradient(145deg,#21192d,#14121c);color:#d1b5f5;font:900 8px 'DM Mono',monospace;letter-spacing:.25px;white-space:nowrap;cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+.wpv3-audio-toolbar button:hover:not(:disabled){transform:translateY(-1px);border-color:#bd9af0;background:#2a2037}
+.wpv3-audio-toolbar button:disabled{opacity:.42;cursor:not-allowed}
+.wpv3-audio-toolbar .wpv3-audio-join{border-color:#8a79b3;background:linear-gradient(110deg,#473267,#241c34);color:#f1e8ff;box-shadow:0 0 20px #a978ec1b}
+.wpv3-audio-toolbar .wpv3-audio-join.is-connected{border-color:#7aaf64;background:linear-gradient(110deg,#28472b,#17251a);color:#d1ffc1;box-shadow:0 0 18px #9df27f1b}
+.wpv3-audio-toolbar .wpv3-audio-control.is-muted{border-color:#8d6239;background:#2b1c13;color:#ffcc9a}
+.wpv3-audio-toolbar .wpv3-audio-control.is-live{border-color:#7daf69;background:#172d1a;color:#c8ffb5}
+.wpv3-theater-wrap{padding:8px 8px 18px;border:1px solid #624b7c;border-radius:19px;background:radial-gradient(ellipse at 50% 5%,#ba83f42c,transparent 52%),linear-gradient(145deg,#1b1324,#090c11 76%);box-shadow:inset 0 1px #ffffff12,0 19px 45px #0006}
+.wpv3-theater-wrap .wp-theater-scene{height:555px;background:radial-gradient(ellipse at 50% 12%,#b482ee27,transparent 48%),linear-gradient(180deg,#1a1222,#101018 72%,#1a1222)}
+.wpv3-theater-wrap .wp-screen-frame{top:25px;left:8%;right:8%;height:330px;padding:11px;border-color:#d0a7ff9c;border-radius:13px;background:linear-gradient(145deg,#3a2952,#100d17);box-shadow:0 0 48px #b87aff55,0 24px 70px #000b}
+.wpv3-theater-wrap .wp-screen-topline{height:22px;font-size:8px;color:#c2afd8}
+.wpv3-theater-wrap .wp-player-stage{height:calc(100% - 22px);border-color:#c8a8e955;background:#020307}
+.wpv3-theater-wrap .wp-player-stage video,.wpv3-theater-wrap .wp-player-stage iframe,.wpv3-theater-wrap .wp-yt-mount{width:100%;height:100%;object-fit:contain}
+.wpv3-theater-wrap .wp-yt-mount iframe{width:100%;height:100%;border:0}
+.wpv3-theater-wrap .wp-stage-steps{top:376px;height:40px;border-color:#c4a1e86b;background:linear-gradient(180deg,#593c7044,#130e19)}
+.wpv3-theater-wrap .wp-seats{bottom:36px;left:7%;right:7%;gap:10px}
+.wpv3-theater-wrap .wp-seat{border-color:#a184bf80;background:linear-gradient(160deg,#5b3b72,#191321 80%)}
+.wpv3-theater-wrap .wp-seat:before{border-color:#c0a0e680;background:linear-gradient(160deg,#80549b,#281b35)}
+.wpv3-theater-wrap .wp-theater-label{color:#b69ec8}
+.wpv3-player-error,.wpv3-autoplay-notice{position:absolute;z-index:12;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:25px;background:radial-gradient(ellipse at 50% 40%,#2e1d3b,#08090c 72%);color:#eee3fb;text-align:center}
+.wpv3-player-error-icon{width:48px;height:48px;display:grid;place-items:center;border:1px solid #aa82d2;border-radius:15px;background:#271a33;color:#dab9ff;box-shadow:0 0 24px #b47dfb32}
+.wpv3-player-error>b{font-size:11px;letter-spacing:.8px}
+.wpv3-player-error>span,.wpv3-autoplay-notice>span{max-width:400px;color:#bcb0c7;font-size:10px;line-height:1.6}
+.wpv3-player-error>a{display:flex;align-items:center;gap:7px;padding:10px 13px;border:1px solid #a27ac6;border-radius:8px;background:#271a34;color:#e8d7ff;font:900 8px 'DM Mono',monospace;text-decoration:none}
+.wpv3-autoplay-notice{inset:auto 10px 10px;min-height:88px;justify-content:center;border:1px solid #6e583b;border-radius:12px;background:#1c170fea;backdrop-filter:blur(14px)}
+.wpv3-autoplay-notice>button{display:flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #99c777;border-radius:8px;background:#294122;color:#e4ffd4;font:900 9px 'DM Mono',monospace}
+.wpv3-audio-status{gap:8px}
+.wpv3-audio-status>span{display:flex;align-items:center;gap:7px;color:#a28ab9;font:900 8px 'DM Mono',monospace}
+.wpv3-audio-status>span i{width:7px;height:7px;border-radius:50%;background:#8a7895}
+.wpv3-audio-status>span.is-live{color:#baff9d}
+.wpv3-audio-status>span.is-live i{background:#a6ff8c;box-shadow:0 0 9px #a6ff8c}
+.wpv3-audio-status small{display:flex;align-items:center;gap:6px;color:#89968b;font-size:8px}
+.wpv3-film-bar{border:1px solid #5e496f!important;border-radius:13px!important;background:linear-gradient(105deg,#1c1725,#0e1711)!important}
+.wpv3-film-bar h3{font-size:16px!important}
+.wpv3-video-picker{border:1px solid #4e3e61!important;border-radius:15px!important;background:linear-gradient(145deg,#15121c,#0d1510)!important;box-shadow:0 14px 32px #0005}
+.wpv3-video-picker .wp-primary{min-height:45px;font-size:9px;letter-spacing:.9px;box-shadow:0 8px 24px #a6ff8c20}
+.wpv3-room-sidebar .wp-side-card{border-color:#3b3448;background:linear-gradient(145deg,#17131f,#0c1310)}
+.wpv3-room-sidebar .wp-chat-card{border-color:#425044}
+.wpv3-shell .wp-error,.wpv3-shell .wp-audio-warning{position:relative;z-index:15}
+@media(max-width:1200px){
+  .wpv3-room-topbar{grid-template-columns:auto auto minmax(280px,1fr);gap:9px}
+  .wpv3-room-topbar .wp-live-count{grid-column:3;grid-row:1;justify-self:end}
+  .wpv3-audio-toolbar{grid-column:1/-1;grid-row:2;justify-content:flex-end}
+}
+@media(max-width:760px){
+  .wpv3-shell{padding:7px;border-radius:15px}
+  .wpv3-room-topbar{grid-template-columns:1fr auto;padding:10px;gap:9px}
+  .wpv3-room-topbar .wp-back{grid-column:1;grid-row:1}
+  .wpv3-room-topbar .wp-live-count{grid-column:2;grid-row:1}
+  .wpv3-room-topbar .wp-room-code{grid-column:1/-1;grid-row:2;order:initial;width:auto;justify-content:center;padding:8px 0;border-left:0;border-right:0;border-top:1px solid #42334f;border-bottom:1px solid #42334f}
+  .wpv3-audio-toolbar{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:1.25fr 1fr 1fr;width:100%}
+  .wpv3-audio-toolbar button{min-width:0;min-height:42px;gap:5px;padding:0 6px;font-size:7px;white-space:normal}
+  .wpv3-audio-toolbar button span{line-height:1.25;text-align:center}
+  .wpv3-theater-wrap .wp-theater-scene{height:475px}
+  .wpv3-theater-wrap .wp-screen-frame{top:20px;left:4%;right:4%;height:auto;aspect-ratio:16/9;padding:7px}
+  .wpv3-theater-wrap .wp-screen-topline{font-size:6px}
+  .wpv3-theater-wrap .wp-stage-steps{top:58%}
+  .wpv3-theater-wrap .wp-seats{left:4%;right:4%;bottom:35px;gap:5px}
+  .wpv3-theater-wrap .wp-seat{padding:7px 2px 5px}
+  .wpv3-theater-wrap .wp-seat>b{font-size:6px}
+  .wpv3-theater-wrap .wp-theater-label{font-size:6px}
+}
+@media(max-width:430px){
+  .wpv3-audio-toolbar{grid-template-columns:1fr 1fr}
+  .wpv3-audio-toolbar .wpv3-audio-join{grid-column:1/-1}
+  .wpv3-audio-toolbar button{min-height:38px;font-size:7px}
+  .wpv3-theater-wrap .wp-theater-scene{height:410px}
+  .wpv3-theater-wrap .wp-seats{grid-template-columns:repeat(4,minmax(0,1fr));bottom:33px}
+  .wpv3-theater-wrap .wp-seat:nth-child(n+9){display:none}
+  .wpv3-theater-wrap .wp-stage-steps{top:57%}
+}
+@media(prefers-reduced-motion:reduce){.wpv3-audio-toolbar button{transition:none}.wpv3-audio-toolbar button:hover{transform:none}}
