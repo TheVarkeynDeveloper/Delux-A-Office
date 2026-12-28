@@ -311,7 +311,7 @@ async def create_room(body: WatchPartyCreateBody, request: Request, user=Depends
         await db.execute("""
             INSERT INTO public.watch_party_rooms(id,room_code,room_name,owner_user_id,capacity,visibility)
             VALUES($1,$2,$3,$4,$5,$6)
-        """, room_id, code, room_name, user["id"], body.capacity, body.visibility
+        """, room_id, code, room_name, user["id"], body.capacity, body.visibility)
         await db.execute("""
             INSERT INTO public.watch_party_members(room_id,user_id,identity,alias)
             VALUES($1,$2,$3,$4)
