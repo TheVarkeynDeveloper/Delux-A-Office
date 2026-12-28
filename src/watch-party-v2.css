@@ -56,13 +56,10 @@
 .wpv2-screen-frame:focus-within{outline:1px solid #c69aff}
 .wpv2-fullscreen{position:absolute;z-index:8;right:16px;top:34px;width:28px;height:25px;display:grid;place-items:center;border:1px solid #705689;border-radius:5px;background:#110d18d9;color:#e2caff;cursor:pointer}
 .wpv2-fullscreen:hover{border-color:#c39bff;background:#251834}
-.wp-player-stage:fullscreen,.wp-player-stage:-webkit-full-screen{width:100vw;height:100vh;border:0;border-radius:0;background:#000}
-.wp-player-stage:fullscreen video,.wp-player-stage:fullscreen iframe,.wp-player-stage:fullscreen .wp-yt-mount{width:100%;height:100%;object-fit:contain}
-.wp-theater-wrap:fullscreen{width:100vw;height:100vh;padding:0;border:0;border-radius:0;background:#000}
-.wp-theater-wrap:fullscreen .wp-theater-scene{height:100vh;transform:none}
-.wp-theater-wrap:fullscreen .wp-screen-frame{top:4vh;left:4vw;right:4vw;height:88vh;transform:none;padding:10px}
-.wp-theater-wrap:fullscreen .wp-player-stage{height:calc(100% - 19px)}
-.wp-theater-wrap:fullscreen .wp-seats,.wp-theater-wrap:fullscreen .wp-theater-label,.wp-theater-wrap:fullscreen .wp-floor,.wp-theater-wrap:fullscreen .wp-wall,.wp-theater-wrap:fullscreen .wp-back-wall,.wp-theater-wrap:fullscreen .wp-stage-steps,.wp-theater-wrap:fullscreen .wp-side-light{display:none}
+.wp-screen-frame:fullscreen,.wp-screen-frame:-webkit-full-screen{position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;top:0;left:0;right:0;padding:12px;border:0;border-radius:0;background:#000;transform:none;box-shadow:none}
+.wp-screen-frame:fullscreen .wp-player-stage,.wp-screen-frame:-webkit-full-screen .wp-player-stage{height:calc(100% - 19px);border:0;border-radius:0}
+.wp-screen-frame:fullscreen video,.wp-screen-frame:fullscreen iframe,.wp-screen-frame:fullscreen .wp-yt-mount{width:100%;height:100%;object-fit:contain}
+.wp-screen-frame:fullscreen .wpv2-fullscreen{position:fixed;top:12px;right:14px;width:32px;height:30px;z-index:100000}
 .wpv2-film-bar{border-color:#4b3b60;background:linear-gradient(110deg,#15111c,#0c120e)}
 .wpv2-film-bar .wp-card-kicker{color:#bc9be9}
 .wpv2-film-bar .wp-quality{color:#c5a0ff}
