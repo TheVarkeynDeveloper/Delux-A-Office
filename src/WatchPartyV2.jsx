@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowUpRight, Check, CheckCircle2, Clapperboard, Clock3, Copy, Crown,
   Film, Globe2, Headphones, Link2, LockKeyhole, Maximize2, MessageCircle, Mic,
-  MicOff, Pause, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Users, Volume2, VolumeX, X
+  MicOff, Pause, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Users, Volume2, VolumeX, X, XCircle
 } from "lucide-react";
 import "./watch-party.css";
 import "./watch-party-v2.css";
@@ -351,6 +351,29 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     onExit?.();
   };
 
+  const closeRoom = async () => {
+    const active = sessionRef.current;
+    if (!active || !isHost || busy) return;
+    const confirmed = window.confirm("Bu sinema odasını kalıcı olarak kapatmak istiyor musun? Tüm üyeler odadan çıkarılacak ve yeni katılım engellenecek.");
+    if (!confirmed) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request(apiBase, "/rooms/close", {
+        method: "POST", body: JSON.stringify({ code: active.code }),
+      });
+      await disconnectLiveKit();
+      setSession(null);
+      setRoomState(null);
+      setChatMessages([]);
+      cursorRef.current = 0;
+      notify?.(result.voice_room_closed ? "Sinema odası ve ses salonu kapatıldı." : "Sinema odası kapatıldı. Ses sunucusu geçici olarak yanıt vermedi.");
+      onExit?.();
+    } catch (err) {
+      setError(err.message);
+    } finally { setBusy(false); }
+  };
+
   useEffect(() => {
     if (!session?.code) return undefined;
     let alive = true;
@@ -371,7 +394,17 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
           if (event.type === "proposal_approved") notify?.("Film seçimi herkes tarafından onaylandı.");
           if (event.type === "proposal_rejected") notify?.("Film seçme isteği reddedildi.");
         }
-      } catch (err) { if (alive) setError(err.message); }
+      } catch (err) {
+        if (!alive) return;
+        if (/kapatıldı|bulunamadı/i.test(err.message || "")) {
+          await disconnectLiveKit();
+          setSession(null);
+          setRoomState(null);
+          setChatMessages([]);
+          notify?.("Bu sinema odası kapatıldı veya artık erişilebilir değil.");
+          onExit?.();
+        } else setError(err.message);
+      }
     };
     const heartbeat = () => request(apiBase, "/rooms/heartbeat", {
       method: "POST", body: JSON.stringify({ code: session.code }),
@@ -661,6 +694,9 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
   return <section className="wp-shell wp-in-room wpv2-shell wpv3-shell">
     <div className="wp-room-topbar wpv2-room-topbar wpv3-room-topbar">
       <button className="wp-back" onClick={leaveRoom} disabled={busy}><ArrowLeft size={15}/> LOBİYE DÖN</button>
+      {isHost && <button type="button" className="wpv6-close-room" onClick={closeRoom} disabled={busy} title="Bu salonu herkes için kalıcı olarak kapat">
+        {busy ? <RefreshCw size={14} className="wp-spin"/> : <XCircle size={15}/>} ODAYI KAPAT
+      </button>}
       <div className="wp-room-code"><span><i/> SİNEMA ODASI</span><b>{session.code}</b><button onClick={copyCode}><Copy size={13}/> {copyLabel}</button></div>
       <div className="wpv3-audio-toolbar" aria-label="Sesli sohbet kontrolleri">
         <button type="button" className={"wpv3-audio-join " + (liveConnected ? "is-connected" : "")}
