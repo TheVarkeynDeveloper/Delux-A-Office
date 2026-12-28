@@ -397,7 +397,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     const timer = window.setTimeout(async () => {
       setSearchBusy(true);
       try {
-        const data = await request(apiBase, "/videos/search?q=" + encodeURIComponent(searchTerm.trim()) + "&limit=8");
+        const data = await request(apiBase, "/videos/search?q=" + encodeURIComponent(searchTerm.trim()) + "&limit=8", { timeoutMs: 22000 });
         if (alive) setSearchResults(data.results || []);
       } catch (err) {
         if (alive) setError(err.message);
@@ -679,7 +679,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
           <span>{micOn ? "MİKROFON AÇIK" : "MİKROFON KAPALI"}</span>
         </button>
       </div>
-      <div className="wp-live-count"><Users size={15}/>{members.length}/{roomState?.room?.capacity || session.capacity}</div>
+      <div className="wp-live-count" title="Sunucudan düzenli güncellenen aktif oda üyesi sayısı"><i className="wpv5-live-dot"/> <Users size={15}/><b>{members.length}</b>/{roomState?.room?.capacity || session.capacity}<small>CANLI</small></div>
     </div>
 
     <div className="wp-room-layout wpv2-room-layout">
