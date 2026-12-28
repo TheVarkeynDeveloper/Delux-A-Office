@@ -17,6 +17,7 @@ const ProxyOperations = React.lazy(() => import("./ProxyOperations.jsx"));
 const InstaTrace = React.lazy(() => import("./InstaTrace.jsx"));
 const TextureStudio = React.lazy(() => import("./TextureStudio.jsx"));
 const LogoLab = React.lazy(() => import("./LogoLab.jsx"));
+const WatchParty = React.lazy(() => import("./WatchParty.jsx"));
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://deluxhacktools-api.onrender.com").replace(/\/+$/, "");
 const STORAGE = {
@@ -695,9 +696,11 @@ function AnonymousChatHub({ user, notify }) {
     {mode === "choose" ? <div className="anon-mode-grid">
       <button className="anon-mode-card anon-mode-text" onClick={()=>openMode("text")}><span className="anon-mode-icon"><MessageSquareText size={30}/></span><span className="anon-mode-kicker">GLOBAL TEXT NETWORK</span><b>ANONİM MESAJ SOHBETİ</b><small>Canlı ortak mesaj akışına katıl. Mesaj kuralları ve gönderim aralığı korunur.</small><i>SOHBETE GİR <ArrowUpRight size={16}/></i></button>
       <button className="anon-mode-card anon-mode-voice" onClick={()=>openMode("voice")}><span className="anon-mode-icon"><Volume2 size={30}/></span><span className="anon-mode-kicker">LIVE AUDIO ROOMS</span><b>ANONİM SESLİ SOHBET</b><small>2, 3 veya 4 kişilik ses odası seç. Mikrofon izni yalnızca katılınca istenir.</small><i>SESLİ ODALARI AÇ <ArrowUpRight size={16}/></i></button>
-    </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":"DELUX TEXT NETWORK"}</span></div>}
+      <button className="anon-mode-card anon-mode-cinema" onClick={()=>openMode("cinema")}><span className="anon-mode-icon"><Film size={30}/></span><span className="anon-mode-kicker">DELUX COMMUNITY CINEMA</span><b>DELUX WATCH PARTY</b><small>Davet kodlu sinema odası kur. Film seçme isteği gönder, birlikte onaylayın, senkron izle ve 3D salonda buluş.</small><i>SİNEMAYA GİR <ArrowUpRight size={16}/></i></button>
+    </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":mode==="cinema"?"DELUX WATCH PARTY":"DELUX TEXT NETWORK"}</span></div>}
     {mode === "text" && <AnonymousChatPage user={user} notify={notify}/>}
     {mode === "voice" && <AnonymousVoicePage user={user}/>}
+    {mode === "cinema" && <React.Suspense fallback={<SectionLoading page="anonymous-chat" selected="DELUX WATCH PARTY"/>}><WatchParty user={user} apiBase={API_BASE} notify={notify}/></React.Suspense>}
   </section>;
 }
 
