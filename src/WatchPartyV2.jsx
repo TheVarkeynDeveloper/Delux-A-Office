@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, ArrowUpRight, Check, CheckCircle2, Clapperboard, Clock3, Copy, Crown,
   Film, Globe2, Headphones, Link2, LockKeyhole, Maximize2, MessageCircle, Mic,
-  MicOff, Pause, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Users, Volume2, X
+  MicOff, Pause, Play, RefreshCw, Search, Send, ShieldCheck, Sparkles, Users, Volume2, VolumeX, X
 } from "lucide-react";
 import "./watch-party.css";
 import "./watch-party-v2.css";
@@ -138,6 +138,10 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
   const [audioError, setAudioError] = useState("");
   const [micOn, setMicOn] = useState(false);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [headphonesMuted, setHeadphonesMuted] = useState(false);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [playerError, setPlayerError] = useState(null);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [chatDraft, setChatDraft] = useState("");
   const [chatMessages, setChatMessages] = useState([]);
   const [copyLabel, setCopyLabel] = useState("KODU KOPYALA");
@@ -154,6 +158,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
   const liveKitRoomRef = useRef(null);
   const audioMountRef = useRef(null);
   const audioElementsRef = useRef(new Set());
+  const headphonesMutedRef = useRef(false);
   const videoRef = useRef(null);
   const ytMountRef = useRef(null);
   const ytPlayerRef = useRef(null);
@@ -172,6 +177,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
 
   useEffect(() => { sessionRef.current = session; }, [session]);
   useEffect(() => { playbackRef.current = playback; }, [playback]);
+  useEffect(() => { headphonesMutedRef.current = headphonesMuted; }, [headphonesMuted]);
 
   const refreshRooms = async () => {
     setRoomsBusy(true);
@@ -203,18 +209,28 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     audioElementsRef.current.clear();
     setMicOn(false);
     setLiveConnected(false);
+    setHeadphonesMuted(false);
+    audioElementsRef.current.clear();
   };
 
   const attachLiveKit = async data => {
+    if (liveKitRoomRef.current) return true;
+    let room;
     try {
       const { Room, RoomEvent } = await import("livekit-client");
-      const room = new Room({ adaptiveStream: true, dynacast: true });
+      room = new Room({ adaptiveStream: true, dynacast: true });
       room.on(RoomEvent.TrackSubscribed, track => {
         const element = track.attach();
         element.autoplay = true;
         element.playsInline = true;
+        element.muted = headphonesMutedRef.current;
+        element.setAttribute("aria-label", "Sinema sesli sohbeti");
         audioMountRef.current?.appendChild(element);
         audioElementsRef.current.add(element);
+        const playAttempt = element.play?.();
+        if (playAttempt?.catch) {
+          playAttempt.catch(() => setAudioError("Tarayıcı gelen sesi durdurdu. Kulaklık sesini açıp tekrar dene."));
+        }
       });
       room.on(RoomEvent.TrackUnsubscribed, track => {
         track.detach().forEach(element => {
@@ -222,11 +238,22 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
           element.remove();
         });
       });
+      room.on(RoomEvent.Disconnected, () => {
+        if (liveKitRoomRef.current === room) {
+          liveKitRoomRef.current = null;
+          setLiveConnected(false);
+          setMicOn(false);
+        }
+      });
       await room.connect(data.url, data.token);
       liveKitRoomRef.current = room;
+      setAudioError("");
       setLiveConnected(true);
+      return true;
     } catch (err) {
-      setAudioError("Film senkronu açık; sesli oda bağlantısı kurulamadı: " + (err?.message || "LiveKit bağlantısı"));
+      try { await room?.disconnect(); } catch {}
+      setAudioError("Sesli sohbet bağlantısı kurulamadı: " + (err?.message || "LiveKit bağlantısı"));
+      return false;
     }
   };
 
@@ -238,7 +265,33 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     setSession({ ...data, isHost: !!data.is_host });
     setError("");
     setAudioError("");
-    await attachLiveKit(data);
+    setMicOn(false);
+    setLiveConnected(false);
+    setHeadphonesMuted(false);
+    setPlayerError(null);
+    setAutoplayBlocked(false);
+  };
+
+  const joinVoiceChat = async () => {
+    if (!session || liveConnected || audioBusy) return;
+    setAudioBusy(true);
+    setAudioError("");
+    try { await attachLiveKit(session); }
+    finally { setAudioBusy(false); }
+  };
+
+  const leaveVoiceChat = async () => {
+    setAudioBusy(true);
+    await disconnectLiveKit();
+    setAudioBusy(false);
+    setAudioError("");
+  };
+
+  const toggleHeadphones = () => {
+    const next = !headphonesMutedRef.current;
+    headphonesMutedRef.current = next;
+    audioElementsRef.current.forEach(element => { element.muted = next; });
+    setHeadphonesMuted(next);
   };
 
   const createRoom = async () => {
@@ -471,6 +524,8 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
   };
 
   useEffect(() => {
+    setPlayerError(null);
+    setAutoplayBlocked(false);
     if (!source || source.kind !== "youtube" || !ytMountRef.current) {
       setVideoReady(!!source && source.kind === "direct");
       return undefined;
@@ -482,13 +537,24 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
       if (disposed || !ytMountRef.current) return;
       player = new YT.Player(ytMountRef.current, {
         width: "100%", height: "100%", videoId: source.video_id,
-        playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: window.location.origin },
+        playerVars: {
+          autoplay: 0, controls: 1, disablekb: 0, playsinline: 1, rel: 0,
+          enablejsapi: 1, origin: window.location.origin, widget_referrer: window.location.href,
+        },
         events: {
           onReady: () => {
             if (disposed) return;
             ytPlayerRef.current = player;
+            const iframe = player.getIframe?.();
+            if (iframe) {
+              iframe.setAttribute("referrerpolicy", "strict-origin");
+              iframe.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+              iframe.setAttribute("allowfullscreen", "");
+              iframe.setAttribute("title", source.title || "Delux Watch Party video oynatıcısı");
+            }
             setVideoReady(true);
-            if (playbackRef.current) applyRemotePlayback(playbackRef.current);
+            setPlayerError(null);
+            if (playbackRef.current && !playbackRef.current.is_host) applyRemotePlayback(playbackRef.current);
           },
           onStateChange: event => {
             if (!sessionRef.current || !sessionRef.current.isHost || suppressRef.current) return;
@@ -497,7 +563,24 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
               setPlayback(player.getCurrentTime?.() || 0, playing);
             }
           },
-          onError: () => setError("Bu video gömülü oynatmaya kapalı olabilir. Başka bir sonuç seç."),
+          onAutoplayBlocked: () => setAutoplayBlocked(true),
+          onError: event => {
+            const code = Number(event?.data);
+            const messages = {
+              2: "YouTube bu video kimliğini tanımadı. Başka bir sonuç seç.",
+              5: "YouTube bu videoyu HTML5 oynatıcıda açamadı.",
+              100: "Video kaldırılmış, gizli veya erişime kapatılmış.",
+              101: "Video sahibi başka sitelerde gömülü oynatmaya izin vermiyor.",
+              150: "Video sahibi başka sitelerde gömülü oynatmaya izin vermiyor.",
+              153: "YouTube oynatıcı site kimliğini alamadı. Sayfayı yenileyip tekrar dene.",
+            };
+            setVideoReady(false);
+            setPlayerError({
+              code,
+              message: messages[code] || "YouTube bu videoyu şu anda oynatamıyor.",
+              url: "https://www.youtube.com/watch?v=" + encodeURIComponent(source.video_id || ""),
+            });
+          },
         },
       });
     }).catch(err => setError(err.message));
@@ -531,11 +614,15 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
 
   const toggleMic = async () => {
     const room = liveKitRoomRef.current;
-    if (!room) { setAudioError("Ses bağlantısı hazır değil."); return; }
+    if (!room || !liveConnected) { setAudioError("Önce sesli sohbete katıl."); return; }
+    const next = !micOn;
     try {
-      await room.localParticipant.setMicrophoneEnabled(!micOn);
-      setMicOn(!micOn);
-    } catch (err) { setAudioError("Mikrofon açılamadı: " + (err?.message || "Tarayıcı izni gerekli.")); }
+      await room.localParticipant.setMicrophoneEnabled(next);
+      setMicOn(next);
+      setAudioError("");
+    } catch (err) {
+      setAudioError("Mikrofon açılamadı: " + (err?.message || "Tarayıcı mikrofon izni gerekli."));
+    }
   };
 
   const copyCode = async () => {
@@ -563,16 +650,33 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
     joinRoom={joinRoom} busy={busy} error={error}
   />;
 
-  return <section className="wp-shell wp-in-room wpv2-shell">
-    <div className="wp-room-topbar wpv2-room-topbar">
+  return <section className="wp-shell wp-in-room wpv2-shell wpv3-shell">
+    <div className="wp-room-topbar wpv2-room-topbar wpv3-room-topbar">
       <button className="wp-back" onClick={leaveRoom} disabled={busy}><ArrowLeft size={15}/> LOBİYE DÖN</button>
       <div className="wp-room-code"><span><i/> SİNEMA ODASI</span><b>{session.code}</b><button onClick={copyCode}><Copy size={13}/> {copyLabel}</button></div>
+      <div className="wpv3-audio-toolbar" aria-label="Sesli sohbet kontrolleri">
+        <button type="button" className={"wpv3-audio-join " + (liveConnected ? "is-connected" : "")}
+          onClick={liveConnected ? leaveVoiceChat : joinVoiceChat} disabled={audioBusy}>
+          {audioBusy ? <RefreshCw size={15} className="wp-spin"/> : <Headphones size={15}/>}
+          <span>{audioBusy ? "BAĞLANIYOR" : liveConnected ? "SESLİ SOHBETTEN AYRIL" : "SESLİ SOHBETE KATIL"}</span>
+        </button>
+        <button type="button" className={"wpv3-audio-control " + (headphonesMuted ? "is-muted" : "")}
+          onClick={toggleHeadphones} disabled={!liveConnected} title={headphonesMuted ? "Kulaklık sesini aç" : "Gelen sesi kapat"}>
+          {headphonesMuted ? <VolumeX size={16}/> : <Volume2 size={16}/>}
+          <span>{headphonesMuted ? "KULAKLIK KAPALI" : "SES AÇIK"}</span>
+        </button>
+        <button type="button" className={"wpv3-audio-control " + (micOn ? "is-live" : "")}
+          onClick={toggleMic} disabled={!liveConnected} title={micOn ? "Mikrofonu kapat" : "Mikrofonu aç"}>
+          {micOn ? <Mic size={16}/> : <MicOff size={16}/>}
+          <span>{micOn ? "MİKROFON AÇIK" : "MİKROFON KAPALI"}</span>
+        </button>
+      </div>
       <div className="wp-live-count"><Users size={15}/>{members.length}/{roomState?.room?.capacity || session.capacity}</div>
     </div>
 
     <div className="wp-room-layout wpv2-room-layout">
       <main className="wp-room-main">
-        <div className="wp-theater-wrap wpv2-theater-wrap">
+        <div className="wp-theater-wrap wpv2-theater-wrap wpv3-theater-wrap">
           <div className="wp-theater-scene">
             <div className="wp-wall wp-wall-left"/><div className="wp-wall wp-wall-right"/><div className="wp-back-wall"/>
             <div className="wp-screen-frame wpv2-screen-frame" ref={screenRef}>
@@ -580,12 +684,23 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
               <div className="wp-player-stage">
                 {source?.kind === "youtube" ? <div className="wp-yt-mount" key={source.video_id} ref={ytMountRef}/>
                   : source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata"
-                    onLoadedMetadata={() => { if (playbackRef.current && !sessionRef.current?.isHost) applyRemotePlayback(playbackRef.current); }}
+                    onLoadedMetadata={() => { setVideoReady(true); setPlayerError(null); if (playbackRef.current && !sessionRef.current?.isHost) applyRemotePlayback(playbackRef.current); }}
+                    onError={() => { setVideoReady(false); setPlayerError({code:0,message:"Video dosyasına erişilemiyor veya tarayıcı bu biçimi desteklemiyor.",url:source.url}); }}
                     onPlay={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, true); }}
                     onPause={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, false); }}
                     onSeeked={() => { if (!suppressRef.current && sessionRef.current?.isHost) setPlayback(videoRef.current?.currentTime || 0, !videoRef.current?.paused); }}/>
                   : <div className="wp-empty-screen"><Film size={38}/><b>BU AKŞAM NE İZLİYORUZ?</b><span>Video araması yap veya bir bağlantı ekle.</span></div>}
                 {source && <div className="wp-player-overlay"><span>{videoReady ? "PLAYER READY" : "PLAYER CONNECTING"}</span><b>{source.quality_note || "Kaynak kalitesi"}</b></div>}
+                {playerError && <div className="wpv3-player-error" role="alert">
+                  <div className="wpv3-player-error-icon"><Film size={23}/></div>
+                  <b>BU VİDEO GÖMÜLÜ OLARAK AÇILAMADI</b>
+                  <span>{playerError.message}</span>
+                  {playerError.url && <a href={playerError.url} target="_blank" rel="noopener noreferrer">VİDEOYU RESMÎ SAYFASINDA AÇ <ArrowUpRight size={14}/></a>}
+                </div>}
+                {autoplayBlocked && !playerError && <div className="wpv3-autoplay-notice">
+                  <span>Tarayıcı otomatik oynatmayı durdurdu. Senkron izlemeyi başlatmak için dokun.</span>
+                  <button type="button" onClick={() => { setAutoplayBlocked(false); controlPlayback("toggle"); }}><Play size={14}/> İZLEMEYİ BAŞLAT</button>
+                </div>}
               </div>
               <button type="button" className="wpv2-fullscreen" onClick={toggleFullscreen} title="Tam ekran"><Maximize2 size={16}/></button>
             </div>
@@ -612,7 +727,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
           {isHost && <small><Crown size={13}/> HOST</small>}
         </div>
 
-        <section className="wp-proposal-panel wpv2-video-picker">
+        <section className="wp-proposal-panel wpv2-video-picker wpv3-video-picker">
           <div className="wp-section-head"><div><span className="wp-card-kicker">AKILLI VİDEO BULUCU</span><h3>Ne izlemek istersin?</h3></div><span className="wpv2-auto-tag"><i/> OTOMATİK ARAMA AÇIK</span></div>
           {proposal ? <div className="wp-proposal-active">
             <div><b>{proposal.title}</b><p>{proposal.approved}/{proposal.required} onay · İstek süresi sınırlı</p></div>
@@ -656,9 +771,10 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
             <span><b>{member.alias}</b><small>{String(member.user_id) === String(roomState?.room?.owner_user_id) ? "ODA SAHİBİ" : "SEYİRCİ"}</small></span>
             {String(member.user_id) === String(roomState?.room?.owner_user_id) && <i/>}
           </div>)}</div>
-          <div className="wp-room-audio"><button className={micOn ? "is-on" : ""} onClick={toggleMic} disabled={!liveConnected}>
-            {micOn ? <Mic size={15}/> : <MicOff size={15}/>} {micOn ? "MİKROFONU KAPAT" : "MİKROFONU AÇ"}
-          </button><small><Volume2 size={13}/> LiveKit sesli sohbet</small></div>
+          <div className="wp-room-audio wpv3-audio-status">
+            <span className={liveConnected ? "is-live" : ""}><i/>{liveConnected ? "SESLİ SOHBETE BAĞLISIN" : "SESLİ SOHBETE KATILMADIN"}</span>
+            <small><Headphones size={13}/> Ses ve mikrofon kontrolleri üst çubukta.</small>
+          </div>
         </div>
         <div className="wp-side-card wp-chat-card">
           <div className="wp-section-head"><div><span className="wp-card-kicker">CANLI SOHBET</span><h3>Sinema sohbeti</h3></div><MessageCircle size={17}/></div>
