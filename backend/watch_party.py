@@ -428,6 +428,45 @@ async def leave_room(body: RoomCodeBody, request: Request, user=Depends(current_
     return {"left": True}
 
 
+@router.post("/rooms/close")
+async def close_room(body: RoomCodeBody, request: Request, user=Depends(current_user)):
+    """Close a room permanently; only its current owner may do this."""
+    _check_origin(request)
+    db = _db()
+    async with db.acquire() as conn:
+        async with conn.transaction():
+            room = await _room_by_code(conn, body.code, lock=True)
+            if str(room["owner_user_id"]) != str(user["id"]):
+                raise HTTPException(status_code=403, detail="Odayı yalnızca mevcut yönetici kapatabilir.")
+            await conn.execute("""
+                UPDATE public.watch_party_rooms
+                SET closed_at=now(),is_playing=false,playback_position=0
+                WHERE id=$1 AND closed_at IS NULL
+            """, room["id"])
+            await conn.execute("""
+                UPDATE public.watch_party_proposals
+                SET status='cancelled',resolved_at=now()
+                WHERE room_id=$1 AND status='pending'
+            """, room["id"])
+            await conn.execute("DELETE FROM public.watch_party_members WHERE room_id=$1", room["id"])
+            await _emit(conn, room["id"], user["id"], "room_closed", {"reason": "host_closed"})
+    voice_room_closed = False
+    try:
+        url, key, secret = _livekit_config()
+        from livekit import api
+        client = api.LiveKitAPI(url=url, api_key=key, api_secret=secret)
+        try:
+            await client.room.delete_room(api.DeleteRoomRequest(room=room["room_name"]))
+            voice_room_closed = True
+        finally:
+            await client.aclose()
+    except Exception:
+        # The database room is already closed; LiveKit's empty-room timeout is
+        # the fallback if its administrative API is temporarily unavailable.
+        voice_room_closed = False
+    return {"closed": True, "voice_room_closed": voice_room_closed}
+
+
 @router.post("/rooms/heartbeat")
 async def heartbeat(body: RoomCodeBody, request: Request, user=Depends(current_user)):
     _check_origin(request)
