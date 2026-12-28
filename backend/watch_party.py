@@ -105,6 +105,7 @@ class ProposalBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=2, max_length=160)
     url: str = Field(min_length=8, max_length=2048)
+    rights_confirmed: bool = False
 
 
 class ProposalVoteBody(BaseModel):
@@ -493,6 +494,8 @@ async def create_proposal(code: str, body: ProposalBody, request: Request, user=
     _check_origin(request)
     if not ROOM_CODE_RE.fullmatch(code):
         raise HTTPException(status_code=422, detail="Oda kodu geçersiz.")
+    if not body.rights_confirmed:
+        raise HTTPException(status_code=400, detail="Bu içeriği paylaşma/izleme iznine sahip olduğunu onaylamalısın.")
     try:
         source = normalize_media_source(body.url)
     except ValueError as exc:
