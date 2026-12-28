@@ -7,6 +7,7 @@ import {
 import "./watch-party.css";
 import "./watch-party-v2.css";
 import "./watch-party-v3.css";
+import "./watch-party-v4.css";
 
 const API_ROOT = "/api/v1/watch-party";
 
