@@ -720,5 +720,9 @@ async def source_catalog(user=Depends(current_user)):
             {"id": "pluto", "name": "Pluto TV", "url": "https://pluto.tv/", "note": "Resmî yayın kataloğu; gömme ve ülke erişimi değişebilir."},
             {"id": "plex", "name": "Plex", "url": "https://www.plex.tv/watch-free/", "note": "Ücretsiz reklam destekli içerikler; ülke erişimi değişebilir."},
             {"id": "arte", "name": "ARTE", "url": "https://www.arte.tv/", "note": "Ücretsiz kültür, film ve belgesel kataloğu."},
+            {"id": "netflix", "name": "Netflix", "url": "https://www.netflix.com/", "note": "Resmî yayın sitesi; abonelik ve üçüncü taraf oynatma kısıtları geçerlidir."},
+            {"id": "disney", "name": "Disney+", "url": "https://www.disneyplus.com/", "note": "Resmî yayın sitesi; abonelik ve üçüncü taraf oynatma kısıtları geçerlidir."},
+            {"id": "exxen", "name": "Exxen", "url": "https://www.exxen.com/", "note": "Resmî yayın sitesi; abonelik ve üçüncü taraf oynatma kısıtları geçerlidir."},
+            {"id": "prime", "name": "Prime Video", "url": "https://www.primevideo.com/", "note": "Resmî yayın sitesi; abonelik ve üçüncü taraf oynatma kısıtları geçerlidir."},
         ],
     }
