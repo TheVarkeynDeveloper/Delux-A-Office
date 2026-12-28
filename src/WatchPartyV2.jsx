@@ -575,9 +575,9 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
         <div className="wp-theater-wrap wpv2-theater-wrap">
           <div className="wp-theater-scene">
             <div className="wp-wall wp-wall-left"/><div className="wp-wall wp-wall-right"/><div className="wp-back-wall"/>
-            <div className="wp-screen-frame wpv2-screen-frame">
+            <div className="wp-screen-frame wpv2-screen-frame" ref={screenRef}>
               <div className="wp-screen-topline"><span><i/> DELUX CINEMA DISPLAY</span><b>{source ? "NOW SHOWING" : "READY FOR YOUR FILM"}</b></div>
-              <div className="wp-player-stage" ref={screenRef}>
+              <div className="wp-player-stage">
                 {source?.kind === "youtube" ? <div className="wp-yt-mount" key={source.video_id} ref={ytMountRef}/>
                   : source?.kind === "direct" ? <video ref={videoRef} src={source.url} playsInline preload="metadata"
                     onLoadedMetadata={() => { if (playbackRef.current && !sessionRef.current?.isHost) applyRemotePlayback(playbackRef.current); }}
@@ -626,7 +626,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
               <button type="button" className={videoMode === "link" ? "active" : ""} onClick={() => { setVideoMode("link"); setSelectedVideo(null); }}><Link2 size={15}/> BAĞLANTI GİR</button>
             </div>
             {videoMode === "search" ? <div className="wpv2-video-search">
-              <label className="wpv2-search-input"><Search size={17}/><input value={searchTerm} onChange={event => { setSearchTerm(event.target.value); setSelectedVideo(null); }} placeholder="Film veya video adını yaz..." maxLength={120}/>{searchBusy && <RefreshCw size={15} className="wp-spin"/>}</label>
+              <label className="wpv2-search-input"><Search size={17}/><input value={searchTerm} onChange={event => { setSearchTerm(event.target.value); setSelectedVideo(null); setSearchResults([]); }} placeholder="Film veya video adını yaz..." maxLength={120}/>{searchBusy && <RefreshCw size={15} className="wp-spin"/>}</label>
               {selectedVideo && <div className="wpv2-selected-video"><img src={selectedVideo.thumbnail} alt=""/><span><b>{selectedVideo.title}</b><small>{selectedVideo.channel} · {durationLabel(selectedVideo.duration)}</small></span><CheckCircle2 size={18}/></div>}
               {!selectedVideo && searchTerm.trim().length >= 2 && <div className="wpv2-search-results">
                 {searchBusy && !searchResults.length ? <div className="wpv2-search-placeholder"><RefreshCw size={16} className="wp-spin"/> Uygun videolar taranıyor...</div>
