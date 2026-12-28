@@ -103,5 +103,20 @@ class ProposalApprovalTests(unittest.TestCase):
         self.assertEqual(evaluate_proposal_votes(electorate, {"stranger": "approve"}), "pending")
 
 
+
+class HostRecoveryTests(unittest.TestCase):
+    def test_keeps_active_host(self):
+        from backend.watch_party import choose_room_host
+        self.assertEqual(choose_room_host(["owner", "member"], "owner"), ("owner", False))
+
+    def test_promotes_first_active_member_when_host_is_stale(self):
+        from backend.watch_party import choose_room_host
+        self.assertEqual(choose_room_host(["member-a", "member-b"], "stale-owner"), ("member-a", True))
+
+    def test_returns_empty_host_when_no_members_remain(self):
+        from backend.watch_party import choose_room_host
+        self.assertEqual(choose_room_host([], "stale-owner"), ("", True))
+
+
 if __name__ == "__main__":
     unittest.main()
