@@ -700,7 +700,7 @@ function AnonymousChatHub({ user, notify }) {
     </div> : mode === "launch" ? <AnonymousLaunchScreen mode={launchMode} onComplete={finishLaunch}/> : <div className="anon-subview-head"><button onClick={()=>setMode("choose")}><ArrowLeft size={15}/> SOHBET SEÇİMİNE DÖN</button><span>{mode==="voice"?"DELUX VOICE ROOMS":mode==="cinema"?"DELUX WATCH PARTY":"DELUX TEXT NETWORK"}</span></div>}
     {mode === "text" && <AnonymousChatPage user={user} notify={notify}/>}
     {mode === "voice" && <AnonymousVoicePage user={user}/>}
-    {mode === "cinema" && <React.Suspense fallback={<SectionLoading page="anonymous-chat" selected="DELUX WATCH PARTY"/>}><WatchParty user={user} apiBase={API_BASE} notify={notify}/></React.Suspense>}
+    {mode === "cinema" && <React.Suspense fallback={<SectionLoading page="anonymous-chat" selected="DELUX WATCH PARTY"/>}><WatchParty user={user} apiBase={API_BASE} notify={notify} onExit={()=>setMode("choose")}/></React.Suspense>}
   </section>;
 }
 
