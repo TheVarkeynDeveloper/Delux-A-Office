@@ -77,6 +77,16 @@ def normalize_media_source(url: str) -> dict:
     raise ValueError("Senkron oynatma için YouTube veya doğrudan HTTPS MP4/WebM bağlantısı kullan.")
 
 
+
+def choose_room_host(active_member_ids: list[str], current_owner_id: str) -> tuple[str, bool]:
+    """Keep an active owner or promote the first active member."""
+    if current_owner_id in active_member_ids:
+        return current_owner_id, False
+    if active_member_ids:
+        return active_member_ids[0], True
+    return "", True
+
+
 def evaluate_proposal_votes(electorate: set[str], votes: dict[str, str]) -> str:
     """Resolve against the electorate captured when the proposal was created."""
     if any(votes.get(member) == "reject" for member in electorate):
@@ -422,71 +432,97 @@ async def room_state(
         raise HTTPException(status_code=422, detail="Oda kodu geçersiz.")
     db = _db()
     async with db.acquire() as conn:
-        room = await _room_by_code(conn, code)
-        await _require_member(conn, room["id"], user["id"])
-        await conn.execute("""
-            UPDATE public.watch_party_proposals SET status='expired',resolved_at=now()
-            WHERE room_id=$1 AND status='pending' AND expires_at <= now()
-        """, room["id"])
-        members = await conn.fetch("""
-            SELECT user_id::text AS user_id,alias,last_seen
-            FROM public.watch_party_members
-            WHERE room_id=$1 AND last_seen > now() - interval '60 seconds'
-            ORDER BY joined_at
-        """, room["id"])
-        proposal_row = await conn.fetchrow("""
-            SELECT id::text AS id,proposer_user_id::text AS proposer_user_id,title,source,
-                   electorate,status,created_at,expires_at
-            FROM public.watch_party_proposals
-            WHERE room_id=$1 AND status='pending'
-            ORDER BY created_at DESC LIMIT 1
-        """, room["id"])
-        proposal = None
-        if proposal_row:
-            votes_rows = await conn.fetch(
-                "SELECT voter_user_id::text AS voter_user_id,vote FROM public.watch_party_votes WHERE proposal_id=$1",
-                UUID(proposal_row["id"]),
-            )
-            votes = {row["voter_user_id"]: row["vote"] for row in votes_rows}
-            electorate = [str(member_id) for member_id in proposal_row["electorate"]]
-            proposal = {
-                "id": proposal_row["id"], "title": proposal_row["title"],
-                "source": _decode_json(proposal_row["source"]),
-                "proposer_user_id": proposal_row["proposer_user_id"],
-                "status": proposal_row["status"], "votes": votes,
-                "approved": sum(1 for value in votes.values() if value == "approve"),
-                "required": len(electorate),
-                "my_vote": votes.get(str(user["id"])),
-                "can_vote": str(user["id"]) in electorate,
-                "expires_at": proposal_row["expires_at"].isoformat(),
+        async with conn.transaction():
+            room = await _room_by_code(conn, code, lock=True)
+            await _require_member(conn, room["id"], user["id"])
+            await conn.execute("""
+                DELETE FROM public.watch_party_members
+                WHERE room_id=$1 AND last_seen <= now() - interval '60 seconds'
+            """, room["id"])
+            active_rows = await conn.fetch("""
+                SELECT user_id::text AS user_id,alias
+                FROM public.watch_party_members
+                WHERE room_id=$1
+                ORDER BY joined_at
+            """, room["id"])
+            active_ids = [row["user_id"] for row in active_rows]
+            current_owner = str(room["owner_user_id"])
+            next_owner, changed = choose_room_host(active_ids, current_owner)
+            if not next_owner:
+                await conn.execute(
+                    "UPDATE public.watch_party_rooms SET closed_at=now(),is_playing=false WHERE id=$1",
+                    room["id"],
+                )
+                await conn.execute(
+                    "UPDATE public.watch_party_proposals SET status='cancelled',resolved_at=now() WHERE room_id=$1 AND status='pending'",
+                    room["id"],
+                )
+                raise HTTPException(status_code=410, detail="Sinema odası kapandı.")
+            if changed:
+                await conn.execute(
+                    "UPDATE public.watch_party_rooms SET owner_user_id=$2 WHERE id=$1",
+                    room["id"], UUID(next_owner),
+                )
+                new_owner_row = next(row for row in active_rows if row["user_id"] == next_owner)
+                await _emit(conn, room["id"], user["id"], "host_changed", {"alias": new_owner_row["alias"]})
+                room = await _room_by_code(conn, code)
+            await conn.execute("""
+                UPDATE public.watch_party_proposals SET status='expired',resolved_at=now()
+                WHERE room_id=$1 AND status='pending' AND expires_at <= now()
+            """, room["id"])
+            proposal_row = await conn.fetchrow("""
+                SELECT id::text AS id,proposer_user_id::text AS proposer_user_id,title,source,
+                       electorate,status,created_at,expires_at
+                FROM public.watch_party_proposals
+                WHERE room_id=$1 AND status='pending'
+                ORDER BY created_at DESC LIMIT 1
+            """, room["id"])
+            proposal = None
+            if proposal_row:
+                votes_rows = await conn.fetch(
+                    "SELECT voter_user_id::text AS voter_user_id,vote FROM public.watch_party_votes WHERE proposal_id=$1",
+                    UUID(proposal_row["id"]),
+                )
+                votes = {row["voter_user_id"]: row["vote"] for row in votes_rows}
+                electorate = [str(member_id) for member_id in proposal_row["electorate"]]
+                proposal = {
+                    "id": proposal_row["id"], "title": proposal_row["title"],
+                    "source": _decode_json(proposal_row["source"]),
+                    "proposer_user_id": proposal_row["proposer_user_id"],
+                    "status": proposal_row["status"], "votes": votes,
+                    "approved": sum(1 for value in votes.values() if value == "approve"),
+                    "required": len(electorate),
+                    "my_vote": votes.get(str(user["id"])),
+                    "can_vote": str(user["id"]) in electorate,
+                    "expires_at": proposal_row["expires_at"].isoformat(),
+                }
+            event_rows = await conn.fetch("""
+                SELECT id,event_type,payload,created_at
+                FROM public.watch_party_events
+                WHERE room_id=$1 AND id>$2
+                ORDER BY id LIMIT 100
+            """, room["id"], after)
+            events = [{
+                "id": row["id"], "type": row["event_type"],
+                "payload": _decode_json(row["payload"]),
+                "created_at": row["created_at"].isoformat(),
+            } for row in event_rows]
+            source = _decode_json(room["playback_source"])
+            playback = {
+                "source": source or None,
+                "position": room["playback_position"],
+                "playing": room["is_playing"],
+                "updated_at": room["playback_updated_at"].isoformat(),
+                "is_host": str(room["owner_user_id"]) == str(user["id"]),
             }
-        event_rows = await conn.fetch("""
-            SELECT id,event_type,payload,created_at
-            FROM public.watch_party_events
-            WHERE room_id=$1 AND id>$2
-            ORDER BY id LIMIT 100
-        """, room["id"], after)
-        events = [{
-            "id": row["id"], "type": row["event_type"],
-            "payload": _decode_json(row["payload"]),
-            "created_at": row["created_at"].isoformat(),
-        } for row in event_rows]
-        source = _decode_json(room["playback_source"])
-        playback = {
-            "source": source or None,
-            "position": room["playback_position"],
-            "playing": room["is_playing"],
-            "updated_at": room["playback_updated_at"].isoformat(),
-            "is_host": str(room["owner_user_id"]) == str(user["id"]),
-        }
-        return {
-            "room": {"code": code, "capacity": room["capacity"], "owner_user_id": str(room["owner_user_id"])},
-            "members": [{"user_id": item["user_id"], "alias": item["alias"]} for item in members],
-            "proposal": proposal,
-            "playback": playback,
-            "events": events,
-            "last_event_id": events[-1]["id"] if events else after,
-        }
+            return {
+                "room": {"code": code, "capacity": room["capacity"], "owner_user_id": str(room["owner_user_id"])},
+                "members": [{"user_id": item["user_id"], "alias": item["alias"]} for item in active_rows],
+                "proposal": proposal,
+                "playback": playback,
+                "events": events,
+                "last_event_id": events[-1]["id"] if events else after,
+            }
 
 
 @router.post("/rooms/{code}/proposals")
