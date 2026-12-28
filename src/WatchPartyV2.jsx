@@ -359,7 +359,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
   const submitProposal = async event => {
     event.preventDefault();
     if (!session) return;
-    const title = videoMode === "search" ? selectedVideo?.title : (manualTitle.trim() || manualLink.trim());
+    const title = videoMode === "search" ? selectedVideo?.title?.slice(0, 160) : (manualTitle.trim().slice(0, 160) || manualLink.trim());
     const url = videoMode === "search" ? selectedVideo?.url : manualLink.trim();
     if (!title || !url) { setError("Önce bir video seç veya geçerli bağlantı gir."); return; }
     if (!rightsConfirmed) { setError("İçeriği birlikte izleme hakkını onaylamalısın."); return; }
@@ -578,7 +578,7 @@ export default function WatchParty({ user, apiBase, notify, onExit }) {
 
     <div className="wp-room-layout wpv2-room-layout">
       <main className="wp-room-main">
-        <div className="wp-theater-wrap wpv2-theater-wrap" ref={screenRef}>
+        <div className="wp-theater-wrap wpv2-theater-wrap">
           <div className="wp-theater-scene">
             <div className="wp-wall wp-wall-left"/><div className="wp-wall wp-wall-right"/><div className="wp-back-wall"/>
             <div className="wp-screen-frame wpv2-screen-frame">
