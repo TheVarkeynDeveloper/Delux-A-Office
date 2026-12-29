@@ -1,64 +1,60 @@
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#05030a">
-<meta name="description" content="DELUX GAME HACK">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07040d">
 <title>DELUX GAME HACK</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;min-height:100%;background:#05030a;color:#fff;font-family:Arial,Helvetica,sans-serif}
-body{display:flex;align-items:flex-start;justify-content:center;overflow-x:hidden;overflow-y:auto}
-.stage{position:relative;width:min(100vw,177.777777vh);min-width:0;aspect-ratio:16/9;overflow:hidden;background:#05030a;flex:none}
-.art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;user-select:none;-webkit-user-drag:none}
-.hit{position:absolute;z-index:2;border:0;background:transparent;color:#fff;outline:none;border-radius:8px}
-.hit:focus-visible{outline:2px solid rgba(255,255,255,.9);background:rgba(255,255,255,.08)}
-.field{padding:0 10px 0 58px;font-size:clamp(12px,.98vw,16px);font-weight:500;caret-color:#ff3156}
-.field::placeholder{color:transparent}
-.login-user{left:24.35%;top:54.45%;width:22.65%;height:6.25%}
-.login-pass{left:24.35%;top:61.22%;width:22.65%;height:6.15%}
-.remember{left:24.35%;top:69.35%;width:2.05%;height:3.35%;opacity:0;cursor:pointer}
-.forgot{left:38.8%;top:69.2%;width:8.3%;height:3.5%;cursor:pointer}
-.login-submit{left:24.25%;top:75.9%;width:22.8%;height:7.85%;cursor:pointer}
-.reg-user{left:53.15%;top:54.0%;width:22.7%;height:5.35%}
-.reg-email{left:53.15%;top:59.6%;width:22.7%;height:5.35%}
-.reg-pass{left:53.15%;top:65.25%;width:22.7%;height:5.35%}
-.reg-confirm{left:53.15%;top:70.9%;width:22.7%;height:5.35%}
-.reg-submit{left:53.15%;top:77.0%;width:22.7%;height:6.85%;cursor:pointer}
-.status{position:absolute;z-index:4;left:35%;right:35%;bottom:2%;padding:10px 16px;border:1px solid rgba(255,49,86,.7);border-radius:8px;background:rgba(5,3,10,.94);box-shadow:0 0 20px rgba(255,20,65,.25);font-size:13px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
-.status.show{opacity:1}
-@media (max-aspect-ratio:16/9){body{justify-content:flex-start}.stage{width:100vw;height:auto;aspect-ratio:16/9}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#07040d;color:#fff;font-family:Arial,Helvetica,sans-serif}
+body{min-height:100vh;display:grid;place-items:center;overflow-x:hidden}
+.stage{position:relative;width:min(100vw,177.7778vh);aspect-ratio:16/9;min-height:560px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 42%,#241039 0,#0b0714 43%,#03050c 100%);border:1px solid #331329}
+.stage:before{content:"";position:absolute;inset:7% 0 5%;z-index:-2;background:radial-gradient(ellipse at 8% 44%,#a80025aa 0,transparent 34%),radial-gradient(ellipse at 92% 45%,#063c7aaa 0,transparent 34%),linear-gradient(90deg,#13030c,#0a0713 50%,#03101b)}
+.stage:after{content:"";position:absolute;inset:8% 0 5%;z-index:-1;opacity:.28;background:repeating-linear-gradient(115deg,transparent 0 42px,#9e2a6730 43px 44px,transparent 45px 90px),linear-gradient(0deg,transparent 65%,#02030a 100%)}
+.top{height:9%;min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 2.2%;border-bottom:2px solid #8e143e;background:#08060eeF;box-shadow:0 5px 24px #ff174433;gap:12px}
+.brand{font-weight:900;font-style:italic;font-size:clamp(13px,1.8vw,27px);white-space:nowrap;text-shadow:0 0 14px #ff174f}.brand b{color:#ff315d}
+nav{display:flex;gap:clamp(10px,2.5vw,40px);font-size:clamp(10px,.95vw,15px);color:#e7dfea}nav span:first-child{color:#ff315d}
+.online{color:#27f49b;font-size:clamp(9px,.85vw,13px);white-space:nowrap}
+.hero{text-align:center;padding-top:2.2%;height:34%;position:relative}
+.crown{font-size:clamp(30px,5vw,72px);line-height:1;color:#ff3159;text-shadow:0 0 10px #ff174f,0 0 30px #ff174f}
+h1{margin:.2% 0 0;font-size:clamp(34px,5.4vw,82px);line-height:.95;font-weight:1000;font-style:italic;letter-spacing:2px;color:#f7f5ff;text-shadow:0 3px 0 #777,0 0 22px #a400ff}
+h1 span{display:block;color:#ff244d;font-size:.72em;text-shadow:0 0 18px #ff174f}
+.tag{font-size:clamp(11px,1.3vw,19px);font-style:italic;color:#f4d9ec;margin-top:1%}
+.scene{position:absolute;top:13%;height:47%;width:24%;opacity:.62;pointer-events:none}
+.scene.left{left:0;background:radial-gradient(ellipse at 60% 50%,#ff124b66,transparent 55%),linear-gradient(135deg,transparent 22%,#08050b 23% 28%,transparent 29%),linear-gradient(0deg,#05050b,#2b0717 60%,transparent);clip-path:polygon(0 0,100% 0,88% 25%,100% 55%,72% 100%,0 100%)}
+.scene.right{right:0;background:radial-gradient(ellipse at 50% 45%,#0877d766,transparent 55%),linear-gradient(90deg,transparent 0 18%,#080d18 19% 27%,transparent 28%),linear-gradient(0deg,#040812,#06182a 65%,transparent);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%,18% 50%)}
+.panels{position:absolute;left:22%;right:22%;top:43%;height:43%;display:grid;grid-template-columns:1fr 1fr;gap:3.2%}
+.panel{position:relative;padding:4.5% 7%;background:linear-gradient(145deg,#0b0814f5,#07050cf5);border:2px solid #ff244d;border-radius:13px;box-shadow:0 0 12px #ff174f, inset 0 0 20px #ff174f18}
+.panel.register{border-color:#b72aff;box-shadow:0 0 13px #b72aff, inset 0 0 20px #1baeff18}
+.panel h2{margin:0 0 3%;font-size:clamp(15px,1.65vw,24px);text-align:center}.sub{font-size:clamp(9px,.85vw,13px);color:#b9aebb;text-align:center;margin:0 0 5%}
+input{display:block;width:100%;height:clamp(30px,4.5vh,44px);margin:2.5% 0;padding:0 13px;color:#fff;background:#05040b;border:1px solid #514056;border-radius:8px;font-size:clamp(11px,1vw,15px);outline:none}
+input:focus{border-color:#ff315d;box-shadow:0 0 9px #ff315d88}.register input:focus{border-color:#bb3dff;box-shadow:0 0 9px #bb3dff88}
+.options{display:flex;align-items:center;justify-content:space-between;font-size:clamp(9px,.85vw,13px);margin:4% 0}.options a{color:#ff315d;text-decoration:none}
+button{width:100%;height:clamp(34px,5vh,49px);border:1px solid #ff315d;border-radius:8px;color:white;font-size:clamp(12px,1.2vw,17px);font-weight:800;background:linear-gradient(90deg,#a9002a,#ff174f);box-shadow:0 0 15px #ff174f77;cursor:pointer}
+.register button{border-color:#b72aff;background:linear-gradient(90deg,#7000b8,#b51cff);box-shadow:0 0 15px #a900ff77}
+.features{position:absolute;left:2.4%;top:47%;width:17%;display:grid;gap:15%;font-weight:bold;font-size:clamp(10px,1.1vw,16px)}
+.features div{border-left:3px solid #a91cff;padding:4px 0 4px 12px;text-shadow:0 0 8px #a91cff}.features small{display:block;color:#d34bff;font-size:.78em;margin-top:5px}
+.callout{position:absolute;right:1.6%;top:58%;width:17%;font-size:clamp(15px,2.1vw,31px);font-weight:1000;font-style:italic;color:#ff245d;transform:rotate(-7deg);text-shadow:0 0 13px #ff245d}
+.footer{position:absolute;bottom:0;left:0;right:0;height:7%;display:flex;align-items:center;justify-content:space-between;padding:0 2%;border-top:1px solid #a91a48;background:#05040beF;font-size:clamp(8px,.85vw,13px);color:#d5cbd8}
+.status{position:absolute;z-index:5;left:30%;right:30%;bottom:8%;padding:10px;border:1px solid #ff315d;border-radius:8px;background:#08050ef5;text-align:center;font-size:13px;display:none}.status.show{display:block}
+@media(max-width:760px){body{display:block}.stage{width:100vw;min-height:560px;height:56.25vw;min-height:560px;transform-origin:top left}.top{padding:0 10px}.top nav{gap:8px}.online{display:none}.panels{left:18%;right:18%;top:42%;height:45%;gap:2%}.features{left:1%;width:16%}.callout{right:1%;width:15%}.panel{padding:5% 6%}.footer{height:7%}}
 </style>
 </head>
-<body>
-<main class="stage" aria-label="DELUX GAME HACK masaüstü arayüzü">
-<img class="art" src="./interface.webp" alt="DELUX GAME HACK giriş ve kayıt ekranı tasarımı">
-<form id="login" aria-label="Giriş yap">
-<input class="hit field login-user" name="username" autocomplete="username" aria-label="Kullanıcı adı" placeholder="Kullanıcı adı" required>
-<input class="hit field login-pass" name="password" type="password" autocomplete="current-password" aria-label="Şifre" placeholder="Şifre" required>
-<input class="hit remember" type="checkbox" checked aria-label="Beni hatırla">
-<a class="hit forgot" href="#" aria-label="Şifremi unuttum"></a>
-<button class="hit login-submit" type="submit" aria-label="Giriş yap"></button>
-</form>
-<form id="register" aria-label="Kayıt ol">
-<input class="hit field reg-user" name="new_username" autocomplete="username" aria-label="Kullanıcı adı" placeholder="Kullanıcı adı" required>
-<input class="hit field reg-email" name="email" type="email" autocomplete="email" aria-label="E-posta adresi" placeholder="E-posta adresi" required>
-<input class="hit field reg-pass" name="new_password" type="password" autocomplete="new-password" aria-label="Şifre" placeholder="Şifre" required>
-<input class="hit field reg-confirm" name="confirm_password" type="password" autocomplete="new-password" aria-label="Şifre tekrarı" placeholder="Şifre tekrarı" required>
-<button class="hit reg-submit" type="submit" aria-label="Kayıt ol"></button>
-</form>
-<div class="status" id="notice" role="status" aria-live="polite"></div>
+<body><main class="stage" aria-label="DELUX GAME HACK giriş ve kayıt">
+<header class="top"><div class="brand">♛ DELUX <b>GAME HACK</b></div><nav><span>⌂ Ana Sayfa</span><span>🎮 Özellikler</span><span>⬟ Güvenlik</span><span>ⓘ Hakkında</span><span>☏ Destek</span></nav><div class="online">● Sistem Online<br>7/24 Aktif</div></header>
+<div class="scene left"></div><div class="scene right"></div>
+<section class="hero"><div class="crown">♛</div><h1>DELUX <span>GAME HACK</span></h1><div class="tag">Oyun Dünyasında Sınırları Zorla!</div></section>
+<aside class="features"><div>ϟ Özel Hile Araçları<small>Üst Düzey Performans</small></div><div>⬟ Güvenli Platform<small>Verileriniz Güvende</small></div><div>☏ 7/24 Destek<small>Her Zaman Yanınızda</small></div></aside>
+<section class="panels">
+<form class="panel" id="login"><h2>♙ GİRİŞ YAP</h2><p class="sub">Hesabına giriş yap ve devam et!</p><input name="username" autocomplete="username" placeholder="Kullanıcı Adı" aria-label="Kullanıcı adı" required><input name="password" type="password" autocomplete="current-password" placeholder="Şifre" aria-label="Şifre" required><div class="options"><label><input type="checkbox" checked style="display:inline;width:auto;height:auto;margin:0"> Beni Hatırla</label><a href="#" class="forgot">Şifremi Unuttum?</a></div><button type="submit">➤ Giriş Yap</button></form>
+<form class="panel register" id="register"><h2>♙ KAYIT OL</h2><p class="sub">Hemen kayıt ol, ayrıcalıklardan faydalan!</p><input name="new_username" autocomplete="username" placeholder="Kullanıcı Adı" aria-label="Kullanıcı adı" required><input name="email" type="email" autocomplete="email" placeholder="E-Posta Adresi" aria-label="E-posta adresi" required><input name="new_password" type="password" autocomplete="new-password" placeholder="Şifre" aria-label="Şifre" required><input name="confirm_password" type="password" autocomplete="new-password" placeholder="Şifre Tekrarı" aria-label="Şifre tekrarı" required><button type="submit">♙ Kayıt Ol</button></form>
+</section><div class="callout">DAHA FAZLASI İÇİN<br>HEMEN KATIL!</div><div class="status" id="notice" role="status" aria-live="polite"></div>
+<footer class="footer"><span>♛ © 2026 Delux Game Hack | Tüm Hakları Saklıdır.</span><b>Oyunların Yeni Adresi</b><span>🛡 Güvenli Bağlantı ▮▮▮</span></footer>
 </main>
 <script>
-const API="https://deluxgamehack-api.onrender.com";
-const notice=document.getElementById("notice");
-function inform(message){notice.textContent=message;notice.classList.add("show");clearTimeout(window.noticeTimer);window.noticeTimer=setTimeout(()=>notice.classList.remove("show"),5000);}
-async function request(path,body,token){const response=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body)});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"İşlem tamamlanamadı.");return data;}
-document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;try{const data=await request("/api/login",{identity:form.elements.username.value,password:form.elements.password.value});localStorage.setItem("delux_session",data.token);inform("Hoş geldin, "+data.user.username+". Giriş başarılı.");}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.":err.message);}finally{button.disabled=false;}});
-document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");const password=form.elements.new_password.value;if(password!==form.elements.confirm_password.value){inform("Şifreler birbiriyle eşleşmiyor.");return;}button.disabled=true;try{const data=await request("/api/register",{username:form.elements.new_username.value,email:form.elements.email.value,password});localStorage.setItem("delux_session",data.token);inform("Hesabın oluşturuldu. Hoş geldin, "+data.user.username+".");form.reset();}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.":err.message);}finally{button.disabled=false;}});
-document.querySelector(".forgot").addEventListener("click",e=>{e.preventDefault();inform("Şifre yenileme için e-posta gönderim hizmeti henüz yapılandırılmadı.");});
-(async()=>{const token=localStorage.getItem("delux_session");if(!token)return;try{const response=await fetch(API+"/api/me",{headers:{Authorization:"Bearer "+token}});if(!response.ok){localStorage.removeItem("delux_session");return;}const data=await response.json();inform("Oturum açık: "+data.user.username);}catch{} })();
-</script>
-</body>
-</html>
+const API="https://deluxgamehack-api.onrender.com",notice=document.getElementById("notice");
+function inform(m){notice.textContent=m;notice.classList.add("show");clearTimeout(window.noticeTimer);window.noticeTimer=setTimeout(()=>notice.classList.remove("show"),5000)}
+async function request(path,body){const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||"İşlem tamamlanamadı.");return d}
+document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;try{const d=await request("/api/login",{identity:f.elements.username.value,password:f.elements.password.value});localStorage.setItem("delux_session",d.token);inform("Hoş geldin, "+d.user.username+". Giriş başarılı.")}catch(x){inform(x.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Biraz sonra tekrar deneyin.":x.message)}finally{b.disabled=false}});
+document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button"),p=f.elements.new_password.value;if(p!==f.elements.confirm_password.value){inform("Şifreler birbiriyle eşleşmiyor.");return}b.disabled=true;try{const d=await request("/api/register",{username:f.elements.new_username.value,email:f.elements.email.value,password:p});localStorage.setItem("delux_session",d.token);inform("Hesabın oluşturuldu. Hoş geldin, "+d.user.username+".");f.reset()}catch(x){inform(x.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Biraz sonra tekrar deneyin.":x.message)}finally{b.disabled=false}});
+document.querySelector(".forgot").addEventListener("click",e=>{e.preventDefault();inform("Şifre yenileme e-posta hizmeti henüz yapılandırılmadı.")});
+(async()=>{const t=localStorage.getItem("delux_session");if(!t)return;try{const r=await fetch(API+"/api/me",{headers:{Authorization:"Bearer "+t}});if(!r.ok){localStorage.removeItem("delux_session");return}const d=await r.json();inform("Oturum açık: "+d.user.username)}catch{}})();
+</script></body></html>
