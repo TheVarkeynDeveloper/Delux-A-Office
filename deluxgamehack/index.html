@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05030b">
+<meta name="description" content="DELUX GAME HACK — Türkçe oyun topluluğu giriş ve kayıt ekranı">
+<title>DELUX GAME HACK</title>
+<style>
+:root{color-scheme:dark;--red:#ff183e;--violet:#a000ff;--cyan:#00d9ff;--ink:#05030b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030208;font-family:Arial,Helvetica,sans-serif;color:#fff}
+body{display:grid;place-items:center}
+.screen{position:relative;width:min(100vw,177.6833dvh);aspect-ratio:1672/941;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#28103b 0,#10071b 42%,#030208 78%);isolation:isolate}
+.screen:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,0,48,.18),transparent 35%,rgba(130,0,255,.14) 70%,rgba(0,190,255,.13)),repeating-linear-gradient(0deg,transparent 0 5.5%,rgba(255,255,255,.018) 5.6% 5.7%);z-index:-1}
+.screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 70%,rgba(0,0,0,.58));z-index:5}
+.top{height:8.5%;display:flex;align-items:center;padding:0 2.6%;gap:2.3%;border-bottom:2px solid #8e16ff;box-shadow:0 4px 20px #8c00ff55;background:#07040ddd}
+.brand{font-weight:1000;font-style:italic;font-size:clamp(10px,1.55vw,27px);white-space:nowrap;text-shadow:0 0 12px #ff174d}.brand b{color:var(--red)}
+nav{display:flex;gap:2.1%;flex:1;justify-content:center}nav a{color:#ddd;text-decoration:none;font-size:clamp(8px,.85vw,15px);font-weight:700;white-space:nowrap;padding:1.1% 1.4%;border-radius:8px}nav a:first-child{background:#ed143e22;color:#ff4965;border:1px solid #f22}
+.online{white-space:nowrap;color:#40ff9b;font-size:clamp(8px,.8vw,14px);font-weight:800}
+.hero{height:91.5%;position:relative;padding:1.2% 2.2% 2%;display:flex;flex-direction:column}
+.head{text-align:center;height:32%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.head:before{content:"";position:absolute;width:24%;height:75%;border-radius:50%;background:radial-gradient(circle,#ff003c55,transparent 68%);filter:blur(12px);z-index:-1}
+.crown{font-size:clamp(20px,3.1vw,54px);color:#ff254f;text-shadow:0 0 18px #f04}
+h1{font-size:clamp(32px,6vw,104px);line-height:.85;margin:.1em 0;font-weight:1000;font-style:italic;letter-spacing:-.06em;color:#f5f2ff;text-shadow:3px 3px 0 #6500b5,0 0 22px #a000ff}
+h1 span{display:block;color:#ff214e;font-size:.63em;letter-spacing:.015em;text-shadow:0 0 20px #ff003d}
+.tag{font-size:clamp(9px,1.2vw,20px);font-weight:800;color:#d7d4ed;margin-top:1.3%}
+.content{height:62%;display:grid;grid-template-columns:23% 1fr 1fr 23%;gap:1.1%;align-items:center}
+.side{display:flex;flex-direction:column;gap:5%;padding:4% 0}
+.feature{display:flex;align-items:center;gap:9%;font-size:clamp(8px,.95vw,16px);font-weight:800}
+.symbol{width:3.2vw;height:3.2vw;max-width:54px;max-height:54px;min-width:24px;min-height:24px;display:grid;place-items:center;border:2px solid var(--violet);color:#d64bff;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);font-size:clamp(12px,1.7vw,29px);text-shadow:0 0 12px currentColor}
+.feature:nth-child(2) .symbol{border-color:var(--cyan);color:var(--cyan)}.feature small{display:block;color:#d34cff;margin-top:5px;font-size:.82em}
+.panel{height:91%;min-height:0;position:relative;border:2px solid var(--red);border-radius:15px;padding:4.5% 6%;background:linear-gradient(145deg,#11060deF,#090711ed);box-shadow:0 0 12px #ff174d, inset 0 0 22px #ff174d22;display:flex;flex-direction:column;justify-content:center;gap:3%}
+.panel.register{border-color:var(--violet);box-shadow:0 0 12px #9b00ff,inset 0 0 22px #9b00ff22}
+.panel h2{font-size:clamp(14px,1.7vw,28px);margin:0;text-align:center}.panel p{font-size:clamp(8px,.72vw,13px);color:#aaa;text-align:center;margin:0 0 2%}
+.field{width:100%;height:11%;min-height:27px;border:1px solid #ff2755;border-radius:8px;background:#030208cc;color:#fff;padding:0 4%;font-size:clamp(9px,.95vw,16px);outline:none}.register .field{border-color:#9f32ff}.field:focus{box-shadow:0 0 12px #ff174d}
+.rowline{display:flex;justify-content:space-between;align-items:center;font-size:clamp(8px,.72vw,13px);color:#ddd}.rowline a{color:#ff345b;text-decoration:none}
+.action{height:12%;min-height:31px;border:2px solid #ff264e;border-radius:10px;background:linear-gradient(90deg,#8d001d,#ff123e,#8d001d);color:white;font-weight:900;font-size:clamp(10px,1.2vw,20px);box-shadow:0 0 15px #ff174d;cursor:pointer}
+.register .action{border-color:#bc43ff;background:linear-gradient(90deg,#4c087c,#9c22ff,#4c087c);box-shadow:0 0 15px #a000ff}
+.status{text-align:center;color:#8dffbd;font-size:clamp(7px,.65vw,12px);font-weight:700}
+.footer{position:absolute;bottom:1.4%;left:2.5%;right:2.5%;height:4%;border-top:1px solid #8c00ff;display:flex;align-items:end;justify-content:space-between;color:#aaa;font-size:clamp(7px,.8vw,13px);letter-spacing:.25em}
+.footer strong{color:#ff2452}
+@media(max-aspect-ratio:1/1){.screen{width:100vw;height:auto}.top{padding:0 2%}.content{grid-template-columns:0 1fr 1fr 0;gap:1.4%}.side{display:none}.panel{padding:4% 5%}.footer{letter-spacing:.1em}}
+</style>
+</head>
+<body>
+<main class="screen">
+<header class="top"><div class="brand">♛ DELUX <b>GAME HACK</b></div><nav><a href="#">⌂ Ana Sayfa</a><a href="#ozellik">✦ Özellikler</a><a href="#guvenlik">⬡ Güvenlik</a><a href="#hakkinda">ⓘ Hakkında</a></nav><div class="online">● Sistem Hazır</div></header>
+<section class="hero">
+<div class="head"><div class="crown">♛</div><h1>DELUX <span>GAME HACK</span></h1><div class="tag">Oyun Dünyasında Sınırları Zorla!</div></div>
+<div class="content">
+<aside class="side"><div class="feature"><div class="symbol">ϟ</div><div>Özel Araçlar<small>Gelişmiş Deneyim</small></div></div><div class="feature"><div class="symbol">✓</div><div>Güvenli Platform<small>Verilerin Güvende</small></div></div><div class="feature"><div class="symbol">◉</div><div>7/24 Destek<small>Her Zaman Yanında</small></div></div><div class="feature"><div class="symbol">◇</div><div>Özel Özellikler<small>Tek Noktadan Erişim</small></div></div></aside>
+<form class="panel" id="giris"><h2>🔒 GİRİŞ YAP</h2><p>Hesabına giriş yap ve devam et!</p><input class="field" autocomplete="username" placeholder="Kullanıcı Adı" required><input class="field" type="password" autocomplete="current-password" placeholder="Şifre" required><div class="rowline"><label><input type="checkbox"> Beni Hatırla</label><a href="#" id="sifremi">Şifremi Unuttum?</a></div><button class="action" type="submit">➤　Giriş Yap</button><div class="status" id="girisDurum">● Güvenli bağlantı arayüzü hazır</div></form>
+<form class="panel register" id="kayit"><h2>♟ KAYIT OL</h2><p>Hemen katıl, topluluğa dahil ol!</p><input class="field" autocomplete="username" placeholder="Kullanıcı Adı" required><input class="field" type="email" autocomplete="email" placeholder="E-Posta Adresi" required><input class="field" type="password" autocomplete="new-password" placeholder="Şifre" required><input class="field" type="password" autocomplete="new-password" placeholder="Şifre Tekrarı" required><button class="action" type="submit">♟　Kayıt Ol</button><div class="status" id="kayitDurum">● Yeni hesap arayüzü hazır</div></form>
+<aside class="side"><div class="feature"><div class="symbol">✦</div><div>Özgün Tasarım<small>Neon Oyun Dünyası</small></div></div><div class="feature"><div class="symbol">⬡</div><div>Hesap Koruması<small>Güvenli Oturum</small></div></div><div class="feature"><div class="symbol">⌘</div><div>Yardım Merkezi<small>Destek Yanında</small></div></div><div class="feature"><div class="symbol">♛</div><div>DELUX Ailesi<small>Birlikte Daha Güçlü</small></div></div></aside>
+</div><footer class="footer"><span>♛ DELUX <strong>GAME HACK</strong></span><span>DAHA GÜÇLÜ　•　DAHA GÜVENLİ　•　DAHA ÖZGÜR</span><span>DELUX TOPLULUĞU</span></footer>
+</section></main>
+<script>
+for(const id of ['giris','kayit'])document.getElementById(id).addEventListener('submit',e=>{e.preventDefault();const target=document.getElementById(id==='giris'?'girisDurum':'kayitDurum');target.textContent='● Arayüz hazır — hesap işlemleri sunucu bağlantısı gerektirir.';});
+document.getElementById('sifremi').addEventListener('click',e=>{e.preventDefault();document.getElementById('girisDurum').textContent='Şifre yenileme için hesap sunucusu bağlantısı gereklidir.'});
+</script>
+</body></html>
