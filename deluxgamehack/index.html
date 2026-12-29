@@ -51,11 +51,14 @@ body{display:flex;align-items:center;justify-content:center;overflow:auto}
 <div class="status" id="notice" role="status" aria-live="polite"></div>
 </main>
 <script>
-const notice=document.getElementById('notice');
-function inform(message){notice.textContent=message;notice.classList.add('show');clearTimeout(window.noticeTimer);window.noticeTimer=setTimeout(()=>notice.classList.remove('show'),4500);}
-document.getElementById('login').addEventListener('submit',e=>{e.preventDefault();inform('Giriş işlemleri için hesap sunucusu bağlantısı henüz kurulmadı.');});
-document.getElementById('register').addEventListener('submit',e=>{e.preventDefault();const p=document.querySelector('.reg-pass').value,c=document.querySelector('.reg-confirm').value;if(p!==c){inform('Şifreler birbiriyle eşleşmiyor.');return;}inform('Kayıt işlemleri için hesap sunucusu bağlantısı henüz kurulmadı.');});
-document.querySelector('.forgot').addEventListener('click',e=>{e.preventDefault();inform('Şifre yenileme hizmeti henüz sunucuya bağlı değil.');});
+const API="https://deluxgamehack-api.onrender.com";
+const notice=document.getElementById("notice");
+function inform(message){notice.textContent=message;notice.classList.add("show");clearTimeout(window.noticeTimer);window.noticeTimer=setTimeout(()=>notice.classList.remove("show"),5000);}
+async function request(path,body,token){const response=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body)});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"İşlem tamamlanamadı.");return data;}
+document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");button.disabled=true;try{const data=await request("/api/login",{identity:form.elements.username.value,password:form.elements.password.value});localStorage.setItem("delux_session",data.token);inform("Hoş geldin, "+data.user.username+". Giriş başarılı.");}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.":err.message);}finally{button.disabled=false;}});
+document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector("button");const password=form.elements.new_password.value;if(password!==form.elements.confirm_password.value){inform("Şifreler birbiriyle eşleşmiyor.");return;}button.disabled=true;try{const data=await request("/api/register",{username:form.elements.new_username.value,email:form.elements.email.value,password});localStorage.setItem("delux_session",data.token);inform("Hesabın oluşturuldu. Hoş geldin, "+data.user.username+".");form.reset();}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya şu anda ulaşılamıyor. Biraz sonra tekrar deneyin.":err.message);}finally{button.disabled=false;}});
+document.querySelector(".forgot").addEventListener("click",e=>{e.preventDefault();inform("Şifre yenileme için e-posta gönderim hizmeti henüz yapılandırılmadı.");});
+(async()=>{const token=localStorage.getItem("delux_session");if(!token)return;try{const response=await fetch(API+"/api/me",{headers:{Authorization:"Bearer "+token}});if(!response.ok){localStorage.removeItem("delux_session");return;}const data=await response.json();inform("Oturum açık: "+data.user.username);}catch{} })();
 </script>
 </body>
 </html>
