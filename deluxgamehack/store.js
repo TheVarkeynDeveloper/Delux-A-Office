@@ -54,12 +54,25 @@ function renderProducts(){
   const desc=el("p","",product.description);
   const prices=el("div","store-prices");
   prices.append(el("del","",money(product.listPricePer10k)+" / 10 bin"),el("strong","",money(product.salePricePer10k)+" / 10 bin"));
+  const livePrice=el("div","store-live-price");
+  const updateLivePrice=()=>{
+   const amount=Number(qty.value||10000);
+   const current=productTotal(product,amount);
+   const list=productListTotal(product,amount);
+   livePrice.innerHTML="";
+   livePrice.append(el("span","", "Seçilen miktar: "+amountLabel(amount)));
+   const totalLine=el("div","store-live-price-total");
+   totalLine.append(el("del","",money(list)),el("strong","",money(current)));
+   livePrice.append(totalLine);
+  };
   const actions=el("div","store-product-actions");
   const qty=el("select","store-product-qty");qty.setAttribute("aria-label",product.title+" miktarı");
   for(let amount=10000;amount<=100000;amount+=10000){const option=el("option","",amountLabel(amount));option.value=String(amount);qty.append(option)}
+  qty.addEventListener("change",updateLivePrice);
   const add=el("button","store-add","SEPETE EKLE");add.type="button";
   add.onclick=()=>{const amount=Number(qty.value);cart[product.id]=Math.min(100000,(Number(cart[product.id])||0)+amount);saveCart();renderCart();add.textContent="EKLENDİ ✓";setTimeout(()=>add.textContent="SEPETE EKLE",1100)};
-  actions.append(qty,add);card.append(top,category,title,desc,prices,actions);productHost.append(card);
+  updateLivePrice();
+  actions.append(qty,add);card.append(top,category,title,desc,prices,livePrice,actions);productHost.append(card);
  });
 }
 function getToken(){return sessionStorage.getItem("delux_session")||localStorage.getItem("delux_session")||""}

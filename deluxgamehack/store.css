@@ -85,3 +85,9 @@
 .store-cart input,.store-cart select{width:100%;min-height:40px;padding:10px;border:1px solid #48334d;border-radius:8px;background:#08060d;color:#fff;font:11px Inter,sans-serif}
 .store-cart input{resize:none}
 .store-cart select option{background:#100b16;color:#fff}
+
+/* Live quantity price preview */
+.store-live-price{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-5px 0 13px;padding:9px 10px;border:1px solid #5b285d;border-radius:8px;background:#1a1020;color:#c7b6cc;font-size:10px}
+.store-live-price-total{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.store-live-price-total del{color:#81748a;font-size:10px}
+.store-live-price-total strong{color:#ff83ad;font-size:16px;font-weight:900}
