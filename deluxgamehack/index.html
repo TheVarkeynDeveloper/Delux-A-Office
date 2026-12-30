@@ -32,7 +32,7 @@ function inform(message){notice.textContent=message;notice.classList.add("show")
 async function request(path,body,token,method){const response=await fetch(API+path,{method:method||(body?"POST":"GET"),headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||"İşlem tamamlanamadı.");return data}
 function setSession(token,user,remember){(remember?localStorage:sessionStorage).setItem("delux_session",token);(remember?sessionStorage:localStorage).removeItem("delux_session");showDashboard(user)}
 function token(){return sessionStorage.getItem("delux_session")||localStorage.getItem("delux_session")}
-function clearSession(){sessionStorage.removeItem("delux_session");localStorage.removeItem("delux_session");dashboard.classList.remove("show");authWrap.classList.remove("hidden");document.getElementById("adminPanel").classList.remove("show");document.getElementById("userEmail").textContent=""}
+function clearSession(){sessionStorage.removeItem("delux_session");localStorage.removeItem("delux_session");dashboard.classList.remove("show");authWrap.classList.remove("hidden");document.getElementById("adminPanel").classList.remove("show");document.getElementById("userEmail").textContent="";document.getElementById("downloadList").innerHTML="";document.getElementById("ticketList").innerHTML=""}
 function showDashboard(user){document.getElementById("welcome").textContent=user.username;document.getElementById("userEmail").textContent=user.email||"";dashboard.classList.add("show");authWrap.classList.add("hidden");inform("Oturum başarıyla açıldı.");loadUserData();if(user.role==="admin"){document.getElementById("adminPanel").classList.add("show");loadAdmin()}}
 
 let allGames=[];
@@ -82,8 +82,46 @@ async function loadGames(){
   const d=await request("/api/games");allGames=d.games||[];renderGames();
  }catch(e){document.getElementById("gameCount").textContent="Katalog şu anda yüklenemiyor.";inform("Oyun kataloğu yüklenemedi: "+e.message)}
 }
-async function loadUserData(){if(!token())return;try{const d=await request("/api/me/tickets",null,token());const host=document.getElementById("ticketList");host.innerHTML="";d.tickets.forEach(t=>{const el=document.createElement("div");el.className="ticket";el.textContent="#"+t.id+" · "+t.subject+" · "+t.status+(t.admin_reply?" · Yanıt: "+t.admin_reply:"");host.append(el)})}catch{}}
-async function loadAdmin(){try{const d=await request("/api/admin/overview",null,token());const host=document.getElementById("adminStats");host.innerHTML="";[["Üyeler",d.users],["Oyunlar",d.games.total],["Yayında",d.games.published],["Açık destek",d.openTickets],["İndirme kayıtları",d.downloads]].forEach(([k,v])=>{const el=document.createElement("div");el.className="feature";el.textContent=k+": "+v;host.append(el)});const t=await request("/api/admin/tickets",null,token());const list=document.getElementById("adminTickets");list.innerHTML="";t.tickets.forEach(x=>{const el=document.createElement("div");el.className="ticket";const p=document.createElement("p");p.textContent="#"+x.id+" · "+x.subject+" · "+x.message;const reply=document.createElement("textarea");reply.className="field";reply.placeholder="Yanıt";reply.value=x.admin_reply||"";const select=document.createElement("select");select.className="field";["open","in_progress","resolved"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;select.append(o)});select.value=x.status;const b=document.createElement("button");b.className="btn ghost";b.textContent="Talebi güncelle";b.onclick=async()=>{try{await request("/api/admin/tickets/"+x.id,{status:select.value,reply:reply.value},token());inform("Destek talebi güncellendi.");loadAdmin()}catch(e){inform(e.message)}};el.append(p,reply,select,b);list.append(el)})}catch(e){inform("Yönetici paneli yüklenemedi: "+e.message)}}
+async function loadUserData(){
+ if(!token())return;
+ try{
+  const [tickets,downloads]=await Promise.all([request("/api/me/tickets",null,token()),request("/api/me/downloads",null,token())]);
+  const host=document.getElementById("ticketList");host.innerHTML="";
+  (tickets.tickets||[]).forEach(t=>{const el=document.createElement("div");el.className="ticket";el.textContent="#"+t.id+" · "+t.subject+" · "+t.status+(t.admin_reply?" · Yanıt: "+t.admin_reply:"");host.append(el)});
+  const history=document.getElementById("downloadList");history.innerHTML="";
+  if(!(downloads.downloads||[]).length){history.textContent="Henüz indirme kaydı yok.";return;}
+  downloads.downloads.forEach(d=>{const el=document.createElement("div");el.className="download-row";const date=d.created_at?new Date(d.created_at).toLocaleString("tr-TR"):"";el.textContent=(d.title||d.game_slug)+" · "+date;history.append(el)});
+ }catch(e){inform("Hesap bilgileri yüklenemedi: "+e.message)}
+}
+async function loadAdmin(){
+ try{
+  const d=await request("/api/admin/overview",null,token());
+  const host=document.getElementById("adminStats");host.innerHTML="";
+  [["Üyeler",d.users],["Oyunlar",d.games.total],["Yayında",d.games.published],["Açık destek",d.openTickets],["İndirme kayıtları",d.downloads]].forEach(([k,v])=>{const el=document.createElement("div");el.className="feature";el.textContent=k+": "+v;host.append(el)});
+  const games=await request("/api/admin/games",null,token());
+  const gameHost=document.getElementById("adminGames");gameHost.innerHTML="";
+  (games.games||[]).forEach(g=>{
+   const row=document.createElement("div");row.className="admin-game-row";
+   const info=document.createElement("div");const strong=document.createElement("strong");strong.textContent=g.icon+" "+g.title;const small=document.createElement("small");small.textContent=g.slug+" · "+g.platform+" · "+g.status;info.append(strong,small);
+   const status=document.createElement("select");status.className="field";["draft","published","archived"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v==="draft"?"Taslak":v==="published"?"Yayında":"Arşiv";status.append(o)});status.value=g.status;
+   const update=document.createElement("button");update.className="btn ghost";update.textContent="Durumu güncelle";
+   update.addEventListener("click",async()=>{try{await request("/api/admin/games/"+encodeURIComponent(g.slug),{status:status.value,permissionNote:g.permissionNote},token(),"PATCH");inform("İçerik durumu güncellendi.");loadGames();loadAdmin()}catch(e){inform(e.message)}});
+   row.append(info,status,update);gameHost.append(row);
+  });
+  const t=await request("/api/admin/tickets",null,token());
+  const list=document.getElementById("adminTickets");list.innerHTML="";
+  (t.tickets||[]).forEach(x=>{
+   const el=document.createElement("div");el.className="ticket";
+   const p=document.createElement("p");p.textContent="#"+x.id+" · "+x.subject+" · "+x.message;
+   const reply=document.createElement("textarea");reply.className="field";reply.placeholder="Yanıt";reply.value=x.admin_reply||"";
+   const select=document.createElement("select");select.className="field";
+   ["open","in_progress","resolved"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v==="open"?"Açık":v==="in_progress"?"İşlemde":"Çözüldü";select.append(o)});select.value=x.status;
+   const button=document.createElement("button");button.className="btn ghost";button.textContent="Talebi güncelle";
+   button.onclick=async()=>{try{await request("/api/admin/tickets/"+x.id,{status:select.value,reply:reply.value},token(),"PATCH");inform("Destek talebi güncellendi.");loadAdmin()}catch(e){inform(e.message)}};
+   el.append(p,reply,select,button);list.append(el);
+  });
+ }catch(e){inform("Yönetici paneli yüklenemedi: "+e.message)}
+}
 document.getElementById("bootstrapForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;try{await request("/api/admin/bootstrap",{bootstrapToken:f.elements.bootstrapToken.value},token());f.reset();const d=await request("/api/me",null,token());inform("Yönetici erişimi etkinleştirildi.");showDashboard(d.user)}catch(err){inform(err.message)}});
 document.getElementById("passwordForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;try{const d=await request("/api/me/password",{currentPassword:f.elements.currentPassword.value,newPassword:f.elements.newPassword.value},token());f.reset();inform(d.message)}catch(err){inform(err.message)}});
 document.getElementById("supportForm").addEventListener("submit",async e=>{e.preventDefault();if(!token()){inform("Destek talebi göndermek için önce giriş yap.");return}const f=e.currentTarget;try{await request("/api/support",{subject:f.elements.subject.value,message:f.elements.message.value},token());f.reset();inform("Destek talebin kaydedildi.");loadUserData()}catch(err){inform(err.message)}});
@@ -93,6 +131,7 @@ document.getElementById("login").addEventListener("submit",async e=>{e.preventDe
 document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");if(f.elements.password.value!==f.elements.confirm.value){inform("Şifreler birbiriyle eşleşmiyor.");return}b.disabled=true;try{const d=await request("/api/register",{username:f.elements.username.value,email:f.elements.email.value,password:f.elements.password.value});setSession(d.token,d.user,true);f.reset()}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.":err.message)}finally{b.disabled=false}});
 document.getElementById("logout").addEventListener("click",async()=>{const t=token();try{if(t)await request("/api/logout",{},t)}catch{}clearSession();inform("Oturum kapatıldı.")});
 (async()=>{const t=token();if(!t)return;try{const d=await request("/api/me",null,t);showDashboard(d.user)}catch{clearSession()}})();
+document.getElementById("gameSearch").addEventListener("input",renderGames);document.getElementById("gamePlatform").addEventListener("change",renderGames);
 loadGames();
 document.querySelectorAll("[data-game]").forEach(button=>button.addEventListener("click",()=>{const game=button.dataset.game;inform(game==="oxide"?"OXIDE: içerik listesi henüz yönetim panelinden yayınlanmadı.":game==="kingdom"?"Kingdom Rush: içerik listesi henüz yönetim panelinden yayınlanmadı.":"Yeni oyun duyuruları hazırlanıyor.");document.getElementById("account").scrollIntoView({behavior:"smooth"})}));
 </script></body></html>
