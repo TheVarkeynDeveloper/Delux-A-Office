@@ -379,7 +379,7 @@ app.post("/api/analytics/heartbeat",visitorLimiter,async(req,res,next)=>{
     const userAgent=String(req.get("user-agent")||"");
     if(/bot|crawler|spider|slurp|preview|headless|curl|wget|uptime|monitor/i.test(userAgent))return res.status(202).json({tracked:false});
     const rawPath=String(req.body?.path||"/").slice(0,240);
-    const currentPath=(rawPath.startsWith("/")?rawPath.split("?")[0].replace(/[\\u0000-\\u001f\\u007f]/g,"").slice(0,180):"/")||"/";
+    const currentPath=(rawPath.startsWith("/")?rawPath.split("?")[0].replace(/[\x00-\x1f\x7f]/g,"").slice(0,180):"/")||"/";
     const visitorHash=crypto.createHmac("sha256",blindIndexKey).update(visitorId).digest("hex");
     const sessionHash=crypto.createHmac("sha256",blindIndexKey).update(sessionId).digest("hex");
     const client=await pool.connect();
