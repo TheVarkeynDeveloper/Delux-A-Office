@@ -90,8 +90,10 @@ async function initializeDatabase() {
   `);
 }
 app.get("/health", async (_req,res) => {
-  const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready");
-  res.json({ ok:true, service:"deluxgamehack-api", database:"connected", schema:result.rows[0].schema, usersReady:result.rows[0].users_ready, gamesReady:result.rows[0].games_ready });
+  const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
+  const row=result.rows[0];
+  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.recovery_ready;
+  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, recoveryReady:row.recovery_ready });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
   let client;
