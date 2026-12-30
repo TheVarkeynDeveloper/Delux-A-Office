@@ -73,21 +73,21 @@ function notify(message){if(typeof window.inform==="function")window.inform(mess
 function addDashboardViews(){
  const userNav=document.querySelector("#dashboard .dgh-control-sidebar .dgh-side-nav");
  if(userNav&&!document.getElementById("storeOrdersNav")){
-  const button=el("button","","");button.type="button";button.id="storeOrdersNav";button.dataset.view="store-orders";button.innerHTML="<span>🛒</span> Mağaza Siparişlerim";button.addEventListener("click",()=>openDashboardView("store-orders"));userNav.append(button);
+  const button=el("button","","");button.type="button";button.id="storeOrdersNav";button.dataset.view="store-orders";button.innerHTML="<span>🛒</span> Kaynak Taleplerim";button.addEventListener("click",()=>openDashboardView("store-orders"));userNav.append(button);
  }
  const adminNav=document.querySelector("#adminNav .dgh-side-nav");
  if(adminNav&&!document.getElementById("storeAdminNav")){
-  const button=el("button","","");button.type="button";button.id="storeAdminNav";button.dataset.view="store-admin-orders";button.innerHTML="<span>◈</span> Mağaza Talepleri <b id='storePendingBadge' class='store-pending-badge'>0</b>";button.addEventListener("click",()=>openDashboardView("store-admin-orders"));adminNav.append(button);
+  const button=el("button","","");button.type="button";button.id="storeAdminNav";button.dataset.view="store-admin-orders";button.innerHTML="<span>◈</span> Kaynak Talepleri <b id='storePendingBadge' class='store-pending-badge'>0</b>";button.addEventListener("click",()=>openDashboardView("store-admin-orders"));adminNav.append(button);
  }
  const workspace=document.querySelector(".dgh-workspace");
  if(workspace&&!document.getElementById("view-store-orders")){
-  workspace.insertAdjacentHTML("beforeend",'<section class="dgh-dashboard-view store-dashboard-view" id="view-store-orders"><div class="dgh-view-heading"><span>DELUX / STORE</span><h3>Mağaza Siparişlerim</h3><p>Oluşturduğun satın alma taleplerini ve yönetici yanıtlarını buradan takip et.</p></div><div id="myStoreOrders" class="store-order-list"><p class="store-empty">Sipariş geçmişi yükleniyor…</p></div></section><section class="dgh-dashboard-view store-dashboard-view" id="view-store-admin-orders"><div class="dgh-view-heading"><span>ADMIN / COMMERCE</span><h3>Mağaza Talep Merkezi</h3><p>Yeni satın alma taleplerini incele, durumlarını güncelle ve kullanıcıya yönetici notu bırak.</p></div><div class="store-admin-toolbar"><span>CANLI TALEP KUYRUĞU</span><button type="button" id="storeAdminRefresh" class="store-refresh">YENİLE ↻</button></div><div id="adminStoreOrders" class="store-order-list"><p class="store-empty">Talepler yükleniyor…</p></div></section>');
+  workspace.insertAdjacentHTML("beforeend",'<section class="dgh-dashboard-view store-dashboard-view" id="view-store-orders"><div class="dgh-view-heading"><span>DELUX / RUST</span><h3>Kaynak Taleplerim</h3><p>Oluşturduğun satın alma taleplerini ve yönetici yanıtlarını buradan takip et.</p></div><div id="myStoreOrders" class="store-order-list"><p class="store-empty">Sipariş geçmişi yükleniyor…</p></div></section><section class="dgh-dashboard-view store-dashboard-view" id="view-store-admin-orders"><div class="dgh-view-heading"><span>ADMIN / COMMERCE</span><h3>Kaynak Talep Merkezi</h3><p>Yeni satın alma taleplerini incele, durumlarını güncelle ve kullanıcıya yönetici notu bırak.</p></div><div class="store-admin-toolbar"><span>CANLI TALEP KUYRUĞU</span><button type="button" id="storeAdminRefresh" class="store-refresh">YENİLE ↻</button></div><div id="adminStoreOrders" class="store-order-list"><p class="store-empty">Talepler yükleniyor…</p></div></section>');
  }
 }
 function openDashboardView(view){
  if(typeof window.switchDashboardView==="function")window.switchDashboardView(view);
  const title=document.getElementById("dashboardViewTitle"),subtitle=document.getElementById("dashboardViewSubtitle");
- if(title)title.textContent=view==="store-admin-orders"?"Mağaza Talep Merkezi":"Mağaza Siparişlerim";
+ if(title)title.textContent=view==="store-admin-orders"?"Kaynak Talep Merkezi":"Kaynak Taleplerim";
  if(subtitle)subtitle.textContent=view==="store-admin-orders"?"Yeni talepleri incele ve yönet.":"Satın alma taleplerinin durumunu takip et.";
  if(view==="store-orders")loadMyOrders();
  if(view==="store-admin-orders")loadAdminOrders();
