@@ -5,14 +5,39 @@
   mount.innerHTML=`
     <div class="bp-shell">
       <div class="bp-topbar">
-        <div class="bp-project-name"><span class="bp-project-mark">⌂</span><div><b>DELUX / BASE ARCHITECT</b><small>RUST BUILD PLANNER · 3M GRID</small></div></div>
+        <div class="bp-project-name"><span class="bp-project-mark">⌂</span><div><b>DELUX / BASE ARCHITECT</b><small>RUST BUILD SYSTEM · 3M SNAP GRID</small></div></div>
         <div class="bp-top-actions">
           <button class="bp-btn" id="bpNew">＋ Yeni Plan</button>
-          <button class="bp-btn" id="bpSample">▦ 2×2 Örnek</button>
+          <button class="bp-btn" id="bpSample">▦ Örnek Üs</button>
           <button class="bp-btn" id="bpSave">◈ Kaydet</button>
           <button class="bp-btn primary" id="bpExport">↓ JSON Dışa Aktar</button>
         </div>
       </div>
+      <section class="bp-generator" aria-label="Tek tıkla Rust üs oluşturucu">
+        <div class="bp-generator-head">
+          <div class="bp-generator-title">
+            <span>DELUX PROCEDURAL BUILD ENGINE / 01</span>
+            <b>TEK TIKLA <i>ÜS OLUŞTUR</i></b>
+            <small>Boyutunu seç. Motor her çalıştırmada yeni bir yerleşim üretip 3D sahnede parça parça kursun.</small>
+          </div>
+          <div class="bp-generator-controls">
+            <label>ÜS BOYUTU<select id="bpGenSize"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option></select></label>
+            <label>KAT SAYISI<select id="bpGenFloors"><option value="1">1 Kat</option><option value="2" selected>2 Kat</option><option value="3">3 Kat</option></select></label>
+            <label>TASARIM<select id="bpGenStyle"><option value="random" selected>Her seferinde farklı</option><option value="compact">Kompakt</option><option value="courtyard">Avlulu</option><option value="split">Bölmeli</option><option value="tower">Dikey</option></select></label>
+            <button class="bp-btn primary bp-generate-btn" id="bpGenerate"><span>✦</span> TEK TIKLA OLUŞTUR</button>
+          </div>
+        </div>
+        <div class="bp-generator-progress">
+          <div class="bp-gen-status"><b id="bpGenStatus">SİSTEM HAZIR</b><span id="bpGenCount">0 / 0 PARÇA</span></div>
+          <div class="bp-gen-track"><i id="bpGenProgress"></i></div>
+          <div class="bp-gen-foot"><span id="bpGenLog">Her çalıştırmada farklı bir üs planı üretilecek.</span><span id="bpGenSeed">SEED: —</span></div>
+          <div class="bp-gen-actions">
+            <button class="bp-btn" id="bpGenPause" disabled>Ⅱ DURAKLAT</button>
+            <button class="bp-btn" id="bpGenStop" disabled>■ DURDUR</button>
+            <button class="bp-btn" id="bpGenAgain" disabled>↻ YENİ RASTGELE ÜS</button>
+          </div>
+        </div>
+      </section>
       <div class="bp-main">
         <aside class="bp-left">
           <div class="bp-tool-group">
@@ -31,7 +56,16 @@
               <button class="bp-tool" data-tool="triangleFloor"><span class="bp-tool-icon">◢</span><b>Üçgen Zemin</b><small>Y</small></button>
               <button class="bp-tool" data-tool="floorFrame"><span class="bp-tool-icon">▧</span><b>Zemin Çerçevesi</b><small>J</small></button>
               <button class="bp-tool" data-tool="roof"><span class="bp-tool-icon">⌂</span><b>Çatı</b><small>R</small></button>
-              <button class="bp-tool" data-tool="stairs"><span class="bp-tool-icon">▥</span><b>Merdiven</b><small>S</small></button>
+              <button class="bp-tool" data-tool="foundationSteps"><span class="bp-tool-icon">▰</span><b>Temel Basamağı</b><small>B</small></button>
+              <button class="bp-tool" data-tool="ramp"><span class="bp-tool-icon">◢</span><b>Rampa</b><small>A</small></button>
+              <button class="bp-tool" data-tool="steps"><span class="bp-tool-icon">▥</span><b>Basamak</b><small>P</small></button>
+              <button class="bp-tool" data-tool="triangleFloorFrame"><span class="bp-tool-icon">◫</span><b>Üçgen Zemin Çerçevesi</b><small>K</small></button>
+              <button class="bp-tool" data-tool="triangleRoof"><span class="bp-tool-icon">⌂</span><b>Üçgen Çatı</b><small>U</small></button>
+              <button class="bp-tool" data-tool="stairsL"><span class="bp-tool-icon">↳</span><b>L Merdiven</b><small>1</small></button>
+              <button class="bp-tool" data-tool="stairsU"><span class="bp-tool-icon">↕</span><b>U Merdiven</b><small>2</small></button>
+              <button class="bp-tool" data-tool="stairsSpiral"><span class="bp-tool-icon">⟳</span><b>Sarmal Merdiven</b><small>3</small></button>
+              <button class="bp-tool" data-tool="stairsTriangle"><span class="bp-tool-icon">◢</span><b>Üçgen Sarmal Merdiven</b><small>4</small></button>
+              <button class="bp-tool" data-tool="stairs"><span class="bp-tool-icon">▥</span><b>Eski Merdiven</b><small>S</small></button>
             </div>
           </div>
           <div class="bp-tool-group">
@@ -126,8 +160,17 @@
     floor:{name:"Kat / Zemin",icon:"▤",cost:"half",surface:true},
     triangleFloor:{name:"Üçgen Zemin",icon:"◢",cost:"triangle",surface:true},
     floorFrame:{name:"Zemin Çerçevesi",icon:"▧",cost:"half",surface:true},
-    roof:{name:"Çatı",icon:"⌂",cost:"half",surface:true},
-    stairs:{name:"Merdiven",icon:"▥",cost:"full"}
+    roof:{name:"Kare Çatı",icon:"⌂",cost:"half",surface:true},
+    triangleRoof:{name:"Üçgen Çatı",icon:"⌂",cost:"half",surface:true},
+    triangleFloorFrame:{name:"Üçgen Zemin Çerçevesi",icon:"◫",cost:"triangle",surface:true},
+    foundationSteps:{name:"Temel Basamağı",icon:"▰",cost:"triangle"},
+    ramp:{name:"Rampa",icon:"◢",cost:"triangle"},
+    steps:{name:"Basamak",icon:"▥",cost:"triangle"},
+    stairs:{name:"Eski Merdiven",icon:"▥",cost:"full"},
+    stairsL:{name:"L Merdiven",icon:"↳",cost:"full"},
+    stairsU:{name:"U Merdiven",icon:"↕",cost:"full"},
+    stairsSpiral:{name:"Sarmal Merdiven",icon:"⟳",cost:"full"},
+    stairsTriangle:{name:"Üçgen Sarmal Merdiven",icon:"◢",cost:"full"}
   };
   const COSTS={
     full:{twig:50,wood:200,stone:300,metal:200,armored:25},
@@ -142,12 +185,15 @@
     metal:{name:"Sac Metal",resource:"metal",label:"Metal Parçası",color:0x718694,health:1000},
     armored:{name:"Zırhlı",resource:"hqm",label:"Yüksek Kaliteli Metal",color:0x4d5969,health:2000}
   };
+  const GRADE_MATERIALS={};
+  const GENERATOR_STYLES=["compact","courtyard","split","tower"];
   const RESOURCE_NAMES={wood:"Odun",stone:"Taş",metal:"Metal Parçası",hqm:"Yüksek Kaliteli Metal"};
   const STORAGE_KEY="dgh_rust_base_planner_v1";
   const validTypes=new Set(Object.keys(TYPES));
   let pieces=[],selectedId=null,activeTool="select",activeGrade="stone",activeLevel=0;
   let undoStack=[],redoStack=[],toastTimer=null,topView=false,three=null,controls=null,renderer=null,scene=null,camera=null,raycaster=null,groundPlane=null,ghost=null,ghostMaterial=null,buildingGroup=null,selectedGroup=null;
   let pointerDown=null,currentWorld={x:0,z:0},resizeObserver=null;
+  let generationToken=0,generationPaused=false,generationActive=false,generationLastPlan=[];
   const uid=()=> "bp_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
   function loadLocal(){
     try{
