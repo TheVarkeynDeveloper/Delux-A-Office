@@ -162,9 +162,9 @@
     roof:{name:"Kare Çatı",icon:"⌂",cost:"half",surface:true},
     triangleRoof:{name:"Üçgen Çatı",icon:"⌂",cost:"half",surface:true},
     triangleFloorFrame:{name:"Üçgen Zemin Çerçevesi",icon:"◫",cost:"triangle",surface:true},
-    foundationSteps:{name:"Temel Basamağı",icon:"▰",cost:"triangle"},
-    ramp:{name:"Rampa",icon:"◢",cost:"triangle"},
-    steps:{name:"Basamak",icon:"▥",cost:"triangle"},
+    foundationSteps:{name:"Temel Basamağı",icon:"▰",cost:"triangleBase"},
+    ramp:{name:"Rampa",icon:"◢",cost:"triangleBase"},
+    steps:{name:"Basamak",icon:"▥",cost:"triangleBase"},
     stairs:{name:"Eski Merdiven",icon:"▥",cost:"full"},
     stairsL:{name:"L Merdiven",icon:"↳",cost:"full"},
     stairsU:{name:"U Merdiven",icon:"↕",cost:"full"},
@@ -937,8 +937,14 @@
       const edge=edgePosition(desc.cellX,desc.cellZ,desc.side);x=edge.x;z=edge.z;rotation=edge.rotation;
       height=desc.type==="halfWall"?1.5:desc.type==="lowWall"?.7:3;y=desc.level*3+height/2;depth=.18;
     }else if(TYPES[desc.type]?.surface){height=.2;depth=3;y=(desc.level+1)*3-.1;}
-    else if(desc.type==="stairs"){height=1.6;y=desc.level*3+.8;}
-    const geo=new three.BoxGeometry(width,height,depth),mesh=new three.Mesh(geo,ghostMaterial);
+    else if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle"].includes(desc.type)){height=2.4;y=desc.level*3+1.2;}
+    else if(desc.type==="ramp"){height=.8;y=desc.level*3+.4;}
+    else if(desc.type==="steps"||desc.type==="foundationSteps"){height=.9;y=desc.level*3+.45;}
+    let geo;
+    if(["triangle","triangleFloor","triangleRoof","triangleFloorFrame"].includes(desc.type))geo=makeTriangleGeometry();
+    else if(desc.type==="ramp")geo=makeRampGeometry();
+    else geo=new three.BoxGeometry(width,height,depth);
+    const mesh=new three.Mesh(geo,ghostMaterial);
     mesh.position.set(x,y,z);mesh.rotation.y=rotation;ghost.add(mesh);
   }
   function showGhost(desc){
