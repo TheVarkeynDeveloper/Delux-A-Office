@@ -37,6 +37,10 @@ function admin(req,res,next) {
   if (!["admin","founder"].includes(req.user?.role)) return res.status(403).json({ error:"Bu işlem için yönetici yetkisi gerekiyor." });
   next();
 }
+function founderOnly(req,res,next) {
+  if (req.user?.role !== "founder") return res.status(403).json({ error:"Kullanıcı kayıtlarına yalnızca kurucu erişebilir." });
+  next();
+}
 const slugify = value => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
 const allowedPlatforms = new Set(["Mobil","PC","Mobil / PC"]);
 const allowedStatuses = new Set(["draft","published","archived"]);
@@ -48,6 +52,7 @@ async function initializeDatabase() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS membership_tier TEXT NOT NULL DEFAULT 'normal';
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS user_sessions_user_created_idx ON user_sessions(user_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS vip_invite_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), claimed_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL);
     CREATE TABLE IF NOT EXISTS games (
@@ -303,6 +308,30 @@ app.get("/api/admin/overview",auth,admin,async(req,res,next)=>{
       pool.query("SELECT COUNT(*)::int AS count FROM download_events")
     ]);
     res.json({users:users.rows[0].count,games:games.rows[0],openTickets:tickets.rows[0].open,downloads:downloads.rows[0].count});
+  }catch(err){next(err);}
+});
+app.get("/api/admin/users",auth,founderOnly,async(req,res,next)=>{
+  try{
+    const page=Math.max(1,Math.min(100000,Number.parseInt(req.query.page,10)||1));
+    const limit=Math.max(10,Math.min(100,Number.parseInt(req.query.limit,10)||40));
+    const q=String(req.query.q||"").trim().slice(0,80);
+    const role=String(req.query.role||"").trim();
+    const tier=String(req.query.tier||"").trim();
+    const values=[],where=[];
+    if(q){values.push("%"+q+"%");const textIndex=values.length;values.push(q);const idIndex=values.length;where.push("(u.username ILIKE $"+textIndex+" OR u.email ILIKE $"+textIndex+" OR u.id::text=$"+idIndex+")");}
+    if(["founder","admin","user"].includes(role)){values.push(role);where.push("u.role=$"+values.length);}
+    if(["vip","normal"].includes(tier)){values.push(tier);where.push("u.membership_tier=$"+values.length);}
+    const whereSql=where.length?" WHERE "+where.join(" AND "):"";
+    const countQuery=await pool.query("SELECT COUNT(*)::int AS total FROM users u"+whereSql,values);
+    const [summary,rows]=await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE membership_tier='vip')::int AS vip,COUNT(*) FILTER(WHERE membership_tier='normal' OR membership_tier IS NULL)::int AS normal,COUNT(*) FILTER(WHERE role='founder')::int AS founders FROM users"),
+      pool.query(
+        "SELECT u.id,u.username,u.email,u.role,u.membership_tier,u.created_at,COALESCE(d.total_downloads,0)::int AS total_downloads,COALESCE(t.total_tickets,0)::int AS total_tickets,COALESCE(t.open_tickets,0)::int AS open_tickets,COALESCE(s.active_sessions,0)::int AS active_sessions,s.last_session_at FROM users u LEFT JOIN (SELECT user_id,COUNT(*)::int AS total_downloads FROM download_events GROUP BY user_id) d ON d.user_id=u.id::text LEFT JOIN (SELECT user_id,COUNT(*)::int AS total_tickets,COUNT(*) FILTER(WHERE status IN ('open','in_progress'))::int AS open_tickets FROM support_tickets GROUP BY user_id) t ON t.user_id=u.id::text LEFT JOIN (SELECT user_id,COUNT(*) FILTER(WHERE expires_at>NOW())::int AS active_sessions,MAX(created_at) AS last_session_at FROM user_sessions GROUP BY user_id) s ON s.user_id=u.id"+whereSql+" ORDER BY u.created_at DESC,u.id DESC LIMIT $"+(values.length+1)+" OFFSET $"+(values.length+2),
+        [...values,limit,(page-1)*limit]
+      )
+    ]);
+    const total=countQuery.rows[0].total;
+    res.json({users:rows.rows,summary:summary.rows[0],pagination:{page,limit,total,totalPages:Math.max(1,Math.ceil(total/limit))}});
   }catch(err){next(err);}
 });
 app.get("/api/admin/games",auth,admin,async(req,res,next)=>{
