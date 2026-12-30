@@ -227,7 +227,7 @@
   function setTool(tool){
     activeTool=validTypes.has(tool)||tool==="select"?tool:"select";
     mount.querySelectorAll(".bp-tool").forEach(button=>button.classList.toggle("active",button.dataset.tool===activeTool));
-    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],triangleFloor:["ÜÇGEN ZEMİN","Destekli hücrenin üstüne üçgen zemin yerleştir."],floorFrame:["ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne zemin çerçevesi yerleştir."],roof:["ÇATI","En az iki destek duvarı olan hücrenin üstüne çatı yerleştir."],stairs:["MERDİVEN","Destekli bir hücreye merdiven yerleştir."]};
+    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],triangleFloor:["ÜÇGEN ZEMİN","Destekli hücrenin üstüne üçgen zemin yerleştir."],floorFrame:["ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne zemin çerçevesi yerleştir."],triangleFloorFrame:["ÜÇGEN ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne üçgen çerçeveyi yerleştir."],roof:["KARE ÇATI","Destekli hücrenin üst yüzeyine çatı yerleştir."],triangleRoof:["ÜÇGEN ÇATI","Üçgen destek alanının üzerine çatı yerleştir."],foundationSteps:["TEMEL BASAMAĞI","Bir temel kenarına basamak yerleştir."],ramp:["RAMPA","Destekli temel veya zemin kenarına rampa yerleştir."],steps:["BASAMAK","Temel veya zemine yarım kat basamak yerleştir."],stairs:["ESKİ MERDİVEN","Destekli bir hücreye merdiven yerleştir."],stairsL:["L MERDİVEN","Destekli bir hücreye L merdiven yerleştir."],stairsU:["U MERDİVEN","Destekli bir hücreye U merdiven yerleştir."],stairsSpiral:["SARMAL MERDİVEN","Destekli bir hücreye sarmal merdiven yerleştir."],stairsTriangle:["ÜÇGEN SARMAL MERDİVEN","Destekli hücreye üçgen sarmal merdiven yerleştir."]};
     $$("#bpHintTitle").textContent=titles[activeTool][0];$$("#bpHintText").textContent=titles[activeTool][1];
     updateGhostVisibility();
   }
@@ -319,14 +319,15 @@
       return d;
     }
     if(TYPES[activeTool]?.surface){
-      const walls=countWalls(cx,cz,activeLevel);
-      if(walls<2){d.valid=false;d.reason="Zemin/çatı için aynı hücrede en az iki destek duvarı gerekir."}
+      const supported=hasSupport(cx,cz,activeLevel)||countWalls(cx,cz,activeLevel)>=2;
+      if(!supported){d.valid=false;d.reason="Bu yüzey için altında temel veya destekli kat bulunmalı."}
       if(pieces.some(p=>TYPES[p.type]?.surface&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede bu katın üst yüzeyi zaten var."}
       return d;
     }
-    if(activeTool==="stairs"){
-      if(!hasSupport(cx,cz,activeLevel)){d.valid=false;d.reason="Merdiven için destekli bir hücre seç."}
-      if(pieces.some(p=>p.type==="stairs"&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede zaten merdiven var."}
+    const placeableOnSupport=["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle","ramp","steps","foundationSteps"];
+    if(placeableOnSupport.includes(activeTool)){
+      if(!hasSupport(cx,cz,activeLevel)){d.valid=false;d.reason="Bu parça için altında temel veya destekli zemin bulunmalı."}
+      if(pieces.some(p=>placeableOnSupport.includes(p.type)&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede zaten bir merdiven veya bağlantı parçası var."}
       return d;
     }
     return d;
@@ -371,8 +372,8 @@
     const unsupported=pieces.filter(piece=>{
       if(TYPES[piece.type]?.base)return false;
       if(TYPES[piece.type]?.wall)return !hasSupport(piece.cellX,piece.cellZ,piece.level);
-      if(piece.type==="stairs")return !hasSupport(piece.x,piece.z,piece.level);
-      if(TYPES[piece.type]?.surface)return countWalls(piece.x,piece.z,piece.level)<2;
+      if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle","ramp","steps","foundationSteps"].includes(piece.type))return !hasSupport(piece.x,piece.z,piece.level);
+      if(TYPES[piece.type]?.surface)return !hasSupport(piece.x,piece.z,piece.level)&&countWalls(piece.x,piece.z,piece.level)<2;
       return false;
     }).length;
     const score=pieces.length?Math.round(100*(pieces.length-unsupported)/pieces.length):100;
@@ -590,7 +591,7 @@
     if(event.ctrlKey&&event.key.toLowerCase()==="z"){event.preventDefault();event.shiftKey?redo():undo();return}
     if(event.key==="Delete"||event.key==="Backspace"){removeSelected();return}
     if(event.key==="Escape"){selectPiece(null);setTool("select");return}
-    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",y:"triangleFloor",j:"floorFrame",r:"roof",s:"stairs"};
+    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",y:"triangleFloor",j:"floorFrame",r:"roof",u:"triangleRoof",s:"stairs",b:"foundationSteps",a:"ramp",p:"steps",k:"triangleFloorFrame",1:"stairsL",2:"stairsU",3:"stairsSpiral",4:"stairsTriangle"};
     const next=map[event.key.toLowerCase()];if(next)setTool(next);
   }
   mount.querySelectorAll(".bp-tool").forEach(button=>button.addEventListener("click",()=>setTool(button.dataset.tool)));
