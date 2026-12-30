@@ -151,9 +151,12 @@ app.post("/api/games/:slug/download",auth,writeLimiter,async(req,res,next)=>{
   try{
     const result=await pool.query("SELECT slug,source_url,status FROM games WHERE slug=$1",[req.params.slug]);
     if(!result.rowCount||result.rows[0].status!=="published")return res.status(404).json({error:"İçerik bulunamadı."});
-    if(!result.rows[0].source_url)return res.status(409).json({error:"Bu oyun için henüz doğrulanmış bir indirme bağlantısı eklenmedi."});
+    if(!result.rows[0].source_url)return res.status(409).json({error:"Bu oyun için henüz indirme bağlantısı eklenmedi."});
+    const full=await pool.query("SELECT title,checksum,permission_note FROM games WHERE slug=$1",[req.params.slug]);
+    if(!/^[a-f0-9]{64}$/i.test(full.rows[0].checksum||""))return res.status(409).json({error:"İndirme dosyasının SHA-256 kontrol bilgisi hazır değil."});
+    if((full.rows[0].permission_note||"").length<12)return res.status(409).json({error:"İçerik izin bilgisi eksik."});
     await pool.query("INSERT INTO download_events(game_slug,user_id) VALUES($1,$2)",[req.params.slug,String(req.user.id)]);
-    res.json({url:result.rows[0].source_url});
+    res.json({url:result.rows[0].source_url,checksum:full.rows[0].checksum,title:full.rows[0].title});
   }catch(err){next(err);}
 });
 app.get("/api/me/downloads",auth,async(req,res,next)=>{
@@ -195,6 +198,7 @@ app.post("/api/admin/games",auth,admin,writeLimiter,async(req,res,next)=>{
     if(title.length<2||title.length>100||description.length>4000||category.length>60||!allowedPlatforms.has(platform)||!allowedStatuses.has(status))return res.status(400).json({error:"Oyun bilgilerini kontrol edin."});
     if(sourceUrl){let u;try{u=new URL(sourceUrl)}catch{return res.status(400).json({error:"İndirme adresi geçersiz."})}if(u.protocol!=="https:")return res.status(400).json({error:"İndirme adresi HTTPS olmalı."});}
     if(status==="published"&&permissionNote.length<12)return res.status(400).json({error:"Yayın için izin/lisans açıklaması zorunludur."});
+    if(status==="published"&&sourceUrl&&!/^[a-f0-9]{64}$/i.test(checksum))return res.status(400).json({error:"İndirilebilir içerik yayınlamak için 64 karakterlik SHA-256 özeti zorunludur."});
     const slug=slugify(req.body?.slug||title);if(!slug)return res.status(400).json({error:"Geçerli bir URL adı gerekli."});
     const result=await pool.query("INSERT INTO games(slug,title,description,platform,category,icon,status,version,source_url,checksum,permission_note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(slug) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,platform=EXCLUDED.platform,category=EXCLUDED.category,icon=EXCLUDED.icon,status=EXCLUDED.status,version=EXCLUDED.version,source_url=EXCLUDED.source_url,checksum=EXCLUDED.checksum,permission_note=EXCLUDED.permission_note,updated_at=NOW() RETURNING *",[slug,title,description,platform,category,icon,status,version,sourceUrl,checksum,permissionNote,String(req.user.id)]);
     res.status(201).json({game:cleanGame(result.rows[0])});
@@ -209,6 +213,7 @@ app.patch("/api/admin/games/:slug",auth,admin,writeLimiter,async(req,res,next)=>
     if(status!==null&&!allowedStatuses.has(status))return res.status(400).json({error:"Geçersiz yayın durumu."});
     if(status==="published"&&permissionNote===null)return res.status(400).json({error:"Yayın için izin açıklaması gerekiyor."});
     if(status==="published"&&permissionNote.length<12)return res.status(400).json({error:"Yayın için izin/lisans açıklaması zorunludur."});
+    if(status==="published"&&sourceUrl&&!/^[a-f0-9]{64}$/i.test(checksum||""))return res.status(400).json({error:"İndirilebilir içerik yayınlamak için 64 karakterlik SHA-256 özeti zorunludur."});
     if(sourceUrl!==null&&sourceUrl){let u;try{u=new URL(sourceUrl)}catch{return res.status(400).json({error:"İndirme adresi geçersiz."})}if(u.protocol!=="https:")return res.status(400).json({error:"İndirme adresi HTTPS olmalı."});}
     const result=await pool.query("UPDATE games SET status=COALESCE($1,status),permission_note=COALESCE($2,permission_note),source_url=COALESCE($3,source_url),checksum=COALESCE($4,checksum),updated_at=NOW() WHERE slug=$5 RETURNING *",[status,permissionNote,sourceUrl,checksum,req.params.slug]);
     if(!result.rowCount)return res.status(404).json({error:"Oyun bulunamadı."});
