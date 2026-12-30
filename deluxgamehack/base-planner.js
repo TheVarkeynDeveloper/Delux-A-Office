@@ -186,6 +186,7 @@
     armored:{name:"Zırhlı",resource:"hqm",label:"Yüksek Kaliteli Metal",color:0x4d5969,health:2000}
   };
   const GRADE_MATERIALS={};
+  const DETAIL_MATERIALS={};
   const GENERATOR_STYLES=["compact","courtyard","split","tower"];
   const RESOURCE_NAMES={wood:"Odun",stone:"Taş",metal:"Metal Parçası",hqm:"Yüksek Kaliteli Metal"};
   const STORAGE_KEY="dgh_rust_base_planner_v1";
@@ -327,6 +328,7 @@
     const placeableOnSupport=["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle","ramp","steps","foundationSteps"];
     if(placeableOnSupport.includes(activeTool)){
       if(!hasSupport(cx,cz,activeLevel)){d.valid=false;d.reason="Bu parça için altında temel veya destekli zemin bulunmalı."}
+      d.side=edgeForPoint(world.x,world.z,cx,cz);
       if(pieces.some(p=>placeableOnSupport.includes(p.type)&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede zaten bir merdiven veya bağlantı parçası var."}
       return d;
     }
@@ -336,7 +338,7 @@
     if(!descriptor?.valid){showToast(descriptor?.reason||"Bu konuma parça yerleştirilemez.");return}
     pushHistory();
     const piece={id:uid(),type:descriptor.type,x:descriptor.x,z:descriptor.z,level:descriptor.level,grade:descriptor.grade};
-    if(descriptor.side){piece.side=descriptor.side;piece.cellX=descriptor.cellX;piece.cellZ=descriptor.cellZ;}
+    if(descriptor.side){piece.side=descriptor.side;if(Number.isFinite(descriptor.cellX)){piece.cellX=descriptor.cellX;piece.cellZ=descriptor.cellZ;}}
     pieces.push(piece);selectedId=piece.id;renderPieces();updateSummary();renderInspector();saveLocal();showToast(TYPES[piece.type].name+" yerleştirildi.");
   }
   function removeSelected(){
@@ -519,7 +521,7 @@
     // Pick either steps or a ramp at the entrance side.
     const approach=edgePosition(entrance.cell.x,entrance.cell.z,entrance.side);
     const approachCell={x:approach.x*2-entrance.cell.x,z:approach.z*2-entrance.cell.z};
-    add(random()>.5?"ramp":"steps",approachCell,0,"Giriş bağlantısı tamamlanıyor");
+    add(random()>.5?"ramp":"steps",approachCell,0,"Giriş bağlantısı tamamlanıyor",{side:entrance.side});
     // Place an occasional low wall or half wall around a balcony/roof edge for visual variety.
     if(random()>.35){
       const balcony=choose(boundary.filter(edge=>edge.side==="N"||edge.side==="S"));
@@ -584,7 +586,7 @@
     setGeneratorUI(false,false);
     updateGeneratorProgress(pieces.length,result.steps.length,"Üs tamamlandı",result.seed);
     renderPieces();syncUI();saveLocal();
-    if(pieces.length)focusCamera();
+    if(pieces.length&&camera&&controls)focusCamera();
     showToast("Farklı üs tasarımı tamamlandı. Plan kaydedildi.");
   }
   function pauseGenerator(){
@@ -774,6 +776,10 @@
     });
     GRADE_MATERIALS[grade]=material;return material;
   }
+  function detailMaterial(key,color,metalness=.08,roughness=.86){
+    if(!DETAIL_MATERIALS[key])DETAIL_MATERIALS[key]=new three.MeshStandardMaterial({color,metalness,roughness});
+    return DETAIL_MATERIALS[key];
+  }
   function addBox(group,w,h,d,material,x,y,z,rotation=0,id=null){
     const mesh=new three.Mesh(new three.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.rotation.y=rotation;
     mesh.castShadow=true;mesh.receiveShadow=true;if(id)mesh.userData.pieceId=id;group.add(mesh);return mesh;
@@ -795,7 +801,7 @@
   function addWallSurfaceDetails(group,piece,id,height,trim){
     const grade=piece.grade,face=-.125;
     if(grade==="twig"){
-      const branch=new three.MeshStandardMaterial({color:0x986a43,roughness:1});
+      const branch=detailMaterial("twig-branches",0x986a43,.02,1);
       for(let y=.12;y<height-.08;y+=.46){
         addRod(group,[-1.43,y,face],[1.43,y+.06,face],.035,branch,id);
         addRod(group,[-1.4,y,face],[1.35,y+.34,face],.022,branch,id);
@@ -803,27 +809,27 @@
       }
       for(let x=-1.35;x<=1.35;x+=.45)addRod(group,[x,.08,face],[x,.08+height,face],.035,branch,id);
     }else if(grade==="wood"){
-      const seam=new three.MeshStandardMaterial({color:0x251a13,roughness:1});
+      const seam=detailMaterial("wood-seams",0x251a13,.02,1);
       for(let x=-1.28;x<=1.28;x+=.42)addBox(group,.025,height-.12,.025,seam,x,height/2,face-.012,0,id);
       for(let i=0;i<7;i++){
         const y=.22+(height-.42)*i/7;
         addRod(group,[-1.38,y,face-.025],[1.38,y+.015,face-.025],.012,trim,id);
       }
     }else if(grade==="stone"){
-      const mortar=new three.MeshStandardMaterial({color:0x343a3f,roughness:1});
+      const mortar=detailMaterial("stone-mortar",0x343a3f,.02,1);
       for(let y=.55;y<height-.1;y+=.72)addBox(group,2.88,.035,.035, mortar,0,y,face-.022,0,id);
       for(let row=0;row<Math.ceil(height/.72);row++){
         const offset=row%2?.48:0;
         for(let x=-1.35+offset;x<1.4;x+=.92)addBox(group,.035,.66,.035,mortar,x,.36+row*.72,face-.025,0,id);
       }
     }else if(grade==="metal"){
-      const ridge=new three.MeshStandardMaterial({color:0x3a4246,metalness:.65,roughness:.5});
+      const ridge=detailMaterial("metal-ridge",0x3a4246,.65,.5);
       for(let x=-1.35;x<=1.35;x+=.34){
         addBox(group,.055,height-.1,.09,ridge,x,height/2,face-.02,0,id);
         if(Math.abs(x)>1.1){for(let y=.3;y<height-.1;y+=.75)addBox(group,.12,.045,.05,trim,x,y,face-.08,0,id);}
       }
     }else{
-      const plate=new three.MeshStandardMaterial({color:0x46535e,metalness:.83,roughness:.38});
+      const plate=detailMaterial("armored-plate",0x46535e,.83,.38);
       addBox(group,2.72,height-.28,.055,plate,0,height/2,face-.025,0,id);
       for(let x=-.9;x<=.91;x+=.9)for(let y=.38;y<height-.1;y+=1.05){
         const bolt=new three.Mesh(new three.CylinderGeometry(.035,.035,.018,10),trim);
@@ -834,8 +840,10 @@
   }
   function makePieceGroup(piece){
     const group=new three.Group(),mat=materialFor(piece.grade),id=piece.id,baseY=piece.level*3;
+    if(piece.side)group.rotation.y=(piece.side==="E"||piece.side==="W")?Math.PI/2:0;
+    else if(Number.isFinite(piece.rotation))group.rotation.y=piece.rotation;
     const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,0,id);
-    const supportMaterial=new three.MeshStandardMaterial({color:piece.grade==="armored"?0x36434c:piece.grade==="metal"?0x4d5559:piece.grade==="stone"?0x62676b:0x593d27,roughness:.86,metalness:piece.grade==="armored"?.55:.08});
+    const supportMaterial=detailMaterial("support-"+piece.grade,piece.grade==="armored"?0x36434c:piece.grade==="metal"?0x4d5559:piece.grade==="stone"?0x62676b:0x593d27,piece.grade==="armored"?.55:.08,.86);
     if(piece.type==="foundation"){
       add(3,.35,3,piece.x,.175,piece.z);
       addBox(group,2.92,.07,.09,supportMaterial,piece.x,.32,piece.z-1.43,0,id);
