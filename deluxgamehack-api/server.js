@@ -167,6 +167,25 @@ async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS site_visitor_sessions_last_seen_idx ON site_visitor_sessions(last_seen_at DESC);
     CREATE INDEX IF NOT EXISTS site_visitor_sessions_started_idx ON site_visitor_sessions(started_at DESC);
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS store_orders (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      items JSONB NOT NULL,
+      subtotal INTEGER NOT NULL CHECK (subtotal >= 0),
+      discount INTEGER NOT NULL CHECK (discount >= 0),
+      total INTEGER NOT NULL CHECK (total >= 0),
+      customer_note TEXT NOT NULL DEFAULT '',
+      admin_note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewing','approved','declined','fulfilled')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS store_orders_user_idx ON store_orders(user_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS store_orders_status_idx ON store_orders(status,created_at DESC);
+  `);
+
   await migratePrivateData();
   // Migrate the one-time legacy bootstrap administrator to the permanent Founder role.
   await pool.query(`
@@ -522,6 +541,83 @@ app.get("/api/admin/tickets",auth,founderOnly,async(req,res,next)=>{
   try{const result=await pool.query("SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 200");res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
 });
+
+const STORE_PRODUCTS = [
+  {id:"neon-texture-kit",title:"Neon Texture Kit",category:"Oyun Tasarımı",icon:"🧩",description:"Özgün neon arayüz ve doku tasarımları için başlangıç paketi.",listPrice:99,salePrice:59,tag:"%40 İNDİRİM"},
+  {id:"crosshair-studio-pack",title:"Crosshair Studio Seti",category:"Tasarım",icon:"🎯",description:"Crosshair Studio için özgün nişangâh preset koleksiyonu.",listPrice:49,salePrice:29,tag:"%41 İNDİRİM"},
+  {id:"game-guide-bundle",title:"Oyun Rehberi Paketi",category:"Rehber",icon:"📘",description:"Kaynak yönetimi, performans ve başlangıç için özgün rehber içerikleri.",listPrice:69,salePrice:39,tag:"%43 İNDİRİM"},
+  {id:"neon-ui-theme",title:"Neon UI Tema Paketi",category:"Arayüz",icon:"🌌",description:"Kişisel projelerde kullanılabilecek özgün koyu neon arayüz bileşenleri.",listPrice:79,salePrice:49,tag:"%38 İNDİRİM"},
+  {id:"creator-brand-kit",title:"Creator Brand Kit",category:"Tasarım",icon:"🎨",description:"Özgün logo, banner ve sosyal medya tasarım şablonları.",listPrice:89,salePrice:59,tag:"%34 İNDİRİM"},
+  {id:"security-checklist",title:"Güvenlik Kontrol Seti",category:"Eğitim",icon:"🛡️",description:"Kendi hesapların ve izinli projelerin için savunma odaklı kontrol listeleri.",listPrice:39,salePrice:19,tag:"%51 İNDİRİM"}
+];
+const storeStatusSet = new Set(["pending","reviewing","approved","declined","fulfilled"]);
+function cleanStoreOrder(row) {
+  return {
+    id:Number(row.id), items:Array.isArray(row.items)?row.items:[],
+    subtotal:Number(row.subtotal)||0, discount:Number(row.discount)||0, total:Number(row.total)||0,
+    status:row.status, customerNote:decryptField(row.customer_note||""),
+    adminNote:decryptField(row.admin_note||""), createdAt:row.created_at, updatedAt:row.updated_at,
+    ...(row.username?{username:decryptField(row.username)}:{})
+  };
+}
+app.get("/api/store/products",(_req,res)=>res.json({products:STORE_PRODUCTS,currency:"TRY",paymentMode:"request-only"}));
+app.post("/api/store/orders",auth,writeLimiter,async(req,res,next)=>{
+  try {
+    const raw=Array.isArray(req.body?.items)?req.body.items:[];
+    const note=String(req.body?.note||"").trim();
+    if(!raw.length||raw.length>12||note.length>500)return res.status(400).json({error:"Sepet içeriğini veya notunu kontrol edin."});
+    const quantities=new Map();
+    for(const item of raw){
+      const id=String(item?.id||"");
+      const quantity=Number(item?.quantity);
+      if(!STORE_PRODUCTS.some(product=>product.id===id)||!Number.isInteger(quantity)||quantity<1||quantity>5)return res.status(400).json({error:"Ürün veya adet bilgisi geçersiz. Ürün başına en fazla 5 adet seçilebilir."});
+      quantities.set(id,(quantities.get(id)||0)+quantity);
+      if(quantities.get(id)>5)return res.status(400).json({error:"Bir üründen en fazla 5 adet talep edilebilir."});
+    }
+    const items=[...quantities.entries()].map(([id,quantity])=>{
+      const product=STORE_PRODUCTS.find(item=>item.id===id);
+      return {id:product.id,title:product.title,category:product.category,quantity,listPrice:product.listPrice,unitPrice:product.salePrice};
+    });
+    const subtotal=items.reduce((sum,item)=>sum+item.listPrice*item.quantity,0);
+    const total=items.reduce((sum,item)=>sum+item.unitPrice*item.quantity,0);
+    const discount=subtotal-total;
+    const result=await pool.query(
+      "INSERT INTO store_orders(user_id,items,subtotal,discount,total,customer_note) VALUES($1,$2::jsonb,$3,$4,$5,$6) RETURNING *",
+      [req.user.id,JSON.stringify(items),subtotal,discount,total,encryptField(note)]
+    );
+    res.status(201).json({order:cleanStoreOrder(result.rows[0]),message:"Satın alma talebin yönetici kuyruğuna iletildi. Bu aşamada ödeme alınmadı."});
+  } catch(err){next(err);}
+});
+app.get("/api/me/store-orders",auth,async(req,res,next)=>{
+  try{
+    const result=await pool.query("SELECT * FROM store_orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[req.user.id]);
+    res.json({orders:result.rows.map(cleanStoreOrder)});
+  }catch(err){next(err);}
+});
+app.get("/api/admin/store-orders",auth,admin,async(_req,res,next)=>{
+  try{
+    const result=await pool.query(
+      "SELECT o.*,u.username FROM store_orders o JOIN users u ON u.id=o.user_id ORDER BY CASE o.status WHEN 'pending' THEN 0 WHEN 'reviewing' THEN 1 WHEN 'approved' THEN 2 WHEN 'fulfilled' THEN 3 ELSE 4 END,o.created_at DESC LIMIT 150"
+    );
+    const orders=result.rows.map(cleanStoreOrder);
+    res.json({orders,pendingCount:orders.filter(order=>order.status==="pending").length});
+  }catch(err){next(err);}
+});
+app.patch("/api/admin/store-orders/:id",auth,admin,writeLimiter,async(req,res,next)=>{
+  try{
+    if(!/^[0-9]{1,18}$/.test(String(req.params.id)))return res.status(400).json({error:"Geçersiz talep numarası."});
+    const status=String(req.body?.status||"");
+    const note=String(req.body?.adminNote||"").trim();
+    if(!storeStatusSet.has(status)||note.length>1000)return res.status(400).json({error:"Talep durumu veya yönetici notu geçersiz."});
+    const result=await pool.query(
+      "UPDATE store_orders SET status=$1,admin_note=CASE WHEN $2 THEN $3 ELSE admin_note END,updated_at=NOW() WHERE id=$4 RETURNING *",
+      [status,Object.prototype.hasOwnProperty.call(req.body||{},"adminNote"),encryptField(note),req.params.id]
+    );
+    if(!result.rowCount)return res.status(404).json({error:"Mağaza talebi bulunamadı."});
+    res.json({order:cleanStoreOrder(result.rows[0]),message:"Mağaza talebi güncellendi."});
+  }catch(err){next(err);}
+});
+
 app.use((err,_req,res,_next)=>{console.error("API error:",err.message);res.status(500).json({error:"Sunucuda bir hata oluştu. Lütfen daha sonra tekrar deneyin."});});
 const port=Number(process.env.PORT||10000);
 initializeDatabase().then(()=>app.listen(port,"0.0.0.0",()=>console.log(`DELUX GAME HACK API listening on ${port}`))).catch(err=>{console.error("Database initialization failed:",err);process.exit(1);});
