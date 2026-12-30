@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" fill="none">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="900" gradientUnits="userSpaceOnUse"><stop stop-color="#160410"/><stop offset=".5" stop-color="#090711"/><stop offset="1" stop-color="#03111d"/></linearGradient>
+ <radialGradient id="red"><stop stop-color="#fa124d" stop-opacity=".62"/><stop offset="1" stop-color="#fa124d" stop-opacity="0"/></radialGradient>
+ <radialGradient id="blue"><stop stop-color="#098fe8" stop-opacity=".52"/><stop offset="1" stop-color="#098fe8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="hood" x1="80" y1="80" x2="590" y2="790" gradientUnits="userSpaceOnUse"><stop stop-color="#410c28"/><stop offset=".55" stop-color="#100814"/><stop offset="1" stop-color="#03050b"/></linearGradient>
+ <linearGradient id="armor" x1="1050" y1="130" x2="1510" y2="850" gradientUnits="userSpaceOnUse"><stop stop-color="#173450"/><stop offset=".5" stop-color="#081726"/><stop offset="1" stop-color="#030711"/></linearGradient>
+ <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff2858"/><stop offset=".5" stop-color="#bd20ff"/><stop offset="1" stop-color="#13cfff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<ellipse cx="225" cy="480" rx="560" ry="560" fill="url(#red)"/>
+<ellipse cx="1370" cy="455" rx="480" ry="520" fill="url(#blue)"/>
+<path d="M0 690 90 622 120 650 170 590 210 635 270 565 300 660 350 610 390 690 430 640 490 700V900H0Z" fill="#07050d" opacity=".95"/>
+<path d="M1190 900V690h70V600h55v95h44V520h52v175h50V640h55v260Z" fill="#06101e"/>
+<path d="M0 820 80 760 150 810 230 740 295 795 370 730 450 820M1150 830 1230 760 1295 815 1360 735 1435 795 1505 720 1600 790" stroke="url(#neon)" stroke-width="4" opacity=".45"/>
+<!-- Left: stylized hooded cyber avatar -->
+<path d="M36 900c23-112 67-206 150-275 47-40 96-61 151-72-76-39-119-111-121-205-2-144 90-253 225-267 112-12 202 64 222 170 19 103-25 218-127 286 68 19 117 70 160 134 45 67 75 146 88 229H36Z" fill="url(#hood)" stroke="#a91a54" stroke-width="8" opacity=".97"/>
+<path d="M158 365c18-161 108-250 251-260 116-8 192 78 203 183-29-42-74-78-127-90-69-15-128 9-175 59-52 55-84 121-100 214Z" fill="#05050b" stroke="#f02259" stroke-width="5"/>
+<path d="M235 384c46-68 112-103 189-101 69 2 119 35 155 99-14 104-69 173-162 204-96-32-159-98-182-202Z" fill="#080710" stroke="#7f1752" stroke-width="5"/>
+<path d="M305 424 352 412 378 446 344 470 301 458ZM454 423 500 414 510 458 470 472 446 449Z" fill="#ff2457" opacity=".85"/>
+<path d="M326 520c39 28 92 31 137 1" stroke="#bd2aff" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+<path d="M70 690c63-77 124-115 190-112 67 3 110 46 137 107-98-24-179 2-252 77Z" fill="#0b0812" stroke="#ff2858" stroke-width="6"/>
+<path d="M50 745c65-44 130-55 198-34" stroke="#fa2455" stroke-width="9" opacity=".72" stroke-linecap="round"/>
+<!-- Right: futuristic armored guardian, no weapon -->
+<path d="M1070 900c25-111 57-220 108-291 38-53 87-89 153-108-55-36-89-100-90-183-2-124 76-221 195-229 99-7 181 60 197 155 18 105-33 207-118 257 57 30 101 75 132 139 30 61 47 146 53 260Z" fill="url(#armor)" stroke="#0b7dc1" stroke-width="7"/>
+<path d="M1174 350c13-124 90-209 206-215 101-5 171 66 183 166-37-33-80-53-127-57-91-8-154 33-202 106Z" fill="#081421" stroke="#168ed3" stroke-width="6"/>
+<path d="M1199 371c42-63 99-92 174-91 67 0 124 31 163 87-10 83-63 143-162 177-98-30-157-89-175-173Z" fill="#07111d" stroke="#126ca4" stroke-width="6"/>
+<path d="M1225 402c65-31 128-43 195-34 27 4 55 12 82 25-19 34-48 60-84 76-73 22-143 3-193-67Z" fill="#092b45" stroke="#16b9ff" stroke-width="7"/>
+<path d="M1260 434c52 14 100 15 148 1" stroke="#11c7ff" stroke-width="8" stroke-linecap="round"/>
+<path d="M1140 680c54-65 116-94 183-89 69 4 129 43 178 112l-26 197h-375Z" fill="#06101b" stroke="#126da8" stroke-width="6"/>
+<path d="M1103 746c99-47 192-54 282-15M1240 812c86-30 178-30 268 0" stroke="#14a9e9" stroke-width="6" opacity=".55"/>
+<!-- floating city/tech lights -->
+<g fill="#19cfff" opacity=".72"><circle cx="1040" cy="210" r="4"/><circle cx="1120" cy="160" r="3"/><circle cx="1470" cy="245" r="5"/><circle cx="1390" cy="330" r="3"/></g>
+<g fill="#ff315d" opacity=".75"><circle cx="120" cy="220" r="5"/><circle cx="560" cy="300" r="3"/><circle cx="630" cy="570" r="4"/><circle cx="80" cy="540" r="3"/></g>
+<path d="M0 80H410l30-30h710l35 30h415" stroke="url(#neon)" stroke-width="3" opacity=".55"/>
+<path d="M0 865H160l28-22h270M1600 865h-180l-28-22h-270" stroke="url(#neon)" stroke-width="4" opacity=".65"/>
+</svg>
