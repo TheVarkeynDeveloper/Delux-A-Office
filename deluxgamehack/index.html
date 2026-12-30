@@ -810,11 +810,42 @@ document.getElementById("adminUserRole").addEventListener("change",()=>loadAdmin
 document.getElementById("adminUserDetailBack").addEventListener("click",()=>switchDashboardView("admin-users"));
 document.getElementById("adminUserPrev").addEventListener("click",()=>loadAdminUsers(Math.max(1,adminUsersPage-1)));
 document.getElementById("adminUserNext").addEventListener("click",()=>loadAdminUsers(Math.min(adminUsersTotalPages,adminUsersPage+1)));
+async function loadAdminUserDetail(userId){
+ if(activeUser?.role!=="founder")return;
+ switchDashboardView("admin-user-detail");
+ const host=document.getElementById("adminUserDetailHost");host.innerHTML='<div class="dgh-user-empty">Hesap ayrıntıları yükleniyor…</div>';
+ try{
+  const d=await request("/api/admin/users/"+encodeURIComponent(userId),null,token()),u=d.user;
+  host.innerHTML="";
+  const card=document.createElement("div");card.className="dgh-user-detail-card";
+  const name=document.createElement("h3");name.textContent=u.username;
+  const email=document.createElement("p");email.textContent=u.email||"E-posta bilgisi yok";
+  const badges=document.createElement("div");badges.className="dgh-user-detail-badges";
+  const badge=(label,kind="")=>{const el=document.createElement("span");el.className="dgh-user-pill "+kind;el.textContent=label;badges.append(el)};
+  badge("HESAP #"+u.id);badge(u.role==="founder"?"KURUCU":u.role==="admin"?"YÖNETİCİ":"ÜYE",u.role==="founder"?"founder":"");badge(u.membership_tier==="vip"?"✦ VIP":"NORMAL",u.membership_tier==="vip"?"vip":"");
+  card.append(name,email,badges);host.append(card);
+  const stats=document.createElement("div");stats.className="dgh-user-detail-stats";
+  [["İNDİRME",u.total_downloads],["DESTEK TALEBİ",u.total_tickets],["AÇIK TALEP",u.open_tickets],["AKTİF OTURUM",u.active_sessions]].forEach(([label,value])=>{const item=document.createElement("div");item.className="dgh-user-metric";const small=document.createElement("small");small.textContent=label;const number=document.createElement("b");number.textContent=String(value||0);item.append(small,number);stats.append(item)});host.append(stats);
+  const info=document.createElement("div");info.className="dgh-user-detail-block";const infoTitle=document.createElement("h4");infoTitle.textContent="HESAP BİLGİLERİ";info.append(infoTitle);
+  [["Kayıt tarihi",adminDate(u.created_at)],["Son oturum",adminDate(u.last_session_at)],["Gösterilen son oturum kaydı",String(d.sessions.length)]].forEach(([label,value])=>{const row=document.createElement("div");row.className="dgh-user-detail-row";const a=document.createElement("span");a.textContent=label;const b=document.createElement("small");b.textContent=value;row.append(a,b);info.append(row)});host.append(info);
+  const addRows=(title,items,emptyText,formatter)=>{const block=document.createElement("div");block.className="dgh-user-detail-block";const heading=document.createElement("h4");heading.textContent=title;block.append(heading);if(!items.length){const p=document.createElement("p");p.className="muted";p.textContent=emptyText;block.append(p)}else items.forEach(item=>{const row=document.createElement("div");row.className="dgh-user-detail-row";const left=document.createElement("span"),right=document.createElement("small");const values=formatter(item);left.textContent=values[0];right.textContent=values[1];row.append(left,right);block.append(row)});host.append(block)};
+  addRows("SON İNDİRME KAYITLARI",d.downloads,"Bu hesapta henüz indirme kaydı yok.",x=>[x.title||x.game_slug,adminDate(x.created_at)]);
+  addRows("DESTEK TALEPLERİ",d.tickets,"Bu hesapta destek talebi bulunmuyor.",x=>[x.subject,(x.status==="open"?"Açık":x.status==="in_progress"?"İşlemde":"Çözüldü")+" · "+adminDate(x.created_at)]);
+  addRows("OTURUM GEÇMİŞİ",d.sessions,"Oturum kaydı bulunmuyor.",x=>[x.active?"Aktif oturum":"Süresi dolmuş",adminDate(x.created_at)]);
+ }catch(e){host.innerHTML="";const error=document.createElement("div");error.className="dgh-user-empty";error.textContent="Hesap ayrıntıları yüklenemedi: "+e.message;host.append(error)}
+}
 async function loadAdmin(){
  try{
+  if(activeUser?.role!=="founder")return;
   const d=await request("/api/admin/overview",null,token());
   const host=document.getElementById("adminStats");host.innerHTML="";
-  [["Üyeler",d.users],["Oyunlar",d.games.total],["Yayında",d.games.published],["Açık destek",d.openTickets],["İndirme kayıtları",d.downloads]].forEach(([k,v])=>{const el=document.createElement("div");el.className="feature";el.textContent=k+": "+v;host.append(el)});
+  [["TOPLAM HESAP",d.accounts.total],["SON 7 GÜNDE",d.accounts.new_last_7_days],["VIP ÜYE",d.accounts.vip],["AKTİF OTURUM",d.activeSessions],["YAYINDAKİ İÇERİK",d.games.published],["AÇIK DESTEK",d.tickets.open],["TOPLAM İNDİRME",d.downloads.total],["TASLAK İÇERİK",d.games.drafts]].forEach(([label,value])=>{const item=document.createElement("div");item.className="dgh-user-metric";const small=document.createElement("small");small.textContent=label;const number=document.createElement("b");number.textContent=String(value??0);item.append(small,number);host.append(item)});
+  const trend=document.getElementById("adminRegistrationTrend");trend.innerHTML="";
+  const points=d.registrationTrend||[],max=Math.max(1,...points.map(p=>Number(p.total)||0));
+  points.forEach(p=>{const day=document.createElement("div");day.className="dgh-trend-day";const count=document.createElement("b");count.textContent=String(p.total);const bar=document.createElement("span");bar.style.height=Math.max(4,(Number(p.total)||0)/max*105)+"px";const label=document.createElement("small");label.textContent=new Date(p.day+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"});day.append(count,bar,label);trend.append(day)});
+  const recent=document.getElementById("adminRecentUsers");recent.innerHTML="";
+  (d.recentUsers||[]).forEach(u=>{const row=document.createElement("div");row.className="dgh-recent-account";const info=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");name.textContent=u.username;meta.textContent=(u.membership_tier==="vip"?"VIP":"Normal")+" · "+adminDate(u.created_at);info.append(name,meta);const button=document.createElement("button");button.type="button";button.textContent="İNCELE ↗";button.addEventListener("click",()=>loadAdminUserDetail(u.id));row.append(info,button);recent.append(row)});
+  if(!(d.recentUsers||[]).length)recent.textContent="Henüz hesap kaydı bulunmuyor.";
   const games=await request("/api/admin/games",null,token());
   const gameHost=document.getElementById("adminGames");gameHost.innerHTML="";
   (games.games||[]).forEach(g=>{
