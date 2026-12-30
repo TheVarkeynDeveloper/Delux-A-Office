@@ -59,7 +59,7 @@ function renderGames(){
   card.append(icon,title,chips,desc,btn);host.append(card);
  }
 }
-function showGameDetails(g){
+async function showGameDetails(g){
  const detail=document.getElementById("gameDetail");detail.innerHTML="";detail.classList.remove("hidden");
  const heading=document.createElement("h3");heading.textContent=g.icon+" "+g.title;
  const chips=document.createElement("div");chips.className="chips";
@@ -75,7 +75,13 @@ function showGameDetails(g){
   const note=document.createElement("span");note.className="muted";note.textContent="Bu kayıt şu anda rehber içeriğidir; doğrulanmış indirme dosyası eklenmemiştir.";actions.append(note);
  }
  const close=document.createElement("button");close.className="btn ghost";close.textContent="Kapat";close.addEventListener("click",()=>detail.classList.add("hidden"));actions.append(close);
- detail.append(heading,chips,description,permission,actions);detail.scrollIntoView({behavior:"smooth",block:"nearest"});
+ const guideLoading=document.createElement("p");guideLoading.className="muted";guideLoading.textContent="Rehber bölümleri yükleniyor...";detail.append(heading,chips,description,permission,guideLoading,actions);detail.scrollIntoView({behavior:"smooth",block:"nearest"});
+ try{
+  const guide=await request("/api/games/"+encodeURIComponent(g.slug));
+  guideLoading.remove();
+  (guide.sections||[]).forEach(section=>{const title=document.createElement("h4");title.textContent=section.title;const body=document.createElement("p");body.className="detail-copy";body.textContent=section.body;detail.insertBefore(title,actions);detail.insertBefore(body,actions)});
+  if(!(guide.sections||[]).length){const empty=document.createElement("p");empty.className="muted";empty.textContent="Bu içerik için henüz ayrıntılı rehber bölümü eklenmedi.";detail.insertBefore(empty,actions)}
+ }catch(e){guideLoading.textContent="Rehber içeriği yüklenemedi. "+e.message}
 }
 async function loadGames(){
  try{
