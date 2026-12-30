@@ -12,10 +12,93 @@
 <body><div class="shell">
 <header class="top"><a class="brand" href="#home">♛ DELUX <i>GAME</i> <em>HACK</em></a><nav class="nav"><a class="active" href="#home">⌂ Ana Sayfa</a><a href="#games">🎮 Oyunlar</a><a href="#features">⬟ Özellikler</a><a href="#security">🛡 Güvenlik</a><a href="#about">ⓘ Hakkında</a><a href="#support">☏ Destek</a><a class="nav-signup" href="#register">✦ Kayıt Ol</a></nav><div class="online" id="systemStatus">● Bağlantı kontrol ediliyor<br><small>API durumu sorgulanıyor</small></div></header>
 <main>
-<section class="hero" id="home"><div class="hero-inner"><div class="crown">♛</div><h1>DELUX <span>GAME HACK</span></h1><p class="tag">Oyun Dünyasında Sınırları Zorla!</p><div class="hero-actions"><a class="btn" href="#account">GİRİŞ YAP</a><a class="btn alt" href="#register">ÜCRETSİZ KAYIT OL</a><a class="btn ghost" href="#games">OYUNLARI KEŞFET</a></div></div></section>
-<section class="section wrap account-section" id="account"><div class="eyebrow">Üyelik merkezi</div><h2>Hesabına eriş</h2><div id="notice" class="notice" role="status" aria-live="polite"></div><div class="dashboard" id="dashboard"><h3>Hoş geldin, <span id="welcome"></span>!</h3><p class="muted">Üyelik oturumun açık. <span id="userEmail"></span> · Oyun kataloğuna göz atabilir, içerikleri takip edebilirsin.</p><h4>İndirme geçmişim</h4><div id="downloadList" class="ticket"></div><form id="bootstrapForm" hidden><h4>İlk yönetici hesabı</h4><p class="auth-note">Bu hesap sistemdeki ilk kayıtlı hesapsa platform yöneticisi olarak etkinleştirilebilir. Bu hak yalnızca bir kez kullanılabilir.</p><button class="btn alt" type="submit">Yönetici erişimini etkinleştir</button></form><form id="passwordForm"><h4>Şifre değiştir</h4><input class="field" type="password" name="currentPassword" placeholder="Mevcut şifre" required minlength="10" maxlength="128"><input class="field" type="password" name="newPassword" placeholder="Yeni şifre (en az 10 karakter)" required minlength="10" maxlength="128"><button class="btn ghost" type="submit">Şifremi Güncelle</button></form><div class="feature" id="recoveryPanel" hidden><b>Hesap kurtarma kodun</b><p class="muted">Bu 48 karakterlik tek kullanımlık kodu güvenli bir yerde sakla. Yeni kod ürettiğinde eski kod geçersiz olur. Kodu kaybedersen e-posta sıfırlama servisi henüz etkin olmadığı için hesabı kurtaramazsın.</p><code id="recoveryCodeValue"></code><button class="btn ghost" id="copyRecoveryCode" type="button">Kodu kopyala</button></div><form id="recoveryRotateForm"><h4>Yeni kurtarma kodu oluştur</h4><input class="field" type="password" name="currentPassword" placeholder="Mevcut şifren" required minlength="10" maxlength="128"><button class="btn ghost" type="submit">Kurtarma kodunu yenile</button></form><button class="btn ghost" id="logout">Güvenli Çıkış Yap</button></div>
-<div class="auth-wrap" id="authWrap"><form class="auth" id="login"><h3>🔒 GİRİŞ YAP</h3><p>Hesabına giriş yap ve devam et!</p><input class="field" name="identity" autocomplete="username" placeholder="Kullanıcı adı veya e-posta" required maxlength="254"><input class="field" name="password" type="password" autocomplete="current-password" placeholder="Şifre" required maxlength="128><div class="auth-row"><label><input type="checkbox" name="remember"> Beni hatırla</label><a class="link" id="showRecoveryForm" href="#recoveryForm">Şifremi unuttum? Kurtarma koduyla yenile</a></div><button class="btn" type="submit">➤ Giriş Yap</button><a class="btn alt signup-jump" href="#register">Hesabın yok mu? Şimdi ücretsiz kayıt ol</a></form>
-<form class="auth register" id="register"><div class="signup-intro"><span>YENİ ÜYELİK</span><span>Ücretsiz · Mobil + PC</span></div><h3>✦ KAYIT OL</h3><p>Hemen katıl, topluluğu keşfet!</p><input class="field" name="username" autocomplete="username" placeholder="Kullanıcı adı" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]+"><input class="field" name="email" type="email" autocomplete="email" placeholder="E-posta adresi" required maxlength="254><input class="field" name="password" type="password" autocomplete="new-password" placeholder="Şifre (en az 10 karakter)" required minlength="10" maxlength="128><input class="field" name="confirm" type="password" autocomplete="new-password" placeholder="Şifre tekrarı" required minlength="10" maxlength="128><button class="btn alt" type="submit">✦ Kayıt Ol</button><label class="auth-note"><input type="checkbox" name="terms" required> Kullanım koşullarını ve gizlilik bilgilendirmesini okudum.</label></form></div><form class="auth register" id="recoveryForm" hidden><h3>ŞİFRE KURTARMA</h3><p>Üyelik bilgilerin ve tek kullanımlık kurtarma kodun gerekir.</p><input class="field" name="identity" placeholder="Kullanıcı adı veya e-posta" required maxlength="254"><input class="field" name="recoveryCode" placeholder="48 karakterlik kurtarma kodu" required minlength="48" maxlength="48" pattern="[A-Fa-f0-9]{48}"><input class="field" type="password" name="newPassword" placeholder="Yeni şifre (en az 10 karakter)" required minlength="10" maxlength="128"><button class="btn alt" type="submit">Şifremi Kurtar</button><button class="btn ghost" type="button" id="hideRecoveryForm">Girişe dön</button></form></section>
+<section class="hero dgh-auth-hero" id="home">
+  <div class="dgh-auth-grid">
+    <div class="dgh-story">
+      <div class="dgh-story-kicker"><i></i> DELUX OYUN AĞI <i></i> <span>EST. 2026</span></div>
+      <div class="dgh-hero-wordmark"><span>DELUX</span><b>GAME</b><em>HACK</em></div>
+      <p class="dgh-story-lead">OYUN DÜNYASINDA<br><strong>YENİ BİR SEVİYE.</strong></p>
+      <p class="dgh-story-copy">Mobil ve PC oyunları için seçilmiş içerikler, güvenilir rehberler ve topluluğa özel araçlar. Oyun deneyimini tek merkezden keşfet.</p>
+      <div class="dgh-story-points">
+        <div class="dgh-story-point"><span class="dgh-point-icon">✦</span><span><b>OYUN KÜTÜPHANESİ</b><small>Mobil ve PC içerikleri tek yerde</small></span></div>
+        <div class="dgh-story-point"><span class="dgh-point-icon">◈</span><span><b>DOĞRULANMIŞ İÇERİK</b><small>Kaynak ve sürüm bilgisi açık</small></span></div>
+        <div class="dgh-story-point"><span class="dgh-point-icon">⌁</span><span><b>OYUNCU TOPLULUĞU</b><small>Rehberler ve destek merkezi</small></span></div>
+        <div class="dgh-story-point"><span class="dgh-point-icon">⬡</span><span><b>GÜVENLİ HESAP</b><small>Korunan oturum ve kurtarma kodu</small></span></div>
+      </div>
+      <div class="dgh-story-bottom"><span><i></i> DELUX GAME HACK / PLATFORM</span><span>01 — 04 <b>● ● ● ●</b></span></div>
+    </div>
+
+    <section class="account-section dgh-auth-area" id="account" aria-label="Üyelik ve giriş">
+      <div class="dgh-auth-panel">
+        <div class="dgh-panel-topline"><span>♛ &nbsp; DELUX ACCESS</span><span><i></i> GÜVENLİ BAĞLANTI</span></div>
+        <div class="dgh-panel-emblem">♛</div>
+        <div class="dgh-panel-heading">
+          <span class="dgh-panel-kicker">OYUNCU HESAP MERKEZİ / 001</span>
+          <h2 id="dghAuthTitle">GİRİŞ YAP</h2>
+          <p id="dghAuthSubtitle">Delux dünyasına kaldığın yerden devam et.</p>
+        </div>
+        <div id="notice" class="notice dgh-notice" role="status" aria-live="polite"></div>
+
+        <div class="dashboard dgh-dashboard" id="dashboard">
+          <div class="dgh-dashboard-welcome"><span class="dgh-dashboard-avatar">♛</span><span><small>DELUX ÜYESİ</small><h3>Hoş geldin, <b id="welcome"></b></h3><p id="userEmail"></p></span></div>
+          <div class="dgh-dashboard-stats"><div><small>HESAP</small><b>AKTİF</b></div><div><small>İNDİRME</small><b>GEÇMİŞİ</b></div></div>
+          <h4>İndirme geçmişim</h4><div id="downloadList" class="ticket dgh-ticket"></div>
+          <form id="bootstrapForm" hidden><h4>İlk yönetici hesabı</h4><p class="auth-note">Bu hesap ilk kayıtlı hesapsa tek seferlik yönetici erişimini etkinleştirebilirsin.</p><button class="btn alt" type="submit">YÖNETİCİ ERİŞİMİNİ ETKİNLEŞTİR</button></form>
+          <form id="passwordForm" class="dgh-setting-form"><h4>Şifre değiştir</h4><input class="field" type="password" name="currentPassword" placeholder="Mevcut şifre" required minlength="10" maxlength="128"><input class="field" type="password" name="newPassword" placeholder="Yeni şifre (en az 10 karakter)" required minlength="10" maxlength="128"><button class="btn ghost" type="submit">ŞİFREMİ GÜNCELLE</button></form>
+          <div class="feature dgh-recovery-panel" id="recoveryPanel" hidden><b>Hesap kurtarma kodun</b><p class="muted">48 karakterlik kodunu güvenli bir yerde sakla. Yeni kod oluşturduğunda önceki kod geçersiz olur.</p><code id="recoveryCodeValue"></code><button class="btn ghost" id="copyRecoveryCode" type="button">KODU KOPYALA</button></div>
+          <form id="recoveryRotateForm" class="dgh-setting-form"><h4>Yeni kurtarma kodu</h4><input class="field" type="password" name="currentPassword" placeholder="Mevcut şifren" required minlength="10" maxlength="128"><button class="btn ghost" type="submit">KURTARMA KODUNU YENİLE</button></form>
+          <button class="dgh-logout" id="logout" type="button">GÜVENLİ ÇIKIŞ YAP <b>↗</b></button>
+        </div>
+
+        <div class="auth-wrap dgh-auth-wrap" id="authWrap">
+          <form class="auth dgh-form" id="login" autocomplete="on">
+            <label for="dgh-login-identity">KULLANICI ADI VEYA E-POSTA</label>
+            <div class="dgh-input-wrap"><span>◉</span><input id="dgh-login-identity" class="field" name="identity" autocomplete="username" placeholder="Kullanıcı adını veya e-postanı gir" required maxlength="254></div>
+            <label for="dgh-login-password">ŞİFRE</label>
+            <div class="dgh-input-wrap"><span>⌑</span><input id="dgh-login-password" class="field" name="password" type="password" autocomplete="current-password" placeholder="Şifreni gir" required maxlength="128"><button class="dgh-eye" id="toggleLoginPassword" type="button" aria-label="Şifreyi göster">◉</button></div>
+            <div class="dgh-form-meta"><label class="dgh-remember"><input type="checkbox" name="remember"> <span>Beni hatırla</span></label><a id="showRecoveryForm" href="#recoveryForm">Şifremi unuttum?</a></div>
+            <button class="dgh-submit" type="submit"><span>GİRİŞ YAP</span><b>↗</b></button>
+            <div class="dgh-or"><i></i><span>VEYA</span><i></i></div>
+            <button class="dgh-switch" id="dgh-show-register" type="button">YENİ HESAP OLUŞTUR <b>＋</b></button>
+            <p class="dgh-form-note">Henüz hesabın yok mu? Ücretsiz kayıt ol ve Delux topluluğuna katıl.</p>
+          </form>
+
+          <form class="auth register dgh-form is-hidden" id="register" autocomplete="on">
+            <div class="dgh-form-titleline"><span>YENİ ÜYELİK</span><b>ÜCRETSİZ / MOBİL + PC</b></div>
+            <label for="dgh-register-username">KULLANICI ADI</label>
+            <div class="dgh-input-wrap"><span>◉</span><input id="dgh-register-username" class="field" name="username" autocomplete="username" placeholder="3–32 karakter" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]+"></div>
+            <label for="dgh-register-email">E-POSTA ADRESİ</label>
+            <div class="dgh-input-wrap"><span>✉</span><input id="dgh-register-email" class="field" name="email" type="email" autocomplete="email" placeholder="ornek@mail.com" required maxlength="254"></div>
+            <label for="dgh-register-password">ŞİFRE</label>
+            <div class="dgh-input-wrap"><span>⌑</span><input id="dgh-register-password" class="field" name="password" type="password" autocomplete="new-password" placeholder="En az 10 karakter" required minlength="10" maxlength="128></div>
+            <label for="dgh-register-confirm">ŞİFRE TEKRARI</label>
+            <div class="dgh-input-wrap"><span>⌑</span><input id="dgh-register-confirm" class="field" name="confirm" type="password" autocomplete="new-password" placeholder="Şifreni tekrar gir" required minlength="10" maxlength="128></div>
+            <label class="dgh-terms"><input type="checkbox" name="terms" required><span>Kullanım koşullarını ve gizlilik bilgilendirmesini kabul ediyorum.</span></label>
+            <button class="dgh-submit dgh-submit-register" type="submit"><span>HESABIMI OLUŞTUR</span><b>↗</b></button>
+            <div class="dgh-or"><i></i><span>HESABIN VAR MI?</span><i></i></div>
+            <button class="dgh-switch" id="dgh-show-login" type="button">GİRİŞ EKRANINA DÖN <b>←</b></button>
+          </form>
+
+          <form class="auth register dgh-form is-hidden" id="recoveryForm" autocomplete="on" hidden>
+            <div class="dgh-form-titleline"><span>HESAP KURTARMA</span><b>TEK KULLANIMLIK KOD</b></div>
+            <label for="dgh-recovery-identity">KULLANICI ADI VEYA E-POSTA</label>
+            <div class="dgh-input-wrap"><span>◉</span><input id="dgh-recovery-identity" class="field" name="identity" placeholder="Hesap bilgisi" required maxlength="254"></div>
+            <label for="dgh-recovery-code">KURTARMA KODU</label>
+            <div class="dgh-input-wrap"><span>⌑</span><input id="dgh-recovery-code" class="field" name="recoveryCode" placeholder="48 karakterlik kod" required minlength="48" maxlength="48" pattern="[A-Fa-f0-9]{48}"></div>
+            <label for="dgh-recovery-new-password">YENİ ŞİFRE</label>
+            <div class="dgh-input-wrap"><span>⌑</span><input id="dgh-recovery-new-password" class="field" name="newPassword" type="password" placeholder="En az 10 karakter" required minlength="10" maxlength="128"></div>
+            <button class="dgh-submit dgh-submit-register" type="submit"><span>ŞİFREMİ YENİLE</span><b>↗</b></button>
+            <button class="dgh-switch" id="hideRecoveryForm" type="button">GİRİŞE GERİ DÖN <b>←</b></button>
+          </form>
+          <p class="dgh-form-message" id="dgh-auth-message" aria-live="polite"></p>
+        </div>
+        <div class="dgh-panel-foot"><span>♛ DELUX OYUN AĞI</span><span>ŞİFRELİ OTURUM / TLS</span></div>
+      </div>
+      <div class="dgh-auth-mini"><span><i></i> SİSTEM GÜVENLİĞİ AKTİF</span><span>DELUX GAME HACK / 2026</span></div>
+    </section>
+  </div>
+  <div class="dgh-hero-footer"><span>♛ &nbsp; OYUNUNU SEÇ. DÜNYANI KEŞFET.</span><b>DELUX GAME HACK <i>●</i> TÜM SİSTEMLER</b><span>01 / 04 — OYUN KÜTÜPHANESİ</span></div>
+</section>
 
 <section class="section wrap" id="games"><div class="section-head"><div><div class="eyebrow">Oyun kütüphanesi</div><h2>Öne Çıkan Oyunlar</h2><p class="muted">Mobil ve PC için oyun araçları, modlar ve rehberler.</p></div><span class="chip">Canlı katalog</span></div><div class="catalog-controls"><input class="field" id="gameSearch" type="search" placeholder="Oyun, kategori veya içerik ara..."><select class="field" id="gamePlatform"><option value="">Tüm platformlar</option><option value="Mobil">Mobil</option><option value="PC">PC</option><option value="Mobil / PC">Mobil / PC</option></select></div><p class="muted" id="gameCount" aria-live="polite">Katalog yükleniyor...</p><div id="gameDetail" class="game-detail hidden" aria-live="polite"></div><div class="cards">
 <article class="game"><div class="symbol">☣️</div><h3>OXIDE: Survival Island</h3><div class="chips"><span class="chip">Mobil</span><span class="chip">Hayatta kalma</span><span class="chip">Rehber / Araç</span></div><p>Oyun ayarları, performans önerileri ve izinli tek oyunculu yardımcı içerikler.</p><button class="btn ghost" data-game="oxide">Detayları Gör</button></article>
