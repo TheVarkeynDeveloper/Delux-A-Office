@@ -22,13 +22,13 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHea
 const writeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla istek gönderdiniz. Daha sonra tekrar deneyin." } });
 const hashToken = token => crypto.createHash("sha256").update(token).digest("hex");
 const makeToken = () => crypto.randomBytes(32).toString("base64url");
-const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, role: row.role || "user", createdAt: row.created_at });
+const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, role: row.role || "user", membershipTier: row.membership_tier || "normal", createdAt: row.created_at });
 const cleanGame = row => ({ id: row.id, slug: row.slug, title: row.title, description: row.description, platform: row.platform, category: row.category, icon: row.icon, status: row.status, version: row.version, sourceUrl: row.source_url, checksum: row.checksum, permissionNote: row.permission_note, createdAt: row.created_at, updatedAt: row.updated_at });
 async function auth(req, res, next) {
   try {
     const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token || token.length > 200) return res.status(401).json({ error: "Oturum bulunamadı." });
-    const result = await pool.query("SELECT u.id,u.username,u.email,u.role,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()", [hashToken(token)]);
+    const result = await pool.query("SELECT u.id,u.username,u.email,u.role,u.membership_tier,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()", [hashToken(token)]);
     if (!result.rowCount) return res.status(401).json({ error: "Oturum süresi dolmuş. Tekrar giriş yapın." });
     req.user = cleanUser(result.rows[0]); req.tokenHash = hashToken(token); next();
   } catch (err) { next(err); }
@@ -45,6 +45,12 @@ async function initializeDatabase() {
     CREATE SCHEMA IF NOT EXISTS delux_game_hack;
     CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, recovery_code_hash TEXT, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_code_hash TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS membership_tier TEXT NOT NULL DEFAULT 'normal';
+    DO $ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_membership_tier_check' AND conrelid='users'::regclass) THEN
+        ALTER TABLE users ADD CONSTRAINT users_membership_tier_check CHECK (membership_tier IN ('normal','vip'));
+      END IF;
+    END $;
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
@@ -101,12 +107,15 @@ async function initializeDatabase() {
     AND EXISTS (SELECT 1 FROM admin_bootstrap_claims WHERE id=1)
     AND NOT EXISTS (SELECT 1 FROM users WHERE role='founder');
   `);
+  // Founder is the single VIP account; every other account remains normal by default.
+  await pool.query("UPDATE users SET membership_tier='vip' WHERE role='founder' AND membership_tier<>'vip'");
 }
 app.get("/health", async (_req,res) => {
   const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
   const row=result.rows[0];
-  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.recovery_ready;
-  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, recoveryReady:row.recovery_ready });
+  const membershipReady=await pool.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='membership_tier') AS ready").then(r=>r.rows[0].ready);
+  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.recovery_ready&&membershipReady;
+  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, recoveryReady:row.recovery_ready, membershipReady });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
   let client;
@@ -128,14 +137,15 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_first_admin'))");
     const counts = await client.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE role IN ('admin','founder'))::int AS admins FROM users");
     let role = "user";
+    let membershipTier = "normal";
     if (counts.rows[0].total === 0 && counts.rows[0].admins === 0) {
       const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
-      if (claim.rowCount) role = "founder";
+      if (claim.rowCount) { role = "founder"; membershipTier = "vip"; }
     }
-    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role]);
+    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role,membership_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,email,role,membership_tier,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role,membershipTier]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
-    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin"||role==="founder", firstFounder:role==="founder", recoveryCode });
+    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin"||role==="founder", firstFounder:role==="founder", firstVip:membershipTier==="vip", recoveryCode });
   } catch (err) {
     if (client) { try { await client.query("ROLLBACK"); } catch {} }
     if (err.code === "23505") return res.status(409).json({ error:"Bu kullanıcı adı veya e-posta zaten kayıtlı." });
@@ -147,7 +157,7 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     const identity = String(req.body?.identity || "").trim().toLowerCase();
     const password = String(req.body?.password || "");
     if (!identity || !password || identity.length > 254 || password.length > 128) return res.status(400).json({ error:"Kullanıcı adı/e-posta ve şifre gerekli." });
-    const result = await pool.query("SELECT id,username,email,role,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [identity]);
+    const result = await pool.query("SELECT id,username,email,role,membership_tier,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [identity]);
     if (!result.rowCount || !(await bcrypt.compare(password,result.rows[0].password_hash))) return res.status(401).json({ error:"Giriş bilgileri hatalı." });
     const row=result.rows[0], token=makeToken();
     await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [row.id,hashToken(token)]);
@@ -168,14 +178,14 @@ app.post("/api/account/recover",authLimiter,async(req,res,next)=>{
     const token=makeToken();
     client=await pool.connect();
     await client.query("BEGIN");
-    const found=await client.query("SELECT id,username,email,role,created_at,recovery_code_hash FROM users WHERE username_norm=$1 OR email_norm=$1 FOR UPDATE",[identity]);
+    const found=await client.query("SELECT id,username,email,role,membership_tier,created_at,recovery_code_hash FROM users WHERE username_norm=$1 OR email_norm=$1 FOR UPDATE",[identity]);
     if(!found.rowCount||!found.rows[0].recovery_code_hash){
       await client.query("ROLLBACK");return res.status(401).json({error:"Hesap veya kurtarma kodu doğrulanamadı."});
     }
     const stored=found.rows[0].recovery_code_hash;
     const valid=/^[a-f0-9]{64}$/i.test(stored)&&crypto.timingSafeEqual(Buffer.from(suppliedHash,"hex"),Buffer.from(stored,"hex"));
     if(!valid){await client.query("ROLLBACK");return res.status(401).json({error:"Hesap veya kurtarma kodu doğrulanamadı."});}
-    const updated=await client.query("UPDATE users SET password_hash=$1,recovery_code_hash=$2 WHERE id=$3 RETURNING id,username,email,role,created_at",[passwordHash,hashToken(nextRecoveryCode),found.rows[0].id]);
+    const updated=await client.query("UPDATE users SET password_hash=$1,recovery_code_hash=$2 WHERE id=$3 RETURNING id,username,email,role,membership_tier,created_at",[passwordHash,hashToken(nextRecoveryCode),found.rows[0].id]);
     await client.query("DELETE FROM user_sessions WHERE user_id=$1",[found.rows[0].id]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[found.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
@@ -230,7 +240,7 @@ app.post("/api/admin/bootstrap",auth,authLimiter,async(req,res,next)=>{
     if(!oldest.rowCount||String(oldest.rows[0].id)!==String(req.user.id)){await client.query("ROLLBACK");return res.status(403).json({error:"Yönetici kurulumunu yalnızca ilk kayıtlı hesap tamamlayabilir."});}
     const claimed=await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
     if(!claimed.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});}
-    const updated=await client.query("UPDATE users SET role='founder' WHERE id=$1 RETURNING id,username,email,role,created_at",[req.user.id]);
+    const updated=await client.query("UPDATE users SET role='founder',membership_tier='vip' WHERE id=$1 RETURNING id,username,email,role,membership_tier,created_at",[req.user.id]);
     await client.query("COMMIT");
     res.json({ok:true,message:"Kurucu (FOUNDER) hesabı oluşturuldu.",user:cleanUser(updated.rows[0])});
   }catch(err){if(client){try{await client.query("ROLLBACK")}catch{}}next(err);}
