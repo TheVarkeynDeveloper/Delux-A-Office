@@ -22,7 +22,32 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHea
 const writeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla istek gönderdiniz. Daha sonra tekrar deneyin." } });
 const hashToken = token => crypto.createHash("sha256").update(token).digest("hex");
 const makeToken = () => crypto.randomBytes(32).toString("base64url");
-const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, role: row.role || "user", membershipTier: row.membership_tier || "normal", createdAt: row.created_at });
+const encryptionKeyHex = String(process.env.APP_DATA_ENCRYPTION_KEY || "");
+if (!/^[a-f0-9]{64}$/i.test(encryptionKeyHex)) throw new Error("APP_DATA_ENCRYPTION_KEY must be set to a 32-byte hexadecimal key.");
+const masterDataKey = Buffer.from(encryptionKeyHex, "hex");
+const dataEncryptionKey = crypto.createHmac("sha256", masterDataKey).update("delux-data-encryption-v1").digest();
+const blindIndexKey = crypto.createHmac("sha256", masterDataKey).update("delux-data-index-v1").digest();
+const isEncrypted = value => typeof value === "string" && value.startsWith("enc:v1:");
+function encryptField(value) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", dataEncryptionKey, iv);
+  const encrypted = Buffer.concat([cipher.update(String(value ?? ""), "utf8"), cipher.final()]);
+  return "enc:v1:" + iv.toString("base64url") + "." + cipher.getAuthTag().toString("base64url") + "." + encrypted.toString("base64url");
+}
+function decryptField(value) {
+  const stored = String(value ?? "");
+  if (!isEncrypted(stored)) return stored;
+  const parts = stored.slice(7).split(".");
+  if (parts.length !== 3) throw new Error("Encrypted data envelope is malformed.");
+  const iv = Buffer.from(parts[0], "base64url"), tag = Buffer.from(parts[1], "base64url"), ciphertext = Buffer.from(parts[2], "base64url");
+  if (iv.length !== 12 || tag.length !== 16) throw new Error("Encrypted data envelope has invalid parameters.");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", dataEncryptionKey, iv);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+}
+const blindIndex = value => crypto.createHmac("sha256", blindIndexKey).update(String(value ?? "").trim().toLowerCase()).digest("hex");
+const cleanUser = row => ({ id: row.id, username: decryptField(row.username), email: decryptField(row.email), role: row.role || "user", membershipTier: row.membership_tier || "normal", createdAt: row.created_at });
+const cleanTicket = row => ({ ...row, subject: decryptField(row.subject), message: decryptField(row.message), admin_reply: decryptField(row.admin_reply) });
 const cleanGame = row => ({ id: row.id, slug: row.slug, title: row.title, description: row.description, platform: row.platform, category: row.category, icon: row.icon, status: row.status, version: row.version, sourceUrl: row.source_url, checksum: row.checksum, permissionNote: row.permission_note, createdAt: row.created_at, updatedAt: row.updated_at });
 async function auth(req, res, next) {
   try {
@@ -44,6 +69,35 @@ function founderOnly(req,res,next) {
 const slugify = value => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
 const allowedPlatforms = new Set(["Mobil","PC","Mobil / PC"]);
 const allowedStatuses = new Set(["draft","published","archived"]);
+async function migratePrivateData() {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const users = await client.query("SELECT id,username,username_norm,email,email_norm FROM users ORDER BY id FOR UPDATE");
+    for (const row of users.rows) {
+      const username = decryptField(row.username), email = decryptField(row.email);
+      const storedUsername = isEncrypted(row.username) ? row.username : encryptField(username);
+      const storedEmail = isEncrypted(row.email) ? row.email : encryptField(email);
+      const usernameIndex = blindIndex(username), emailIndex = blindIndex(email);
+      if (storedUsername !== row.username || storedEmail !== row.email || usernameIndex !== row.username_norm || emailIndex !== row.email_norm) {
+        await client.query("UPDATE users SET username=$1,username_norm=$2,email=$3,email_norm=$4 WHERE id=$5", [storedUsername,usernameIndex,storedEmail,emailIndex,row.id]);
+      }
+    }
+    const tickets = await client.query("SELECT id,subject,message,admin_reply FROM support_tickets ORDER BY id FOR UPDATE");
+    for (const row of tickets.rows) {
+      const subject = isEncrypted(row.subject) ? row.subject : encryptField(row.subject);
+      const message = isEncrypted(row.message) ? row.message : encryptField(row.message);
+      const reply = isEncrypted(row.admin_reply) ? row.admin_reply : encryptField(row.admin_reply);
+      if (subject !== row.subject || message !== row.message || reply !== row.admin_reply) {
+        await client.query("UPDATE support_tickets SET subject=$1,message=$2,admin_reply=$3 WHERE id=$4", [subject,message,reply,row.id]);
+      }
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw err;
+  } finally { client.release(); }
+}
 async function initializeDatabase() {
   await pool.query(`
     CREATE SCHEMA IF NOT EXISTS delux_game_hack;
@@ -97,6 +151,7 @@ async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS support_tickets_user_idx ON support_tickets(user_id,created_at DESC);
   `);
+  await migratePrivateData();
   // Migrate the one-time legacy bootstrap administrator to the permanent Founder role.
   await pool.query(`
     UPDATE users
@@ -145,7 +200,7 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
       const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
       if (claim.rowCount) { role = "founder"; membershipTier = "vip"; }
     }
-    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role,membership_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,email,role,membership_tier,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role,membershipTier]);
+    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role,membership_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,email,role,membership_tier,created_at", [encryptField(username),blindIndex(username),encryptField(email),blindIndex(email),passwordHash,recoveryHash,role,membershipTier]);
     if (vipClaim.rowCount) await client.query("UPDATE vip_invite_claims SET claimed_user_id=$1 WHERE id=1", [result.rows[0].id]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
@@ -161,7 +216,7 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     const identity = String(req.body?.identity || "").trim().toLowerCase();
     const password = String(req.body?.password || "");
     if (!identity || !password || identity.length > 254 || password.length > 128) return res.status(400).json({ error:"Kullanıcı adı/e-posta ve şifre gerekli." });
-    const result = await pool.query("SELECT id,username,email,role,membership_tier,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [identity]);
+    const result = await pool.query("SELECT id,username,email,role,membership_tier,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [blindIndex(identity)]);
     if (!result.rowCount || !(await bcrypt.compare(password,result.rows[0].password_hash))) return res.status(401).json({ error:"Giriş bilgileri hatalı." });
     const row=result.rows[0], token=makeToken();
     await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [row.id,hashToken(token)]);
@@ -182,7 +237,7 @@ app.post("/api/account/recover",authLimiter,async(req,res,next)=>{
     const token=makeToken();
     client=await pool.connect();
     await client.query("BEGIN");
-    const found=await client.query("SELECT id,username,email,role,membership_tier,created_at,recovery_code_hash FROM users WHERE username_norm=$1 OR email_norm=$1 FOR UPDATE",[identity]);
+    const found=await client.query("SELECT id,username,email,role,membership_tier,created_at,recovery_code_hash FROM users WHERE username_norm=$1 OR email_norm=$1 FOR UPDATE",[blindIndex(identity)]);
     if(!found.rowCount||!found.rows[0].recovery_code_hash){
       await client.query("ROLLBACK");return res.status(401).json({error:"Hesap veya kurtarma kodu doğrulanamadı."});
     }
@@ -291,12 +346,12 @@ app.post("/api/support",auth,writeLimiter,async(req,res,next)=>{
   try{
     const subject=String(req.body?.subject||"").trim(),message=String(req.body?.message||"").trim();
     if(subject.length<4||subject.length>120||message.length<10||message.length>4000)return res.status(400).json({error:"Konu 4-120, mesaj 10-4000 karakter olmalı."});
-    const result=await pool.query("INSERT INTO support_tickets(user_id,subject,message) VALUES($1,$2,$3) RETURNING id,subject,message,status,created_at",[String(req.user.id),subject,message]);
-    res.status(201).json({ticket:result.rows[0]});
+    const result=await pool.query("INSERT INTO support_tickets(user_id,subject,message) VALUES($1,$2,$3) RETURNING id,subject,message,status,created_at",[String(req.user.id),encryptField(subject),encryptField(message)]);
+    res.status(201).json({ticket:cleanTicket(result.rows[0])});
   }catch(err){next(err);}
 });
 app.get("/api/me/tickets",auth,async(req,res,next)=>{
-  try{const result=await pool.query("SELECT id,subject,message,status,admin_reply,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[String(req.user.id)]);res.json({tickets:result.rows});}
+  try{const result=await pool.query("SELECT id,subject,message,status,admin_reply,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[String(req.user.id)]);res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
 });
 app.get("/api/admin/overview",auth,admin,async(req,res,next)=>{
@@ -318,7 +373,7 @@ app.get("/api/admin/users",auth,founderOnly,async(req,res,next)=>{
     const role=String(req.query.role||"").trim();
     const tier=String(req.query.tier||"").trim();
     const values=[],where=[];
-    if(q){values.push("%"+q+"%");const textIndex=values.length;values.push(q);const idIndex=values.length;where.push("(u.username ILIKE $"+textIndex+" OR u.email ILIKE $"+textIndex+" OR u.id::text=$"+idIndex+")");}
+    if(q){values.push(blindIndex(q));const index=values.length;values.push(q);const idIndex=values.length;where.push("(u.username_norm=$"+index+" OR u.email_norm=$"+index+" OR u.id::text=$"+idIndex+")");}
     if(["founder","admin","user"].includes(role)){values.push(role);where.push("u.role=$"+values.length);}
     if(["vip","normal"].includes(tier)){values.push(tier);where.push("u.membership_tier=$"+values.length);}
     const whereSql=where.length?" WHERE "+where.join(" AND "):"";
@@ -331,7 +386,7 @@ app.get("/api/admin/users",auth,founderOnly,async(req,res,next)=>{
       )
     ]);
     const total=countQuery.rows[0].total;
-    res.json({users:rows.rows,summary:summary.rows[0],pagination:{page,limit,total,totalPages:Math.max(1,Math.ceil(total/limit))}});
+    res.json({users:rows.rows.map(row=>({...row,username:decryptField(row.username),email:decryptField(row.email)})),summary:summary.rows[0],pagination:{page,limit,total,totalPages:Math.max(1,Math.ceil(total/limit))}});
   }catch(err){next(err);}
 });
 app.get("/api/admin/games",auth,admin,async(req,res,next)=>{
@@ -370,13 +425,13 @@ app.patch("/api/admin/tickets/:id",auth,admin,async(req,res,next)=>{
   try{
     const status=String(req.body?.status||"open"),reply=String(req.body?.reply||"").trim();
     if(!["open","in_progress","resolved"].includes(status)||reply.length>4000)return res.status(400).json({error:"Talep durumu veya yanıt geçersiz."});
-    const result=await pool.query("UPDATE support_tickets SET status=$1,admin_reply=$2,updated_at=NOW() WHERE id=$3 RETURNING id,status,admin_reply,updated_at",[status,reply,req.params.id]);
+    const result=await pool.query("UPDATE support_tickets SET status=$1,admin_reply=$2,updated_at=NOW() WHERE id=$3 RETURNING id,status,admin_reply,updated_at",[status,encryptField(reply),req.params.id]);
     if(!result.rowCount)return res.status(404).json({error:"Destek talebi bulunamadı."});
-    res.json({ticket:result.rows[0]});
+    res.json({ticket:cleanTicket(result.rows[0])});
   }catch(err){next(err);}
 });
 app.get("/api/admin/tickets",auth,admin,async(req,res,next)=>{
-  try{const result=await pool.query("SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 200");res.json({tickets:result.rows});}
+  try{const result=await pool.query("SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 200");res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
 });
 app.use((err,_req,res,_next)=>{console.error("API error:",err.message);res.status(500).json({error:"Sunucuda bir hata oluştu. Lütfen daha sonra tekrar deneyin."});});
