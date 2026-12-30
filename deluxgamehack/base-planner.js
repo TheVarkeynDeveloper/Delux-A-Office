@@ -116,7 +116,7 @@
   const moneyInt=value=>new Intl.NumberFormat("tr-TR",{maximumFractionDigits:0}).format(Math.ceil(value||0));
   const TYPES={
     foundation:{name:"Kare Temel",icon:"▰",cost:"full",base:true},
-    triangle:{name:"Üçgen Temel",icon:"◢",cost:"half",base:true},
+    triangle:{name:"Üçgen Temel",icon:"◢",cost:"triangle",base:true},
     wall:{name:"Duvar",icon:"▥",cost:"full",wall:true},
     doorway:{name:"Kapı Açıklığı",icon:"↗",cost:"opening",wall:true},
     window:{name:"Pencereli Duvar",icon:"▣",cost:"opening",wall:true},
