@@ -93,6 +93,7 @@ app.get("/health", async (_req,res) => {
   res.json({ ok:true, service:"deluxgamehack-api", database:"connected", schema:result.rows[0].schema, usersReady:result.rows[0].users_ready, gamesReady:result.rows[0].games_ready });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
+  let client;
   try {
     const username = String(req.body?.username || "").trim();
     const email = String(req.body?.email || "").trim();
@@ -101,11 +102,25 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error:"Geçerli bir e-posta adresi girin." });
     if (password.length < 10 || password.length > 128) return res.status(400).json({ error:"Şifre 10-128 karakter arasında olmalı." });
     const passwordHash = await bcrypt.hash(password, 12);
-    const result = await pool.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash]);
     const token = makeToken();
-    await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
-    res.status(201).json({ token, user:cleanUser(result.rows[0]) });
-  } catch (err) { if (err.code === "23505") return res.status(409).json({ error:"Bu kullanıcı adı veya e-posta zaten kayıtlı." }); next(err); }
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_first_admin'))");
+    const counts = await client.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE role='admin')::int AS admins FROM users");
+    let role = "user";
+    if (counts.rows[0].total === 0 && counts.rows[0].admins === 0) {
+      const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
+      if (claim.rowCount) role = "admin";
+    }
+    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,role) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,role]);
+    await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
+    await client.query("COMMIT");
+    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin" });
+  } catch (err) {
+    if (client) { try { await client.query("ROLLBACK"); } catch {} }
+    if (err.code === "23505") return res.status(409).json({ error:"Bu kullanıcı adı veya e-posta zaten kayıtlı." });
+    next(err);
+  } finally { client?.release(); }
 });
 app.post("/api/login", authLimiter, async (req,res,next) => {
   try {
@@ -119,13 +134,16 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     res.json({ token, user:cleanUser(row) });
   } catch(err) { next(err); }
 });
-app.get("/api/bootstrap/status",async(_req,res,next)=>{
+app.get("/api/bootstrap/status",auth,async(req,res,next)=>{
   try{
-    const [admins,claim]=await Promise.all([
+    const [admins,claim,oldest]=await Promise.all([
       pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'"),
-      pool.query("SELECT COUNT(*)::int AS count FROM admin_bootstrap_claims")
+      pool.query("SELECT COUNT(*)::int AS count FROM admin_bootstrap_claims"),
+      pool.query("SELECT id FROM users ORDER BY created_at ASC,id ASC LIMIT 1")
     ]);
-    res.json({enabled:Boolean(process.env.ADMIN_BOOTSTRAP_TOKEN),hasAdmin:admins.rows[0].count>0,claimed:claim.rows[0].count>0});
+    const available=admins.rows[0].count===0&&claim.rows[0].count===0;
+    const canClaim=available&&oldest.rowCount>0&&String(oldest.rows[0].id)===String(req.user.id);
+    res.json({hasAdmin:admins.rows[0].count>0,claimed:claim.rows[0].count>0,available,canClaim});
   }catch(err){next(err);}
 });
 app.get("/api/me", auth, (req,res)=>res.json({user:req.user}));
@@ -142,16 +160,22 @@ app.post("/api/me/password",auth,authLimiter,async(req,res,next)=>{
   }catch(err){next(err);}
 });
 app.post("/api/admin/bootstrap",auth,authLimiter,async(req,res,next)=>{
+  let client;
   try{
-    const supplied=String(req.body?.bootstrapToken||""),expected=String(process.env.ADMIN_BOOTSTRAP_TOKEN||"");
-    if(!expected||supplied.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return res.status(403).json({error:"Yönetici kurulum anahtarı geçersiz."});
-    const admins=await pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'");
-    if(admins.rows[0].count>0)return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});
-    const claimed=await pool.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
-    if(!claimed.rowCount)return res.status(409).json({error:"Kurulum anahtarı daha önce kullanılmış."});
-    await pool.query("UPDATE users SET role='admin' WHERE id=$1",[req.user.id]);
-    res.json({ok:true,message:"Yönetici hesabı oluşturuldu. Güvenlik için kurulum anahtarı artık kullanılamaz."});
-  }catch(err){next(err);}
+    client=await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_first_admin'))");
+    const admins=await client.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'");
+    if(admins.rows[0].count>0){await client.query("ROLLBACK");return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});}
+    const oldest=await client.query("SELECT id FROM users ORDER BY created_at ASC,id ASC LIMIT 1");
+    if(!oldest.rowCount||String(oldest.rows[0].id)!==String(req.user.id)){await client.query("ROLLBACK");return res.status(403).json({error:"Yönetici kurulumunu yalnızca ilk kayıtlı hesap tamamlayabilir."});}
+    const claimed=await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
+    if(!claimed.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});}
+    const updated=await client.query("UPDATE users SET role='admin' WHERE id=$1 RETURNING id,username,email,role,created_at",[req.user.id]);
+    await client.query("COMMIT");
+    res.json({ok:true,message:"Yönetici hesabı oluşturuldu.",user:cleanUser(updated.rows[0])});
+  }catch(err){if(client){try{await client.query("ROLLBACK")}catch{}}next(err);}
+  finally{client?.release();}
 });
 app.post("/api/logout", auth, async (req,res,next)=>{try{await pool.query("DELETE FROM user_sessions WHERE token_hash=$1",[req.tokenHash]);res.json({ok:true});}catch(err){next(err);}});
 app.get("/api/games", async (req,res,next)=>{
