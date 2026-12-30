@@ -503,55 +503,235 @@
     function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
     animate();renderPieces();syncUI();
   }
+
+  function makeGradeTexture(grade){
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+    const ctx=canvas.getContext("2d");
+    const palettes={
+      twig:["#4b3020","#8c6240","#b08558"],wood:["#37251d","#785034","#b17b4c"],
+      stone:["#373b40","#747a7e","#aaa9a1"],metal:["#383b3e","#77604f","#b07b55"],
+      armored:["#202b34","#4b5964","#82909a"]
+    };
+    const colors=palettes[grade]||palettes.stone;
+    ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,512);
+    if(grade==="twig"){
+      for(let i=0;i<34;i++){
+        const y=i*16+Math.random()*8;
+        ctx.strokeStyle=i%3===0?colors[2]:colors[1];ctx.lineWidth=3+Math.random()*5;
+        ctx.beginPath();ctx.moveTo(-20,y);ctx.lineTo(532,y-18+Math.random()*35);ctx.stroke();
+      }
+      for(let i=-12;i<540;i+=23){
+        ctx.strokeStyle=i%2? "#c29362":"#6b492e";ctx.lineWidth=3+Math.random()*3;
+        ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+Math.sin(i)*42,512);ctx.stroke();
+      }
+      for(let i=0;i<90;i++){
+        const x=Math.random()*512,y=Math.random()*512;
+        ctx.strokeStyle="#d3a16a55";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+18,y-7);ctx.stroke();
+      }
+    }else if(grade==="wood"){
+      for(let x=0;x<512;x+=64){
+        ctx.fillStyle=x%128===0?"#6c472f":"#805636";ctx.fillRect(x+2,0,60,512);
+        ctx.strokeStyle="#221913";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,512);ctx.stroke();
+        for(let j=0;j<22;j++){
+          const y=Math.random()*512;ctx.strokeStyle="#d09a6250";ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(x+6,y);ctx.bezierCurveTo(x+18,y-9,x+40,y+10,x+58,y-2);ctx.stroke();
+        }
+        ctx.fillStyle="#211912";ctx.beginPath();ctx.arc(x+30,Math.random()*512,3,0,Math.PI*2);ctx.fill();
+      }
+    }else if(grade==="stone"){
+      ctx.fillStyle="#292e33";ctx.fillRect(0,0,512,512);
+      let row=0;
+      for(let y=0;y<512;y+=64){
+        let x=row%2?-38:-4;
+        while(x<540){
+          const w=75+Math.random()*65,h=48+Math.random()*12;
+          ctx.fillStyle=colors[1];ctx.fillRect(x+3,y+3,w-6,h-6);
+          ctx.fillStyle="#b8b8ae35";ctx.fillRect(x+7,y+7,w-18,4);
+          ctx.fillStyle="#24292d";ctx.fillRect(x,y,w,3);ctx.fillRect(x,y,3,h);
+          ctx.fillStyle="#454a4e";ctx.fillRect(x+2,y+h-4,w-4,4);
+          x+=w;
+        }
+        row++;
+      }
+      for(let i=0;i<1200;i++){ctx.fillStyle=Math.random()>.5?"#ffffff0d":"#00000012";ctx.fillRect(Math.random()*512,Math.random()*512,2,2);}
+    }else if(grade==="metal"){
+      ctx.fillStyle="#55473f";ctx.fillRect(0,0,512,512);
+      for(let x=0;x<512;x+=32){
+        ctx.fillStyle=x%64===0?"#77736b":"#3c4145";ctx.fillRect(x,0,19,512);
+        ctx.fillStyle="#b58a61";ctx.fillRect(x+19,0,4,512);
+        ctx.fillStyle="#20262b";ctx.fillRect(x+23,0,7,512);
+        ctx.fillStyle="#9d583d55";ctx.fillRect(x+4,Math.random()*400,6,Math.random()*130);
+      }
+      for(let y=22;y<512;y+=96){
+        ctx.fillStyle="#20262b";ctx.fillRect(0,y,512,3);
+        for(let x=14;x<512;x+=64){ctx.fillStyle="#c39a70";ctx.beginPath();ctx.arc(x,y+6,3.2,0,Math.PI*2);ctx.fill();}
+      }
+    }else{
+      ctx.fillStyle="#26323b";ctx.fillRect(0,0,512,512);
+      for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
+        ctx.fillStyle=(x+y)%256?"#3c4953":"#53616a";ctx.fillRect(x+4,y+4,120,120);
+        ctx.strokeStyle="#1a242c";ctx.lineWidth=8;ctx.strokeRect(x+9,y+9,110,110);
+        ctx.strokeStyle="#8e9aa2";ctx.lineWidth=2;ctx.strokeRect(x+15,y+15,98,98);
+        for(const [bx,by] of [[18,18],[110,18],[18,110],[110,110]]){
+          ctx.fillStyle="#151e25";ctx.beginPath();ctx.arc(x+bx,y+by,6,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle="#9aa8b1";ctx.beginPath();ctx.arc(x+bx,y+by,2.4,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+    const texture=new three.CanvasTexture(canvas);
+    texture.colorSpace=three.SRGBColorSpace;
+    texture.wrapS=texture.wrapT=three.RepeatWrapping;
+    texture.anisotropy=4;texture.needsUpdate=true;
+    return texture;
+  }
   function materialFor(grade){
-    const colors={twig:0x9b7148,wood:0xa57849,stone:0x92969d,metal:0x718694,armored:0x4d5969};
-    return new three.MeshStandardMaterial({color:colors[grade]||colors.stone,roughness:grade==="metal"?.5:.88,metalness:grade==="metal"?.62:grade==="armored"?.78:.05});
+    if(GRADE_MATERIALS[grade])return GRADE_MATERIALS[grade];
+    const colors={twig:0x9b7148,wood:0xa57849,stone:0x92969d,metal:0x9b8b7e,armored:0x71808c};
+    const map=makeGradeTexture(grade);
+    const material=new three.MeshStandardMaterial({
+      color:colors[grade]||colors.stone,map,roughness:grade==="metal"?.63:grade==="armored"?.48:.91,
+      metalness:grade==="metal"?.44:grade==="armored"?.78:.03
+    });
+    GRADE_MATERIALS[grade]=material;return material;
   }
   function addBox(group,w,h,d,material,x,y,z,rotation=0,id=null){
     const mesh=new three.Mesh(new three.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.rotation.y=rotation;
     mesh.castShadow=true;mesh.receiveShadow=true;if(id)mesh.userData.pieceId=id;group.add(mesh);return mesh;
   }
+  function addRod(group,start,end,radius,material,id){
+    const a=new three.Vector3(...start),b=new three.Vector3(...end),delta=new three.Vector3().subVectors(b,a);
+    const mesh=new three.Mesh(new three.CylinderGeometry(radius,radius,delta.length(),6),material);
+    mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new three.Vector3(0,1,0),delta.normalize());
+    mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.pieceId=id;group.add(mesh);return mesh;
+  }
   function makeTriangleGeometry(){
     const shape=new three.Shape();shape.moveTo(-1.5,-.866);shape.lineTo(1.5,-.866);shape.lineTo(0,1.732);shape.closePath();
     const geo=new three.ExtrudeGeometry(shape,{depth:.35,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);return geo;
   }
+  function makeRampGeometry(){
+    const shape=new three.Shape();shape.moveTo(-1.5,0);shape.lineTo(1.5,0);shape.lineTo(1.5,.8);shape.closePath();
+    return new three.ExtrudeGeometry(shape,{depth:3,bevelEnabled:false,steps:1});
+  }
+  function addWallSurfaceDetails(group,piece,id,height,trim){
+    const grade=piece.grade,face=-.125;
+    if(grade==="twig"){
+      const branch=new three.MeshStandardMaterial({color:0x986a43,roughness:1});
+      for(let y=.12;y<height-.08;y+=.46){
+        addRod(group,[-1.43,y,face],[1.43,y+.06,face],.035,branch,id);
+        addRod(group,[-1.4,y,face],[1.35,y+.34,face],.022,branch,id);
+        addRod(group,[1.4,y,face],[-1.35,y+.34,face],.022,branch,id);
+      }
+      for(let x=-1.35;x<=1.35;x+=.45)addRod(group,[x,.08,face],[x,.08+height,face],.035,branch,id);
+    }else if(grade==="wood"){
+      const seam=new three.MeshStandardMaterial({color:0x251a13,roughness:1});
+      for(let x=-1.28;x<=1.28;x+=.42)addBox(group,.025,height-.12,.025,seam,x,height/2,face-.012,0,id);
+      for(let i=0;i<7;i++){
+        const y=.22+(height-.42)*i/7;
+        addRod(group,[-1.38,y,face-.025],[1.38,y+.015,face-.025],.012,trim,id);
+      }
+    }else if(grade==="stone"){
+      const mortar=new three.MeshStandardMaterial({color:0x343a3f,roughness:1});
+      for(let y=.55;y<height-.1;y+=.72)addBox(group,2.88,.035,.035, mortar,0,y,face-.022,0,id);
+      for(let row=0;row<Math.ceil(height/.72);row++){
+        const offset=row%2?.48:0;
+        for(let x=-1.35+offset;x<1.4;x+=.92)addBox(group,.035,.66,.035,mortar,x,.36+row*.72,face-.025,0,id);
+      }
+    }else if(grade==="metal"){
+      const ridge=new three.MeshStandardMaterial({color:0x3a4246,metalness:.65,roughness:.5});
+      for(let x=-1.35;x<=1.35;x+=.34){
+        addBox(group,.055,height-.1,.09,ridge,x,height/2,face-.02,0,id);
+        if(Math.abs(x)>1.1){for(let y=.3;y<height-.1;y+=.75)addBox(group,.12,.045,.05,trim,x,y,face-.08,0,id);}
+      }
+    }else{
+      const plate=new three.MeshStandardMaterial({color:0x46535e,metalness:.83,roughness:.38});
+      addBox(group,2.72,height-.28,.055,plate,0,height/2,face-.025,0,id);
+      for(let x=-.9;x<=.91;x+=.9)for(let y=.38;y<height-.1;y+=1.05){
+        const bolt=new three.Mesh(new three.CylinderGeometry(.035,.035,.018,10),trim);
+        bolt.rotation.x=Math.PI/2;bolt.position.set(x,y,face-.07);bolt.userData.pieceId=id;group.add(bolt);
+      }
+      addBox(group,2.74,.06,.08,trim,0,height-.16,face-.075,0,id);
+    }
+  }
   function makePieceGroup(piece){
     const group=new three.Group(),mat=materialFor(piece.grade),id=piece.id,baseY=piece.level*3;
     const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,0,id);
+    const supportMaterial=new three.MeshStandardMaterial({color:piece.grade==="armored"?0x36434c:piece.grade==="metal"?0x4d5559:piece.grade==="stone"?0x62676b:0x593d27,roughness:.86,metalness:piece.grade==="armored"?.55:.08});
     if(piece.type==="foundation"){
       add(3,.35,3,piece.x,.175,piece.z);
-      const trim=new three.MeshStandardMaterial({color:piece.grade==="metal"?0x35414c:piece.grade==="stone"?0x626a73:0x513b2b,roughness:.9});
-      addBox(group,2.9,.07,.08,trim,piece.x,.31,piece.z-1.43,0,id);addBox(group,2.9,.07,.08,trim,piece.x,.31,piece.z+1.43,0,id);
+      addBox(group,2.92,.07,.09,supportMaterial,piece.x,.32,piece.z-1.43,0,id);
+      addBox(group,2.92,.07,.09,supportMaterial,piece.x,.32,piece.z+1.43,0,id);
+      addBox(group,.09,.07,2.78,supportMaterial,piece.x-1.43,.32,piece.z,0,id);
+      addBox(group,.09,.07,2.78,supportMaterial,piece.x+1.43,.32,piece.z,0,id);
     }else if(piece.type==="triangle"){
       const mesh=new three.Mesh(makeTriangleGeometry(),mat);mesh.position.set(piece.x,0,piece.z);mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
     }else if(TYPES[piece.type]?.wall){
       const edge=edgePosition(piece.cellX,piece.cellZ,piece.side||"N");group.position.set(edge.x,baseY,edge.z);group.rotation.y=edge.rotation;
       const h=piece.type==="halfWall"?1.5:piece.type==="lowWall"?.7:3;
       if(piece.type==="doorway"){
-        add(.2,h-.2,.18,-1.38,h/2,0);add(.2,h-.2,.18,1.38,h/2,0);add(3,.35,.18,0,h-.175,0);add(3,.12,.18,0,.06,0);
+        add(.22,h-.18,.2,-1.38,h/2,0);add(.22,h-.18,.2,1.38,h/2,0);
+        add(3,.24,.2,0,h-.12,0);add(3,.12,.22,0,.06,0);
+        addRod(group,[-1.24,.17,-.14],[-1.24,h-.24,-.14],.045,supportMaterial,id);
+        addRod(group,[1.24,.17,-.14],[1.24,h-.24,-.14],.045,supportMaterial,id);
       }else if(piece.type==="window"){
-        add(.2,3,.18,-1.4,1.5,0);add(.2,3,.18,1.4,1.5,0);add(3,.85,.18,0,.425,0);add(3,.85,.18,0,2.575,0);
+        add(.22,3,.2,-1.4,1.5,0);add(.22,3,.2,1.4,1.5,0);
+        add(3,.72,.2,0,.36,0);add(3,.72,.2,0,2.64,0);
+        add(2.7,.08,.12,0,1.5,-.06);
       }else if(piece.type==="wallFrame"){
-        add(.18,3,.18,-1.4,1.5,0);add(.18,3,.18,1.4,1.5,0);add(3,.18,.18,0,2.91,0);add(3,.14,.18,0,.07,0);
+        add(.22,3,.2,-1.4,1.5,0);add(.22,3,.2,1.4,1.5,0);
+        add(3,.2,.2,0,2.9,0);add(3,.13,.2,0,.065,0);
       }else{
-        add(3,h,.18,0,h/2,0);
-        const trim=new three.MeshStandardMaterial({color:piece.grade==="metal"?0x35414c:piece.grade==="stone"?0x626a73:0x513b2b,roughness:.9});
-        addBox(group,.11,h,.22,trim,-1.42,h/2,0,0,id);addBox(group,.11,h,.22,trim,1.42,h/2,0,0,id);
+        add(3,h,.19,0,h/2,0);
+        addBox(group,.14,h,.23,supportMaterial,-1.43,h/2,0,0,id);addBox(group,.14,h,.23,supportMaterial,1.43,h/2,0,0,id);
+        addWallSurfaceDetails(group,piece,id,h,supportMaterial);
       }
-    }else if(piece.type==="floor"||piece.type==="roof"||piece.type==="floorFrame"||piece.type==="triangleFloor"){
+    }else if(piece.type==="floor"||piece.type==="roof"||piece.type==="floorFrame"||piece.type==="triangleFloor"||piece.type==="triangleFloorFrame"||piece.type==="triangleRoof"){
       const y=(piece.level+1)*3-.1;
-      if(piece.type==="triangleFloor"){
+      if(piece.type==="triangleFloor"||piece.type==="triangleRoof"){
         const tri=new three.Mesh(makeTriangleGeometry(),mat);tri.position.set(piece.x,y,piece.z);tri.userData.pieceId=id;tri.castShadow=true;tri.receiveShadow=true;group.add(tri);
+      }else if(piece.type==="triangleFloorFrame"){
+        const vertices=[[-1.5,-.866],[1.5,-.866],[0,1.732]];
+        for(let i=0;i<3;i++){
+          const a=vertices[i],b=vertices[(i+1)%3];
+          addRod(group,[piece.x+a[0],y,piece.z+a[1]],[piece.x+b[0],y,piece.z+b[1]],.08,mat,id);
+        }
       }else if(piece.type==="floorFrame"){
         addBox(group,3,.13,.16,mat,piece.x,y,piece.z-1.42,0,id);addBox(group,3,.13,.16,mat,piece.x,y,piece.z+1.42,0,id);
         addBox(group,.16,.13,2.84,mat,piece.x-1.42,y,piece.z,0,id);addBox(group,.16,.13,2.84,mat,piece.x+1.42,y,piece.z,0,id);
       }else add(3,.2,3,piece.x,y,piece.z);
-      if(piece.type==="roof"){
-        const trim=new three.MeshStandardMaterial({color:0x4b515e,metalness:.3,roughness:.7});
-        for(let i=-1;i<=1;i++)addBox(group,2.95,.025,.025,trim,piece.x,y+.115,piece.z+i*.95,0,id);
+      if(piece.type==="roof"||piece.type==="triangleRoof"){
+        const ridge=new three.MeshStandardMaterial({color:0x4b5660,metalness:.42,roughness:.55});
+        for(let i=-1;i<=1;i++)addBox(group,2.95,.035,.035,ridge,piece.x,y+.13,piece.z+i*.95,0,id);
       }
-    }else if(piece.type==="stairs"){
-      for(let i=0;i<6;i++)add(2.3,.22,.62,piece.x,baseY+.25+i*.42,piece.z+1.1-i*.42);
+    }else if(piece.type==="foundationSteps"||piece.type==="steps"){
+      const count=piece.type==="foundationSteps"?4:3;
+      for(let i=0;i<count;i++){
+        const height=.18+i*.17;
+        add(2.7,height,.62,piece.x,baseY+height/2,piece.z+1.05-i*.53);
+      }
+    }else if(piece.type==="ramp"){
+      const mesh=new three.Mesh(makeRampGeometry(),mat);mesh.position.set(piece.x,baseY,piece.z-1.5);mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+      for(let i=0;i<5;i++)addBox(group,3,.025,.035,supportMaterial,piece.x,baseY+.1+i*.15,piece.z-1.25+i*.62,0,id);
+    }else if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle"].includes(piece.type)){
+      if(piece.type==="stairsSpiral"||piece.type==="stairsTriangle"){
+        const steps=piece.type==="stairsSpiral"?8:6;
+        for(let i=0;i<steps;i++){
+          const angle=i*Math.PI*2/steps,r=piece.type==="stairsSpiral"?1.05:.95;
+          const w=piece.type==="stairsSpiral"?1.05:1.2;
+          const step=new three.Mesh(piece.type==="stairsTriangle"?makeTriangleGeometry():new three.BoxGeometry(w,.2,1.05),mat);
+          step.position.set(piece.x+Math.cos(angle)*r,baseY+.18+i*.32,piece.z+Math.sin(angle)*r);
+          step.rotation.y=-angle;step.userData.pieceId=id;step.castShadow=true;step.receiveShadow=true;group.add(step);
+        }
+        add(.22,2.25,.22,piece.x,baseY+1.15,piece.z);
+      }else if(piece.type==="stairsL"){
+        for(let i=0;i<4;i++)add(1.15,.2,.65,piece.x-1.0+i*.55,baseY+.2+i*.42,piece.z+.9);
+        for(let i=0;i<3;i++)add(.65,.2,1.15,piece.x+1.0,baseY+1.85+i*.0,piece.z+.35-i*.55);
+      }else if(piece.type==="stairsU"){
+        for(let i=0;i<4;i++)add(1.05,.2,.62,piece.x-.9,baseY+.2+i*.42,piece.z+.85-i*.03);
+        add(2.2,.2,.65,piece.x,baseY+1.9,piece.z-.35);
+        for(let i=0;i<4;i++)add(1.05,.2,.62,piece.x+.9,baseY+1.7-i*.42,piece.z-.85+i*.03);
+      }else{
+        for(let i=0;i<6;i++)add(2.25,.22,.62,piece.x,baseY+.25+i*.42,piece.z+1.1-i*.42);
+      }
     }
     group.userData.pieceId=id;return group;
   }
