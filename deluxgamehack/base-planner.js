@@ -28,6 +28,8 @@
               <button class="bp-tool" data-tool="halfWall"><span class="bp-tool-icon">▱</span><b>Yarım Duvar</b><small>H</small></button>
               <button class="bp-tool" data-tool="lowWall"><span class="bp-tool-icon">▱</span><b>Alçak Duvar</b><small>L</small></button>
               <button class="bp-tool" data-tool="floor"><span class="bp-tool-icon">▤</span><b>Kat / Zemin</b><small>C</small></button>
+              <button class="bp-tool" data-tool="triangleFloor"><span class="bp-tool-icon">◢</span><b>Üçgen Zemin</b><small>Y</small></button>
+              <button class="bp-tool" data-tool="floorFrame"><span class="bp-tool-icon">▧</span><b>Zemin Çerçevesi</b><small>J</small></button>
               <button class="bp-tool" data-tool="roof"><span class="bp-tool-icon">⌂</span><b>Çatı</b><small>R</small></button>
               <button class="bp-tool" data-tool="stairs"><span class="bp-tool-icon">▥</span><b>Merdiven</b><small>S</small></button>
             </div>
@@ -87,8 +89,8 @@
             <div class="bp-panel-label"><span>GÜNLÜK UPKEEP</span><small>24 HOURS</small></div>
             <div class="bp-cost-list" id="bpUpkeep"></div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;color:#968b9c;font-size:8px">
-              <label for="bpTeam">TC yetkili oyuncu</label>
-              <input id="bpTeam" type="number" min="1" max="30" value="1" style="width:58px;padding:6px;border:1px solid #49364f;border-radius:6px;background:#0b0911;color:#fff;font:800 9px 'DM Mono',monospace">
+              <label for="bpTeam">TC'de yetkili oyuncu sayısı</label>
+              <input id="bpTeam" type="number" min="1" max="100" value="1" style="width:58px;padding:6px;border:1px solid #49364f;border-radius:6px;background:#0b0911;color:#fff;font:800 9px 'DM Mono',monospace">
             </div>
             <p class="bp-estimate-note">Maliyet ve upkeep, varsayılan Rust PC değerleri üzerinden tahmin edilir. Sunucu ayarları ve güncellemeler gerçek değerleri değiştirebilir. Destek kontrolü görsel planlama amaçlı yaklaşık bir kontroldür.</p>
           </div>
@@ -122,13 +124,16 @@
     halfWall:{name:"Yarım Duvar",icon:"▱",cost:"full",wall:true},
     lowWall:{name:"Alçak Duvar",icon:"▱",cost:"half",wall:true},
     floor:{name:"Kat / Zemin",icon:"▤",cost:"half",surface:true},
+    triangleFloor:{name:"Üçgen Zemin",icon:"◢",cost:"triangle",surface:true},
+    floorFrame:{name:"Zemin Çerçevesi",icon:"▧",cost:"half",surface:true},
     roof:{name:"Çatı",icon:"⌂",cost:"half",surface:true},
     stairs:{name:"Merdiven",icon:"▥",cost:"full"}
   };
   const COSTS={
     full:{twig:50,wood:200,stone:300,metal:200,armored:25},
     half:{twig:25,wood:100,stone:150,metal:100,armored:13},
-    opening:{twig:35,wood:140,stone:210,metal:140,armored:18}
+    opening:{twig:35,wood:140,stone:210,metal:140,armored:18},
+    triangle:{twig:13,wood:50,stone:75,metal:50,armored:7}
   };
   const GRADE_INFO={
     twig:{name:"Dal / Twig",resource:"wood",label:"Odun",color:0x9b7148,health:10},
@@ -176,7 +181,7 @@
   function setTool(tool){
     activeTool=validTypes.has(tool)||tool==="select"?tool:"select";
     mount.querySelectorAll(".bp-tool").forEach(button=>button.classList.toggle("active",button.dataset.tool===activeTool));
-    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],roof:["ÇATI","En az iki destek duvarı olan hücrenin üstüne çatı yerleştir."],stairs:["MERDİVEN","Destekli bir hücreye merdiven yerleştir."]};
+    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],triangleFloor:["ÜÇGEN ZEMİN","Destekli hücrenin üstüne üçgen zemin yerleştir."],floorFrame:["ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne zemin çerçevesi yerleştir."],roof:["ÇATI","En az iki destek duvarı olan hücrenin üstüne çatı yerleştir."],stairs:["MERDİVEN","Destekli bir hücreye merdiven yerleştir."]};
     $$("#bpHintTitle").textContent=titles[activeTool][0];$$("#bpHintText").textContent=titles[activeTool][1];
     updateGhostVisibility();
   }
@@ -231,7 +236,7 @@
   }
   function hasSupport(x,z,level){
     if(level===0)return pieces.some(p=>TYPES[p.type]?.base&&p.x===x&&p.z===z);
-    return pieces.some(p=>(p.type==="floor"||p.type==="roof")&&p.level===level-1&&p.x===x&&p.z===z);
+    return pieces.some(p=>TYPES[p.type]?.surface&&p.level===level-1&&p.x===x&&p.z===z);
   }
   function edgeForPoint(x,z,cx,cz){
     const dx=x-cx,dz=z-cz;
@@ -267,10 +272,10 @@
       if(duplicate){d.valid=false;d.reason="Bu kenarda zaten bir duvar var."}
       return d;
     }
-    if(activeTool==="floor"||activeTool==="roof"){
+    if(TYPES[activeTool]?.surface){
       const walls=countWalls(cx,cz,activeLevel);
       if(walls<2){d.valid=false;d.reason="Zemin/çatı için aynı hücrede en az iki destek duvarı gerekir."}
-      if(pieces.some(p=>(p.type==="floor"||p.type==="roof")&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede bu katın üst yüzeyi zaten var."}
+      if(pieces.some(p=>TYPES[p.type]?.surface&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede bu katın üst yüzeyi zaten var."}
       return d;
     }
     if(activeTool==="stairs"){
@@ -321,7 +326,7 @@
       if(TYPES[piece.type]?.base)return false;
       if(TYPES[piece.type]?.wall)return !hasSupport(piece.cellX,piece.cellZ,piece.level);
       if(piece.type==="stairs")return !hasSupport(piece.x,piece.z,piece.level);
-      if(piece.type==="floor"||piece.type==="roof")return countWalls(piece.x,piece.z,piece.level)<2;
+      if(TYPES[piece.type]?.surface)return countWalls(piece.x,piece.z,piece.level)<2;
       return false;
     }).length;
     const score=pieces.length?Math.round(100*(pieces.length-unsupported)/pieces.length):100;
@@ -486,8 +491,14 @@
         const trim=new three.MeshStandardMaterial({color:piece.grade==="metal"?0x35414c:piece.grade==="stone"?0x626a73:0x513b2b,roughness:.9});
         addBox(group,.11,h,.22,trim,-1.42,h/2,0,0,id);addBox(group,.11,h,.22,trim,1.42,h/2,0,0,id);
       }
-    }else if(piece.type==="floor"||piece.type==="roof"){
-      const y=(piece.level+1)*3-.1;add(3,.2,3,piece.x,y,piece.z);
+    }else if(piece.type==="floor"||piece.type==="roof"||piece.type==="floorFrame"||piece.type==="triangleFloor"){
+      const y=(piece.level+1)*3-.1;
+      if(piece.type==="triangleFloor"){
+        const tri=new three.Mesh(makeTriangleGeometry(),mat);tri.position.set(piece.x,y,piece.z);tri.userData.pieceId=id;tri.castShadow=true;tri.receiveShadow=true;group.add(tri);
+      }else if(piece.type==="floorFrame"){
+        addBox(group,3,.13,.16,mat,piece.x,y,piece.z-1.42,0,id);addBox(group,3,.13,.16,mat,piece.x,y,piece.z+1.42,0,id);
+        addBox(group,.16,.13,2.84,mat,piece.x-1.42,y,piece.z,0,id);addBox(group,.16,.13,2.84,mat,piece.x+1.42,y,piece.z,0,id);
+      }else add(3,.2,3,piece.x,y,piece.z);
       if(piece.type==="roof"){
         const trim=new three.MeshStandardMaterial({color:0x4b515e,metalness:.3,roughness:.7});
         for(let i=-1;i<=1;i++)addBox(group,2.95,.025,.025,trim,piece.x,y+.115,piece.z+i*.95,0,id);
@@ -518,7 +529,7 @@
     if(TYPES[desc.type]?.wall){
       const edge=edgePosition(desc.cellX,desc.cellZ,desc.side);x=edge.x;z=edge.z;rotation=edge.rotation;
       height=desc.type==="halfWall"?1.5:desc.type==="lowWall"?.7:3;y=desc.level*3+height/2;depth=.18;
-    }else if(desc.type==="floor"||desc.type==="roof"){height=.2;depth=3;y=(desc.level+1)*3-.1;}
+    }else if(TYPES[desc.type]?.surface){height=.2;depth=3;y=(desc.level+1)*3-.1;}
     else if(desc.type==="stairs"){height=1.6;y=desc.level*3+.8;}
     const geo=new three.BoxGeometry(width,height,depth),mesh=new three.Mesh(geo,ghostMaterial);
     mesh.position.set(x,y,z);mesh.rotation.y=rotation;ghost.add(mesh);
@@ -533,7 +544,7 @@
     if(event.ctrlKey&&event.key.toLowerCase()==="z"){event.preventDefault();event.shiftKey?redo():undo();return}
     if(event.key==="Delete"||event.key==="Backspace"){removeSelected();return}
     if(event.key==="Escape"){selectPiece(null);setTool("select");return}
-    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",r:"roof",s:"stairs"};
+    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",y:"triangleFloor",j:"floorFrame",r:"roof",s:"stairs"};
     const next=map[event.key.toLowerCase()];if(next)setTool(next);
   }
   mount.querySelectorAll(".bp-tool").forEach(button=>button.addEventListener("click",()=>setTool(button.dataset.tool)));
