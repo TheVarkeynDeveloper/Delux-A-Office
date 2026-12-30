@@ -776,7 +776,7 @@ function adminDate(value){return value?new Date(value).toLocaleString("tr-TR",{d
 async function loadAdminUsers(page=adminUsersPage){
  if(activeUser?.role!=="founder")return;
  const body=document.getElementById("adminUserTableBody"),empty=document.getElementById("adminUsersEmpty");
- body.innerHTML="";empty.hidden=true;body.innerHTML='<tr><td colspan="7">Kullanıcı kayıtları yükleniyor…</td></tr>';
+ body.innerHTML="";empty.hidden=true;body.innerHTML='<tr><td colspan="8">Kullanıcı kayıtları yükleniyor…</td></tr>';
  try{
   const params=new URLSearchParams({page:String(page),limit:"40"});
   const query=document.getElementById("adminUserQuery").value.trim(),tier=document.getElementById("adminUserTier").value,role=document.getElementById("adminUserRole").value;
