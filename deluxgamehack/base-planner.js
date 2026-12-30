@@ -422,6 +422,189 @@
     cells.forEach(([x,z])=>pieces.push({id:uid(),type:"floor",x,z,level:0,grade:"stone"}));
     renderPieces();syncUI();saveLocal();setTool("select");showToast("2×2 örnek plan oluşturuldu. Parçaları seçip değiştirebilirsin.");
   }
+
+  function seededRandom(seed){
+    let value=seed>>>0;
+    return function(){
+      value+=0x6D2B79F5;
+      let t=value;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);
+      return ((t^(t>>>14))>>>0)/4294967296;
+    };
+  }
+  function buildGeneratedPlan(size,floorCount,requestedStyle){
+    const seed=((Date.now()>>>0)^Math.floor(Math.random()*0xffffffff))>>>0;
+    const random=seededRandom(seed);
+    const choose=list=>list[Math.floor(random()*list.length)];
+    const style=requestedStyle==="random"?choose(GENERATOR_STYLES):requestedStyle;
+    const cells=[];
+    const offset=Math.floor(size/2)*3;
+    for(let row=0;row<size;row++)for(let col=0;col<size;col++){
+      cells.push({x:col*3-offset,z:row*3-offset,row,col});
+    }
+    const cellMap=new Map(cells.map(cell=>[cell.x+"|"+cell.z,cell]));
+    const phases=[];
+    const add=(type,cell,level,phase,extra={})=>{
+      phases.push({id:uid(),type,x:cell.x,z:cell.z,level,grade:activeGrade,phase,...extra});
+    };
+    const edgeKeys=new Set();
+    const addWall=(cell,side,type,level,phase)=>{
+      const edge=edgePosition(cell.x,cell.z,side);
+      const key=level+"|"+edge.x.toFixed(3)+"|"+edge.z.toFixed(3);
+      if(edgeKeys.has(key))return;
+      edgeKeys.add(key);
+      add(type,{x:edge.x,z:edge.z},level,phase,{side,cellX:cell.x,cellZ:cell.z});
+    };
+    const directions=[["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
+    const boundary=[];
+    for(const cell of cells)for(const [side,dc,dr] of directions){
+      const neighbor=cellMap.get((cell.x+dc*3)+"|"+(cell.z+dr*3));
+      if(!neighbor)boundary.push({cell,side});
+    }
+    const entrance=choose(boundary);
+    const windowCandidates=boundary.filter(edge=>!(edge.cell.x===entrance.cell.x&&edge.cell.z===entrance.cell.z&&edge.side===entrance.side));
+    const windowEdges=new Set();
+    const windowCount=Math.min(windowCandidates.length,Math.max(2,Math.floor(size*.85)));
+    for(let i=0;i<windowCount;i++){
+      const index=Math.floor(random()*windowCandidates.length);
+      const edge=windowCandidates.splice(index,1)[0];
+      if(edge)windowEdges.add(edge.cell.x+"|"+edge.cell.z+"|"+edge.side);
+    }
+    // Foundation grid: real 3 m snapping cells, aligned with the manual placement tools.
+    for(const cell of cells)add("foundation",cell,0,"Temeller döşeniyor");
+    // A small, variable triangle annex prevents every generated plan from sharing the same silhouette.
+    const wing=choose(cells.filter(cell=>cell.row===0||cell.col===0||cell.row===size-1||cell.col===size-1));
+    const wingSide=choose(["N","E","S","W"]);
+    const wingPos=edgePosition(wing.x,wing.z,wingSide);
+    const wingCell={x:wingPos.x*2-wing.x,z:wingPos.z*2-wing.z};
+    if(random()>.28)add("triangle",wingCell,0,"Üçgen ek alan kuruluyor");
+    for(let level=0;level<floorCount;level++){
+      // Exterior skin and openings.
+      for(const edge of boundary){
+        const key=edge.cell.x+"|"+edge.cell.z+"|"+edge.side;
+        let type="wall";
+        if(level===0&&edge.cell.x===entrance.cell.x&&edge.cell.z===entrance.cell.z&&edge.side===entrance.side)type="doorway";
+        else if(windowEdges.has(key)&&random()>.18)type="window";
+        else if(random()>.91)type="wallFrame";
+        addWall(edge.cell,edge.side,type,level,level===0?"Dış duvarlar örülüyor":"Üst kat duvarları yükseliyor");
+      }
+      // Interior partitions are generated from adjacency rather than saved templates.
+      for(const cell of cells){
+        for(const [side,dc,dr] of [["E",1,0],["S",0,1]]){
+          const neighbor=cellMap.get((cell.x+dc*3)+"|"+(cell.z+dr*3));
+          if(!neighbor)continue;
+          const probability=style==="split"?.52:style==="courtyard"?.3:style==="tower"?.26:.18;
+          if(random()<probability){
+            const kind=random();
+            const type=kind<.14?"doorway":kind<.22?"wallFrame":kind<.31?"halfWall":"wall";
+            addWall(cell,side,type,level,"İç bölmeler yerleştiriliyor");
+          }
+        }
+      }
+      if(level<floorCount-1){
+        for(const cell of cells){
+          if(style==="courtyard"&&size>=3&&cell.row===Math.floor(size/2)&&cell.col===Math.floor(size/2)&&random()>.2)continue;
+          add("floor",cell,level,"Kat bağlantıları kuruluyor");
+        }
+      }else{
+        for(const cell of cells){
+          const isCourtyard=style==="courtyard"&&size>=3&&cell.row===Math.floor(size/2)&&cell.col===Math.floor(size/2);
+          if(isCourtyard)continue;
+          if(random()<.08)add("triangleRoof",cell,level,"Çatı parçaları kapatılıyor");
+          else add("roof",cell,level,"Çatı parçaları kapatılıyor");
+        }
+      }
+    }
+    // Vertical circulation: each multi-storey plan gets one randomized real stair form.
+    if(floorCount>1){
+      const center=choose(cells.filter(cell=>cell.row>=Math.floor(size/2)-1&&cell.row<=Math.floor(size/2)+1&&cell.col>=Math.floor(size/2)-1&&cell.col<=Math.floor(size/2)+1));
+      add(choose(["stairsL","stairsU","stairsSpiral","stairsTriangle"]),center,0,"Kat geçişleri bağlanıyor");
+    }
+    // Pick either steps or a ramp at the entrance side.
+    const approach=edgePosition(entrance.cell.x,entrance.cell.z,entrance.side);
+    const approachCell={x:approach.x*2-entrance.cell.x,z:approach.z*2-entrance.cell.z};
+    add(random()>.5?"ramp":"steps",approachCell,0,"Giriş bağlantısı tamamlanıyor");
+    // Place an occasional low wall or half wall around a balcony/roof edge for visual variety.
+    if(random()>.35){
+      const balcony=choose(boundary.filter(edge=>edge.side==="N"||edge.side==="S"));
+      if(balcony)addWall(balcony.cell,balcony.side==="N"?"S":"N",random()>.5?"lowWall":"halfWall",floorCount-1,"Son detaylar ekleniyor");
+    }
+    return {seed,style,steps:phases};
+  }
+  const generatorSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function setGeneratorUI(active,paused=false){
+    $("#bpGenerate").disabled=active;
+    $("#bpGenPause").disabled=!active;
+    $("#bpGenStop").disabled=!active;
+    $("#bpGenAgain").disabled=active||!generationLastPlan.length;
+    $("#bpGenPause").textContent=paused?"▶ DEVAM ET":"Ⅱ DURAKLAT";
+  }
+  function updateGeneratorProgress(done,total,phase,seed){
+    const percent=total?Math.round(done/total*100):0;
+    $("#bpGenProgress").style.width=percent+"%";
+    $("#bpGenCount").textContent=done+" / "+total+" PARÇA";
+    $("#bpGenStatus").textContent=percent===100?"ÜS TAMAMLANDI":phase.toLocaleUpperCase("tr-TR");
+    $("#bpGenLog").textContent=percent===100?"Oluşturma tamamlandı. Plan otomatik kaydedildi.":phase+" · "+percent+"%";
+    $("#bpGenSeed").textContent="SEED: "+(seed||"—");
+  }
+  async function generateRandomBase(){
+    if(generationActive)return;
+    const size=Math.max(2,Math.min(8,Number($("#bpGenSize").value)||3));
+    const floors=Math.max(1,Math.min(3,Number($("#bpGenFloors").value)||1));
+    const requestedStyle=$("#bpGenStyle").value;
+    const result=buildGeneratedPlan(size,floors,requestedStyle);
+    generationLastPlan=result.steps.map(piece=>({...piece}));
+    pushHistory();pieces=[];selectedId=null;
+    if(buildingGroup)while(buildingGroup.children.length)buildingGroup.remove(buildingGroup.children[0]);
+    if(selectedGroup)while(selectedGroup.children.length)selectedGroup.remove(selectedGroup.children[0]);
+    updateSummary();renderInspector();syncHistoryButtons();saveLocal();
+    generationActive=true;generationPaused=false;
+    const token=++generationToken;
+    setGeneratorUI(true,false);
+    updateGeneratorProgress(0,result.steps.length,"Üretim motoru başlatıldı",result.seed);
+    showToast(size+"×"+size+" ölçüsünde yeni "+result.style+" üs tasarlanıyor.");
+    let currentPhase="";
+    for(let index=0;index<result.steps.length;index++){
+      if(token!==generationToken)break;
+      while(generationPaused&&token===generationToken)await generatorSleep(120);
+      if(token!==generationToken)break;
+      const piece=result.steps[index];
+      pieces.push(piece);
+      if(buildingGroup&&three)buildingGroup.add(makePieceGroup(piece));
+      if(piece.phase!==currentPhase){
+        currentPhase=piece.phase;
+        $("#bpGenLog").textContent=currentPhase+"…";
+      }
+      const done=index+1;
+      if(done%3===0||done===result.steps.length){
+        updateGeneratorProgress(done,result.steps.length,currentPhase,result.seed);
+        updateSummary();
+        if(done%15===0)saveLocal();
+      }
+      await generatorSleep(size>=7?14:20);
+    }
+    if(token!==generationToken)return;
+    generationActive=false;generationPaused=false;
+    setGeneratorUI(false,false);
+    updateGeneratorProgress(pieces.length,result.steps.length,"Üs tamamlandı",result.seed);
+    renderPieces();syncUI();saveLocal();
+    if(pieces.length)focusCamera();
+    showToast("Farklı üs tasarımı tamamlandı. Plan kaydedildi.");
+  }
+  function pauseGenerator(){
+    if(!generationActive)return;
+    generationPaused=!generationPaused;
+    setGeneratorUI(true,generationPaused);
+    $("#bpGenStatus").textContent=generationPaused?"ÜRETİM DURAKLATILDI":"ÜRETİM DEVAM EDİYOR";
+  }
+  function stopGenerator(){
+    if(!generationActive)return;
+    generationToken++;generationActive=false;generationPaused=false;
+    setGeneratorUI(false,false);saveLocal();syncUI();
+    $("#bpGenStatus").textContent="ÜRETİM DURDURULDU";
+    $("#bpGenLog").textContent="O ana kadar oluşturulan parçalar korunup kaydedildi.";
+    showToast("Üretim durduruldu. Kısmi plan kaydedildi.");
+  }
+
   function download(name,data,type){
     const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
@@ -784,8 +967,12 @@
   $$("#bpTeam").addEventListener("input",updateSummary);
   $$("#bpUndo").addEventListener("click",undo);$$("#bpRedo").addEventListener("click",redo);$$("#bpDelete").addEventListener("click",removeSelected);
   $$("#bpNew").addEventListener("click",()=>{if(!pieces.length)return;pushHistory();pieces=[];selectedId=null;renderPieces();syncUI();saveLocal();showToast("Boş plan oluşturuldu.");});
-  $$("#bpSample").addEventListener("click",makeStarter);
-  $$("#bpSave").addEventListener("click",()=>saveLocal(false));
+  $("#bpSample").addEventListener("click",makeStarter);
+  $("#bpGenerate").addEventListener("click",generateRandomBase);
+  $("#bpGenPause").addEventListener("click",pauseGenerator);
+  $("#bpGenStop").addEventListener("click",stopGenerator);
+  $("#bpGenAgain").addEventListener("click",generateRandomBase);
+  $("#bpSave").addEventListener("click",()=>saveLocal(false));
   $$("#bpExport").addEventListener("click",exportPlan);
   $$("#bpImport").addEventListener("click",()=>$$('#bpFile').click());
   $$("#bpFile").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)importPlan(file);event.target.value="";});
