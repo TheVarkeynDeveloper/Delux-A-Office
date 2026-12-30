@@ -69,8 +69,8 @@ async function initializeDatabase() {
   `);
 }
 app.get("/health", async (_req,res) => {
-  await pool.query("SELECT 1");
-  res.json({ ok:true, service:"deluxgamehack-api", database:"connected" });
+  const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready");
+  res.json({ ok:true, service:"deluxgamehack-api", database:"connected", schema:result.rows[0].schema, usersReady:result.rows[0].users_ready, gamesReady:result.rows[0].games_ready });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
   try {
