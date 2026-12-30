@@ -44,6 +44,7 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
+    CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE TABLE IF NOT EXISTS games (
       id BIGSERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT 'Mobil / PC',
@@ -100,6 +101,30 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
   } catch(err) { next(err); }
 });
 app.get("/api/me", auth, (req,res)=>res.json({user:req.user}));
+app.post("/api/me/password",auth,authLimiter,async(req,res,next)=>{
+  try{
+    const current=String(req.body?.currentPassword||""),nextPassword=String(req.body?.newPassword||"");
+    if(nextPassword.length<10||nextPassword.length>128)return res.status(400).json({error:"Yeni şifre 10-128 karakter arasında olmalı."});
+    const result=await pool.query("SELECT password_hash FROM users WHERE id=$1",[req.user.id]);
+    if(!result.rowCount||!(await bcrypt.compare(current,result.rows[0].password_hash)))return res.status(401).json({error:"Mevcut şifre hatalı."});
+    const hash=await bcrypt.hash(nextPassword,12);
+    await pool.query("UPDATE users SET password_hash=$1 WHERE id=$2",[hash,req.user.id]);
+    await pool.query("DELETE FROM user_sessions WHERE user_id=$1 AND token_hash<>$2",[req.user.id,req.tokenHash]);
+    res.json({ok:true,message:"Şifren güncellendi. Diğer oturumlar kapatıldı."});
+  }catch(err){next(err);}
+});
+app.post("/api/admin/bootstrap",auth,authLimiter,async(req,res,next)=>{
+  try{
+    const supplied=String(req.body?.bootstrapToken||""),expected=String(process.env.ADMIN_BOOTSTRAP_TOKEN||"");
+    if(!expected||supplied.length!==expected.length||!crypto.timingSafeEqual(Buffer.from(supplied),Buffer.from(expected)))return res.status(403).json({error:"Yönetici kurulum anahtarı geçersiz."});
+    const admins=await pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'");
+    if(admins.rows[0].count>0)return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});
+    const claimed=await pool.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
+    if(!claimed.rowCount)return res.status(409).json({error:"Kurulum anahtarı daha önce kullanılmış."});
+    await pool.query("UPDATE users SET role='admin' WHERE id=$1",[req.user.id]);
+    res.json({ok:true,message:"Yönetici hesabı oluşturuldu. Güvenlik için kurulum anahtarı artık kullanılamaz."});
+  }catch(err){next(err);}
+});
 app.post("/api/logout", auth, async (req,res,next)=>{try{await pool.query("DELETE FROM user_sessions WHERE token_hash=$1",[req.tokenHash]);res.json({ok:true});}catch(err){next(err);}});
 app.get("/api/games", async (req,res,next)=>{
   try {
