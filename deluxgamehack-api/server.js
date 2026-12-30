@@ -34,7 +34,7 @@ async function auth(req, res, next) {
   } catch (err) { next(err); }
 }
 function admin(req,res,next) {
-  if (req.user?.role !== "admin") return res.status(403).json({ error:"Bu işlem için yönetici yetkisi gerekiyor." });
+  if (!["admin","founder"].includes(req.user?.role)) return res.status(403).json({ error:"Bu işlem için yönetici yetkisi gerekiyor." });
   next();
 }
 const slugify = value => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
@@ -90,6 +90,17 @@ async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS support_tickets_user_idx ON support_tickets(user_id,created_at DESC);
   `);
+  // Migrate the one-time legacy bootstrap administrator to the permanent Founder role.
+  await pool.query(`
+    UPDATE users
+    SET role='founder'
+    WHERE id = (
+      SELECT id FROM users WHERE role='admin'
+      ORDER BY created_at ASC,id ASC LIMIT 1
+    )
+    AND EXISTS (SELECT 1 FROM admin_bootstrap_claims WHERE id=1)
+    AND NOT EXISTS (SELECT 1 FROM users WHERE role='founder');
+  `);
 }
 app.get("/health", async (_req,res) => {
   const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
@@ -115,16 +126,16 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     client = await pool.connect();
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_first_admin'))");
-    const counts = await client.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE role='admin')::int AS admins FROM users");
+    const counts = await client.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE role IN ('admin','founder'))::int AS admins FROM users");
     let role = "user";
     if (counts.rows[0].total === 0 && counts.rows[0].admins === 0) {
       const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
-      if (claim.rowCount) role = "admin";
+      if (claim.rowCount) role = "founder";
     }
     const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
-    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin", recoveryCode });
+    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin"||role==="founder", firstFounder:role==="founder", recoveryCode });
   } catch (err) {
     if (client) { try { await client.query("ROLLBACK"); } catch {} }
     if (err.code === "23505") return res.status(409).json({ error:"Bu kullanıcı adı veya e-posta zaten kayıtlı." });
@@ -185,7 +196,7 @@ app.post("/api/me/recovery-code",auth,authLimiter,async(req,res,next)=>{
 app.get("/api/bootstrap/status",auth,async(req,res,next)=>{
   try{
     const [admins,claim,oldest]=await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'"),
+      pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role IN ('admin','founder')"),
       pool.query("SELECT COUNT(*)::int AS count FROM admin_bootstrap_claims"),
       pool.query("SELECT id FROM users ORDER BY created_at ASC,id ASC LIMIT 1")
     ]);
@@ -213,15 +224,15 @@ app.post("/api/admin/bootstrap",auth,authLimiter,async(req,res,next)=>{
     client=await pool.connect();
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_first_admin'))");
-    const admins=await client.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'");
+    const admins=await client.query("SELECT COUNT(*)::int AS count FROM users WHERE role IN ('admin','founder')");
     if(admins.rows[0].count>0){await client.query("ROLLBACK");return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});}
     const oldest=await client.query("SELECT id FROM users ORDER BY created_at ASC,id ASC LIMIT 1");
     if(!oldest.rowCount||String(oldest.rows[0].id)!==String(req.user.id)){await client.query("ROLLBACK");return res.status(403).json({error:"Yönetici kurulumunu yalnızca ilk kayıtlı hesap tamamlayabilir."});}
     const claimed=await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
     if(!claimed.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"Yönetici kurulumu daha önce tamamlanmış."});}
-    const updated=await client.query("UPDATE users SET role='admin' WHERE id=$1 RETURNING id,username,email,role,created_at",[req.user.id]);
+    const updated=await client.query("UPDATE users SET role='founder' WHERE id=$1 RETURNING id,username,email,role,created_at",[req.user.id]);
     await client.query("COMMIT");
-    res.json({ok:true,message:"Yönetici hesabı oluşturuldu.",user:cleanUser(updated.rows[0])});
+    res.json({ok:true,message:"Kurucu (FOUNDER) hesabı oluşturuldu.",user:cleanUser(updated.rows[0])});
   }catch(err){if(client){try{await client.query("ROLLBACK")}catch{}}next(err);}
   finally{client?.release();}
 });
