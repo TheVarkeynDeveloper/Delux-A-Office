@@ -60,7 +60,7 @@ function renderProducts(){
   const add=el("button","store-add","SEPETE EKLE");add.type="button";
   add.onclick=()=>{const amount=Number(qty.value);cart[product.id]=Math.min(100000,(Number(cart[product.id])||0)+amount);saveCart();renderCart();add.textContent="EKLENDİ ✓";setTimeout(()=>add.textContent="SEPETE EKLE",1100)};
   actions.append(qty,add);card.append(top,category,title,desc,prices,actions);productHost.append(card);
- }
+ });
 }
 function getToken(){return sessionStorage.getItem("delux_session")||localStorage.getItem("delux_session")||""}
 async function api(path,body,method){
@@ -98,7 +98,7 @@ function renderOrder(order,adminMode){
  const head=el("div","store-order-head");
  head.append(el("b","","#"+order.id+" · "+(adminMode?(order.username||"Üye"):"Talep")),el("span","store-status status-"+order.status,statusLabel(order.status)));
  const items=el("div","store-order-items");
- (order.items||[]).forEach(item=>items.append(el("div","",item.title+" · "+amountLabel(item.amount||((item.quantity||0)*10000))+" adet · "+money(item.unitPrice))));
+ (order.items||[]).forEach(item=>items.append(el("div","",item.title+" · "+amountLabel(item.amount||((item.quantity||0)*10000))+" adet · "+money(item.amount?item.unitPrice:item.unitPrice*(item.quantity||1)))));
  const totals=el("div","store-order-total");
  totals.append(el("span","","İndirim: −"+money(order.discount)),el("b","",money(order.total)));
  card.append(head,items,totals);
