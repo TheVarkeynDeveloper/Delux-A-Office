@@ -200,6 +200,21 @@ app.post("/api/admin/games",auth,admin,writeLimiter,async(req,res,next)=>{
     res.status(201).json({game:cleanGame(result.rows[0])});
   }catch(err){if(err.code==="23505")return res.status(409).json({error:"Bu oyun URL adı zaten kullanılıyor."});next(err);}
 });
+app.patch("/api/admin/games/:slug",auth,admin,writeLimiter,async(req,res,next)=>{
+  try{
+    const status=req.body?.status===undefined?null:String(req.body.status);
+    const permissionNote=req.body?.permissionNote===undefined?null:String(req.body.permissionNote).trim();
+    const sourceUrl=req.body?.sourceUrl===undefined?null:String(req.body.sourceUrl).trim();
+    const checksum=req.body?.checksum===undefined?null:String(req.body.checksum).trim();
+    if(status!==null&&!allowedStatuses.has(status))return res.status(400).json({error:"Geçersiz yayın durumu."});
+    if(status==="published"&&permissionNote===null)return res.status(400).json({error:"Yayın için izin açıklaması gerekiyor."});
+    if(status==="published"&&permissionNote.length<12)return res.status(400).json({error:"Yayın için izin/lisans açıklaması zorunludur."});
+    if(sourceUrl!==null&&sourceUrl){let u;try{u=new URL(sourceUrl)}catch{return res.status(400).json({error:"İndirme adresi geçersiz."})}if(u.protocol!=="https:")return res.status(400).json({error:"İndirme adresi HTTPS olmalı."});}
+    const result=await pool.query("UPDATE games SET status=COALESCE($1,status),permission_note=COALESCE($2,permission_note),source_url=COALESCE($3,source_url),checksum=COALESCE($4,checksum),updated_at=NOW() WHERE slug=$5 RETURNING *",[status,permissionNote,sourceUrl,checksum,req.params.slug]);
+    if(!result.rowCount)return res.status(404).json({error:"Oyun bulunamadı."});
+    res.json({game:cleanGame(result.rows[0])});
+  }catch(err){next(err);}
+});
 app.patch("/api/admin/tickets/:id",auth,admin,async(req,res,next)=>{
   try{
     const status=String(req.body?.status||"open"),reply=String(req.body?.reply||"").trim();
