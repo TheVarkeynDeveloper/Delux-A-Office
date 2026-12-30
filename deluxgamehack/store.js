@@ -154,7 +154,7 @@ async function loadProducts(){
 }
 function initDashboard(){
  addDashboardViews();
- const admin=window.activeUser?.role==="admin"||window.activeUser?.role==="founder";
+ const admin=typeof activeUser!=="undefined"&&(activeUser?.role==="admin"||activeUser?.role==="founder");
  if(admin)loadAdminOrders();
  if(getToken())loadMyOrders();
 }
