@@ -46,7 +46,11 @@
 .store-cart-summary .store-total{color:#fff;font-size:13px;font-weight:800;padding-top:5px}
 .store-total b{font-size:20px}
 .store-note-label{display:block;margin:14px 0 6px;color:#c6b9cb;font-size:10px}
-.store-cart textarea,.store-admin-controls textarea{width:100%;min-height:64px;resize:vertical;padding:10px;border:1px solid #48334d;border-radius:8px;background:#08060d;color:#fff;font:11px Inter,sans-serif}
+.store-cart textarea,.store-cart input,.store-admin-controls textarea{width:100%;min-height:42px;resize:vertical;padding:10px;border:1px solid #48334d;border-radius:8px;background:#08060d;color:#fff;font:11px Inter,sans-serif}
+.store-cart input{resize:none}
+.store-delivery-fields{display:grid;gap:3px}
+.store-cart .store-note-label{margin-top:11px}
+.store-cart .store-product-qty{min-height:39px;resize:none}
 .store-submit{width:100%;margin-top:12px;padding:13px}
 .store-submit:disabled{opacity:.4;cursor:not-allowed}
 .store-submit span{float:right;font-size:14px}
