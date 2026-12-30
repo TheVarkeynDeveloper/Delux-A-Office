@@ -41,7 +41,8 @@ const allowedStatuses = new Set(["draft","published","archived"]);
 async function initializeDatabase() {
   await pool.query(`
     CREATE SCHEMA IF NOT EXISTS delux_game_hack;
-    CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, recovery_code_hash TEXT, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_code_hash TEXT;
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
@@ -104,6 +105,8 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error:"Geçerli bir e-posta adresi girin." });
     if (password.length < 10 || password.length > 128) return res.status(400).json({ error:"Şifre 10-128 karakter arasında olmalı." });
     const passwordHash = await bcrypt.hash(password, 12);
+    const recoveryCode = crypto.randomBytes(24).toString("hex").toUpperCase();
+    const recoveryHash = hashToken(recoveryCode);
     const token = makeToken();
     client = await pool.connect();
     await client.query("BEGIN");
@@ -114,10 +117,10 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
       const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
       if (claim.rowCount) role = "admin";
     }
-    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,role) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,role]);
+    const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
-    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin" });
+    res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin", recoveryCode });
   } catch (err) {
     if (client) { try { await client.query("ROLLBACK"); } catch {} }
     if (err.code === "23505") return res.status(409).json({ error:"Bu kullanıcı adı veya e-posta zaten kayıtlı." });
@@ -135,6 +138,45 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [row.id,hashToken(token)]);
     res.json({ token, user:cleanUser(row) });
   } catch(err) { next(err); }
+});
+app.post("/api/account/recover",authLimiter,async(req,res,next)=>{
+  let client;
+  try{
+    const identity=String(req.body?.identity||"").trim().toLowerCase();
+    const recoveryCode=String(req.body?.recoveryCode||"").replace(/[^a-f0-9]/gi,"").toUpperCase();
+    const nextPassword=String(req.body?.newPassword||"");
+    if(!identity||identity.length>254||recoveryCode.length!==48||nextPassword.length<10||nextPassword.length>128)
+      return res.status(400).json({error:"Hesap bilgilerini, 48 karakterlik kurtarma kodunu ve 10-128 karakterlik yeni şifreyi kontrol edin."});
+    const suppliedHash=hashToken(recoveryCode);
+    const passwordHash=await bcrypt.hash(nextPassword,12);
+    const nextRecoveryCode=crypto.randomBytes(24).toString("hex").toUpperCase();
+    const token=makeToken();
+    client=await pool.connect();
+    await client.query("BEGIN");
+    const found=await client.query("SELECT id,username,email,role,created_at,recovery_code_hash FROM users WHERE username_norm=$1 OR email_norm=$1 FOR UPDATE",[identity]);
+    if(!found.rowCount||!found.rows[0].recovery_code_hash){
+      await client.query("ROLLBACK");return res.status(401).json({error:"Hesap veya kurtarma kodu doğrulanamadı."});
+    }
+    const stored=found.rows[0].recovery_code_hash;
+    const valid=/^[a-f0-9]{64}$/i.test(stored)&&crypto.timingSafeEqual(Buffer.from(suppliedHash,"hex"),Buffer.from(stored,"hex"));
+    if(!valid){await client.query("ROLLBACK");return res.status(401).json({error:"Hesap veya kurtarma kodu doğrulanamadı."});}
+    const updated=await client.query("UPDATE users SET password_hash=$1,recovery_code_hash=$2 WHERE id=$3 RETURNING id,username,email,role,created_at",[passwordHash,hashToken(nextRecoveryCode),found.rows[0].id]);
+    await client.query("DELETE FROM user_sessions WHERE user_id=$1",[found.rows[0].id]);
+    await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')",[found.rows[0].id,hashToken(token)]);
+    await client.query("COMMIT");
+    res.json({ok:true,message:"Şifren yenilendi. Eski oturumlar kapatıldı.",token,user:cleanUser(updated.rows[0]),recoveryCode:nextRecoveryCode});
+  }catch(err){if(client){try{await client.query("ROLLBACK")}catch{}}next(err);}
+  finally{client?.release();}
+});
+app.post("/api/me/recovery-code",auth,authLimiter,async(req,res,next)=>{
+  try{
+    const currentPassword=String(req.body?.currentPassword||"");
+    const found=await pool.query("SELECT password_hash FROM users WHERE id=$1",[req.user.id]);
+    if(!found.rowCount||!(await bcrypt.compare(currentPassword,found.rows[0].password_hash)))return res.status(401).json({error:"Mevcut şifre hatalı."});
+    const recoveryCode=crypto.randomBytes(24).toString("hex").toUpperCase();
+    await pool.query("UPDATE users SET recovery_code_hash=$1 WHERE id=$2",[hashToken(recoveryCode),req.user.id]);
+    res.json({ok:true,recoveryCode,message:"Yeni kurtarma kodu oluşturuldu. Önceki kod artık geçersiz."});
+  }catch(err){next(err);}
 });
 app.get("/api/bootstrap/status",auth,async(req,res,next)=>{
   try{
