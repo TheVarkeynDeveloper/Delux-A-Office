@@ -531,25 +531,25 @@
   }
   const generatorSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function setGeneratorUI(active,paused=false){
-    $("#bpGenerate").disabled=active;
-    $("#bpGenPause").disabled=!active;
-    $("#bpGenStop").disabled=!active;
-    $("#bpGenAgain").disabled=active||!generationLastPlan.length;
-    $("#bpGenPause").textContent=paused?"▶ DEVAM ET":"Ⅱ DURAKLAT";
+    $$("#bpGenerate").disabled=active;
+    $$("#bpGenPause").disabled=!active;
+    $$("#bpGenStop").disabled=!active;
+    $$("#bpGenAgain").disabled=active||!generationLastPlan.length;
+    $$("#bpGenPause").textContent=paused?"▶ DEVAM ET":"Ⅱ DURAKLAT";
   }
   function updateGeneratorProgress(done,total,phase,seed){
     const percent=total?Math.round(done/total*100):0;
-    $("#bpGenProgress").style.width=percent+"%";
-    $("#bpGenCount").textContent=done+" / "+total+" PARÇA";
-    $("#bpGenStatus").textContent=percent===100?"ÜS TAMAMLANDI":phase.toLocaleUpperCase("tr-TR");
-    $("#bpGenLog").textContent=percent===100?"Oluşturma tamamlandı. Plan otomatik kaydedildi.":phase+" · "+percent+"%";
-    $("#bpGenSeed").textContent="SEED: "+(seed||"—");
+    $$("#bpGenProgress").style.width=percent+"%";
+    $$("#bpGenCount").textContent=done+" / "+total+" PARÇA";
+    $$("#bpGenStatus").textContent=percent===100?"ÜS TAMAMLANDI":phase.toLocaleUpperCase("tr-TR");
+    $$("#bpGenLog").textContent=percent===100?"Oluşturma tamamlandı. Plan otomatik kaydedildi.":phase+" · "+percent+"%";
+    $$("#bpGenSeed").textContent="SEED: "+(seed||"—");
   }
   async function generateRandomBase(){
     if(generationActive)return;
-    const size=Math.max(2,Math.min(8,Number($("#bpGenSize").value)||3));
-    const floors=Math.max(1,Math.min(3,Number($("#bpGenFloors").value)||1));
-    const requestedStyle=$("#bpGenStyle").value;
+    const size=Math.max(2,Math.min(8,Number($$("#bpGenSize").value)||3));
+    const floors=Math.max(1,Math.min(3,Number($$("#bpGenFloors").value)||1));
+    const requestedStyle=$$("#bpGenStyle").value;
     const result=buildGeneratedPlan(size,floors,requestedStyle);
     generationLastPlan=result.steps.map(piece=>({...piece}));
     pushHistory();pieces=[];selectedId=null;
@@ -571,7 +571,7 @@
       if(buildingGroup&&three)buildingGroup.add(makePieceGroup(piece));
       if(piece.phase!==currentPhase){
         currentPhase=piece.phase;
-        $("#bpGenLog").textContent=currentPhase+"…";
+        $$("#bpGenLog").textContent=currentPhase+"…";
       }
       const done=index+1;
       if(done%3===0||done===result.steps.length){
@@ -593,14 +593,14 @@
     if(!generationActive)return;
     generationPaused=!generationPaused;
     setGeneratorUI(true,generationPaused);
-    $("#bpGenStatus").textContent=generationPaused?"ÜRETİM DURAKLATILDI":"ÜRETİM DEVAM EDİYOR";
+    $$("#bpGenStatus").textContent=generationPaused?"ÜRETİM DURAKLATILDI":"ÜRETİM DEVAM EDİYOR";
   }
   function stopGenerator(){
     if(!generationActive)return;
     generationToken++;generationActive=false;generationPaused=false;
     setGeneratorUI(false,false);saveLocal();syncUI();
-    $("#bpGenStatus").textContent="ÜRETİM DURDURULDU";
-    $("#bpGenLog").textContent="O ana kadar oluşturulan parçalar korunup kaydedildi.";
+    $$("#bpGenStatus").textContent="ÜRETİM DURDURULDU";
+    $$("#bpGenLog").textContent="O ana kadar oluşturulan parçalar korunup kaydedildi.";
     showToast("Üretim durduruldu. Kısmi plan kaydedildi.");
   }
 
@@ -978,12 +978,12 @@
   $$("#bpTeam").addEventListener("input",updateSummary);
   $$("#bpUndo").addEventListener("click",undo);$$("#bpRedo").addEventListener("click",redo);$$("#bpDelete").addEventListener("click",removeSelected);
   $$("#bpNew").addEventListener("click",()=>{if(!pieces.length)return;pushHistory();pieces=[];selectedId=null;renderPieces();syncUI();saveLocal();showToast("Boş plan oluşturuldu.");});
-  $("#bpSample").addEventListener("click",makeStarter);
-  $("#bpGenerate").addEventListener("click",generateRandomBase);
-  $("#bpGenPause").addEventListener("click",pauseGenerator);
-  $("#bpGenStop").addEventListener("click",stopGenerator);
-  $("#bpGenAgain").addEventListener("click",generateRandomBase);
-  $("#bpSave").addEventListener("click",()=>saveLocal(false));
+  $$("#bpSample").addEventListener("click",makeStarter);
+  $$("#bpGenerate").addEventListener("click",generateRandomBase);
+  $$("#bpGenPause").addEventListener("click",pauseGenerator);
+  $$("#bpGenStop").addEventListener("click",stopGenerator);
+  $$("#bpGenAgain").addEventListener("click",generateRandomBase);
+  $$("#bpSave").addEventListener("click",()=>saveLocal(false));
   $$("#bpExport").addEventListener("click",exportPlan);
   $$("#bpImport").addEventListener("click",()=>$$('#bpFile').click());
   $$("#bpFile").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)importPlan(file);event.target.value="";});
