@@ -10,7 +10,7 @@ const app = express();
 const { Pool } = pg;
 const required = ["DATABASE_URL", "FRONTEND_ORIGIN"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 8, idleTimeoutMillis: 30000 });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, options: "-c search_path=delux_game_hack,public", max: 8, idleTimeoutMillis: 30000 });
 const origin = process.env.FRONTEND_ORIGIN.replace(/\/$/, "");
 app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
@@ -40,7 +40,10 @@ const allowedPlatforms = new Set(["Mobil","PC","Mobil / PC"]);
 const allowedStatuses = new Set(["draft","published","archived"]);
 async function initializeDatabase() {
   await pool.query(`
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+    CREATE SCHEMA IF NOT EXISTS delux_game_hack;
+    CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS games (
       id BIGSERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT 'Mobil / PC',
