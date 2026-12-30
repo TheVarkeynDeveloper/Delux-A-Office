@@ -265,7 +265,20 @@ function inform(message){notice.textContent=message;notice.classList.add("show")
 async function request(path,body,token,method){const response=await fetch(API+path,{method:method||(body?"POST":"GET"),headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},...(body?{body:JSON.stringify(body)}:{})});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||"İşlem tamamlanamadı.");return data}
 function setSession(token,user,remember){(remember?localStorage:sessionStorage).setItem("delux_session",token);(remember?sessionStorage:localStorage).removeItem("delux_session");showDashboard(user)}
 function token(){return sessionStorage.getItem("delux_session")||localStorage.getItem("delux_session")}
-function clearSession(){sessionStorage.removeItem("delux_session");localStorage.removeItem("delux_session");dashboard.classList.remove("show");authWrap.classList.remove("hidden");document.getElementById("adminPanel").classList.remove("show");document.getElementById("recoveryForm").hidden=true;document.getElementById("recoveryPanel").hidden=true;document.getElementById("recoveryCodeValue").textContent="";document.getElementById("userEmail").textContent="";document.getElementById("downloadList").innerHTML="";document.getElementById("ticketList").innerHTML=""}
+function setAuthMode(mode){
+ const login=document.getElementById("login"),register=document.getElementById("register"),recovery=document.getElementById("recoveryForm");
+ const title=document.getElementById("dghAuthTitle"),subtitle=document.getElementById("dghAuthSubtitle");
+ login.classList.toggle("is-hidden",mode!=="login");
+ register.classList.toggle("is-hidden",mode!=="register");
+ recovery.classList.toggle("is-hidden",mode!=="recovery");
+ recovery.hidden=mode!=="recovery";
+ title.textContent=mode==="register"?"HESAP OLUŞTUR":mode==="recovery"?"ŞİFRE KURTARMA":"GİRİŞ YAP";
+ subtitle.textContent=mode==="register"?"Delux topluluğuna katıl, oyunlarını keşfet.":mode==="recovery"?"Kurtarma kodunla hesabına yeniden eriş.":"Delux dünyasına kaldığın yerden devam et.";
+ if(mode==="register") document.getElementById("dgh-register-username").focus();
+ if(mode==="login") document.getElementById("dgh-login-identity").focus();
+ if(mode==="recovery") document.getElementById("dgh-recovery-identity").focus();
+}
+function clearSession(){sessionStorage.removeItem("delux_session");localStorage.removeItem("delux_session");dashboard.classList.remove("show");authWrap.classList.remove("hidden");setAuthMode("login");document.getElementById("adminPanel").classList.remove("show");document.getElementById("recoveryForm").hidden=true;document.getElementById("recoveryPanel").hidden=true;document.getElementById("recoveryCodeValue").textContent="";document.getElementById("userEmail").textContent="";document.getElementById("downloadList").innerHTML="";document.getElementById("ticketList").innerHTML=""}
 function showDashboard(user){document.getElementById("welcome").textContent=user.username;document.getElementById("userEmail").textContent=user.email||"";document.getElementById("recoveryForm").hidden=true;dashboard.classList.add("show");authWrap.classList.add("hidden");inform("Oturum başarıyla açıldı.");loadUserData();if(user.role==="admin"){document.getElementById("adminPanel").classList.add("show");loadAdmin()}else{refreshBootstrapForm()}}
 
 let allGames=[];
@@ -328,8 +341,12 @@ document.getElementById("copyRecoveryCode").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText(value);inform("Kurtarma kodu kopyalandı.");}
  catch{inform("Kopyalama başarısız. Kodu ekrandan seçip kopyalayabilirsin.");}
 });
-document.getElementById("showRecoveryForm").addEventListener("click",()=>{document.getElementById("recoveryForm").hidden=false});
-document.getElementById("hideRecoveryForm").addEventListener("click",()=>{document.getElementById("recoveryForm").hidden=true});
+document.getElementById("showRecoveryForm").addEventListener("click",e=>{e.preventDefault();setAuthMode("recovery")});
+document.getElementById("hideRecoveryForm").addEventListener("click",()=>setAuthMode("login"));
+document.getElementById("dgh-show-register").addEventListener("click",()=>setAuthMode("register"));
+document.getElementById("dgh-show-login").addEventListener("click",()=>setAuthMode("login"));
+document.getElementById("toggleLoginPassword").addEventListener("click",()=>{const input=document.getElementById("dgh-login-password");input.type=input.type==="password"?"text":"password";});
+document.querySelectorAll('a[href="#register"]').forEach(link=>link.addEventListener("click",e=>{e.preventDefault();setAuthMode("register");document.getElementById("account").scrollIntoView({behavior:"smooth",block:"center"});}));
 document.getElementById("recoveryRotateForm").addEventListener("submit",async e=>{
  e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;
  try{const d=await request("/api/me/recovery-code",{currentPassword:f.elements.currentPassword.value},token());f.reset();showRecoveryCode(d.recoveryCode);inform(d.message);}
@@ -391,8 +408,8 @@ document.getElementById("passwordForm").addEventListener("submit",async e=>{e.pr
 document.getElementById("supportForm").addEventListener("submit",async e=>{e.preventDefault();if(!token()){inform("Destek talebi göndermek için önce giriş yap.");return}const f=e.currentTarget;try{await request("/api/support",{subject:f.elements.subject.value,message:f.elements.message.value},token());f.reset();inform("Destek talebin kaydedildi.");loadUserData()}catch(err){inform(err.message)}});
 document.getElementById("gameForm").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget;const body=Object.fromEntries(new FormData(f).entries());try{await request("/api/admin/games",body,token());f.reset();inform("Oyun kaydedildi.");loadGames();loadAdmin()}catch(err){inform(err.message)}});
 
-document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");b.disabled=true;try{const d=await request("/api/login",{identity:f.elements.identity.value,password:f.elements.password.value});setSession(d.token,d.user,f.elements.remember.checked);f.reset()}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.":err.message)}finally{b.disabled=false}});
-document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");if(f.elements.password.value!==f.elements.confirm.value){inform("Şifreler birbiriyle eşleşmiyor.");return}b.disabled=true;try{const d=await request("/api/register",{username:f.elements.username.value,email:f.elements.email.value,password:f.elements.password.value,termsAccepted:f.elements.terms.checked});setSession(d.token,d.user,true);f.reset();showRecoveryCode(d.recoveryCode);inform(d.firstAdmin?"İlk hesabın yönetici olarak oluşturuldu. Kurtarma kodunu şimdi sakla.":"Hesabın oluşturuldu. Kurtarma kodunu şimdi güvenli bir yerde sakla.")}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.":err.message)}finally{b.disabled=false}});
+document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');b.disabled=true;try{const d=await request("/api/login",{identity:f.elements.identity.value,password:f.elements.password.value});setSession(d.token,d.user,f.elements.remember.checked);f.reset()}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.":err.message)}finally{b.disabled=false}});
+document.getElementById("register").addEventListener("submit",async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button[type="submit"]');if(f.elements.password.value!==f.elements.confirm.value){inform("Şifreler birbiriyle eşleşmiyor.");return}b.disabled=true;try{const d=await request("/api/register",{username:f.elements.username.value,email:f.elements.email.value,password:f.elements.password.value,termsAccepted:f.elements.terms.checked});setSession(d.token,d.user,true);f.reset();showRecoveryCode(d.recoveryCode);inform(d.firstAdmin?"İlk hesabın yönetici olarak oluşturuldu. Kurtarma kodunu şimdi sakla.":"Hesabın oluşturuldu. Kurtarma kodunu şimdi güvenli bir yerde sakla.")}catch(err){inform(err.message==="Failed to fetch"?"Sunucuya ulaşılamıyor. Lütfen tekrar deneyin.":err.message)}finally{b.disabled=false}});
 document.getElementById("logout").addEventListener("click",async()=>{const t=token();try{if(t)await request("/api/logout",{},t)}catch{}clearSession();inform("Oturum kapatıldı.")});
 (async()=>{const t=token();if(!t)return;try{const d=await request("/api/me",null,t);showDashboard(d.user)}catch{clearSession()}})();
 document.getElementById("gameSearch").addEventListener("input",renderGames);document.getElementById("gamePlatform").addEventListener("change",renderGames);
