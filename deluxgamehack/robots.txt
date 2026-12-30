@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /#account
 Sitemap: https://deluxgamehack.onrender.com/sitemap.xml
