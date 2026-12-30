@@ -5,14 +5,39 @@
   mount.innerHTML=`
     <div class="bp-shell">
       <div class="bp-topbar">
-        <div class="bp-project-name"><span class="bp-project-mark">⌂</span><div><b>DELUX / BASE ARCHITECT</b><small>RUST BUILD PLANNER · 3M GRID</small></div></div>
+        <div class="bp-project-name"><span class="bp-project-mark">⌂</span><div><b>DELUX / BASE ARCHITECT</b><small>RUST BUILD SYSTEM · 3M SNAP GRID</small></div></div>
         <div class="bp-top-actions">
           <button class="bp-btn" id="bpNew">＋ Yeni Plan</button>
-          <button class="bp-btn" id="bpSample">▦ 2×2 Örnek</button>
+          <button class="bp-btn" id="bpSample">▦ Örnek Üs</button>
           <button class="bp-btn" id="bpSave">◈ Kaydet</button>
           <button class="bp-btn primary" id="bpExport">↓ JSON Dışa Aktar</button>
         </div>
       </div>
+      <section class="bp-generator" aria-label="Tek tıkla Rust üs oluşturucu">
+        <div class="bp-generator-head">
+          <div class="bp-generator-title">
+            <span>DELUX PROCEDURAL BUILD ENGINE / 01</span>
+            <b>TEK TIKLA <i>ÜS OLUŞTUR</i></b>
+            <small>Boyutunu seç. Motor her çalıştırmada yeni bir yerleşim üretip 3D sahnede parça parça kursun.</small>
+          </div>
+          <div class="bp-generator-controls">
+            <label>ÜS BOYUTU<select id="bpGenSize"><option value="2">2 × 2</option><option value="3" selected>3 × 3</option><option value="4">4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option><option value="7">7 × 7</option><option value="8">8 × 8</option></select></label>
+            <label>KAT SAYISI<select id="bpGenFloors"><option value="1">1 Kat</option><option value="2" selected>2 Kat</option><option value="3">3 Kat</option></select></label>
+            <label>TASARIM<select id="bpGenStyle"><option value="random" selected>Her seferinde farklı</option><option value="compact">Kompakt</option><option value="courtyard">Avlulu</option><option value="split">Bölmeli</option><option value="tower">Dikey</option></select></label>
+            <button class="bp-btn primary bp-generate-btn" id="bpGenerate"><span>✦</span> TEK TIKLA OLUŞTUR</button>
+          </div>
+        </div>
+        <div class="bp-generator-progress">
+          <div class="bp-gen-status"><b id="bpGenStatus">SİSTEM HAZIR</b><span id="bpGenCount">0 / 0 PARÇA</span></div>
+          <div class="bp-gen-track"><i id="bpGenProgress"></i></div>
+          <div class="bp-gen-foot"><span id="bpGenLog">Her çalıştırmada farklı bir üs planı üretilecek.</span><span id="bpGenSeed">SEED: —</span></div>
+          <div class="bp-gen-actions">
+            <button class="bp-btn" id="bpGenPause" disabled>Ⅱ DURAKLAT</button>
+            <button class="bp-btn" id="bpGenStop" disabled>■ DURDUR</button>
+            <button class="bp-btn" id="bpGenAgain" disabled>↻ YENİ RASTGELE ÜS</button>
+          </div>
+        </div>
+      </section>
       <div class="bp-main">
         <aside class="bp-left">
           <div class="bp-tool-group">
@@ -31,7 +56,15 @@
               <button class="bp-tool" data-tool="triangleFloor"><span class="bp-tool-icon">◢</span><b>Üçgen Zemin</b><small>Y</small></button>
               <button class="bp-tool" data-tool="floorFrame"><span class="bp-tool-icon">▧</span><b>Zemin Çerçevesi</b><small>J</small></button>
               <button class="bp-tool" data-tool="roof"><span class="bp-tool-icon">⌂</span><b>Çatı</b><small>R</small></button>
-              <button class="bp-tool" data-tool="stairs"><span class="bp-tool-icon">▥</span><b>Merdiven</b><small>S</small></button>
+              <button class="bp-tool" data-tool="ramp"><span class="bp-tool-icon">◢</span><b>Rampa</b><small>A</small></button>
+              <button class="bp-tool" data-tool="steps"><span class="bp-tool-icon">▥</span><b>Basamak</b><small>P</small></button>
+              <button class="bp-tool" data-tool="triangleFloorFrame"><span class="bp-tool-icon">◫</span><b>Üçgen Zemin Çerçevesi</b><small>K</small></button>
+              <button class="bp-tool" data-tool="triangleRoof"><span class="bp-tool-icon">⌂</span><b>Üçgen Çatı</b><small>U</small></button>
+              <button class="bp-tool" data-tool="stairsL"><span class="bp-tool-icon">↳</span><b>L Merdiven</b><small>1</small></button>
+              <button class="bp-tool" data-tool="stairsU"><span class="bp-tool-icon">↕</span><b>U Merdiven</b><small>2</small></button>
+              <button class="bp-tool" data-tool="stairsSpiral"><span class="bp-tool-icon">⟳</span><b>Sarmal Merdiven</b><small>3</small></button>
+              <button class="bp-tool" data-tool="stairsTriangle"><span class="bp-tool-icon">◢</span><b>Üçgen Sarmal Merdiven</b><small>4</small></button>
+
             </div>
           </div>
           <div class="bp-tool-group">
@@ -116,7 +149,7 @@
   const moneyInt=value=>new Intl.NumberFormat("tr-TR",{maximumFractionDigits:0}).format(Math.ceil(value||0));
   const TYPES={
     foundation:{name:"Kare Temel",icon:"▰",cost:"full",base:true},
-    triangle:{name:"Üçgen Temel",icon:"◢",cost:"triangle",base:true},
+    triangle:{name:"Üçgen Temel",icon:"◢",cost:"triangleBase",base:true},
     wall:{name:"Duvar",icon:"▥",cost:"full",wall:true},
     doorway:{name:"Kapı Açıklığı",icon:"↗",cost:"opening",wall:true},
     window:{name:"Pencereli Duvar",icon:"▣",cost:"opening",wall:true},
@@ -126,14 +159,24 @@
     floor:{name:"Kat / Zemin",icon:"▤",cost:"half",surface:true},
     triangleFloor:{name:"Üçgen Zemin",icon:"◢",cost:"triangle",surface:true},
     floorFrame:{name:"Zemin Çerçevesi",icon:"▧",cost:"half",surface:true},
-    roof:{name:"Çatı",icon:"⌂",cost:"half",surface:true},
-    stairs:{name:"Merdiven",icon:"▥",cost:"full"}
+    roof:{name:"Kare Çatı",icon:"⌂",cost:"half",surface:true},
+    triangleRoof:{name:"Üçgen Çatı",icon:"⌂",cost:"half",surface:true},
+    triangleFloorFrame:{name:"Üçgen Zemin Çerçevesi",icon:"◫",cost:"triangle",surface:true},
+    foundationSteps:{name:"Temel Basamağı",icon:"▰",cost:"triangleBase"},
+    ramp:{name:"Rampa",icon:"◢",cost:"triangleBase"},
+    steps:{name:"Basamak",icon:"▥",cost:"triangleBase"},
+    stairs:{name:"Eski Merdiven",icon:"▥",cost:"full"},
+    stairsL:{name:"L Merdiven",icon:"↳",cost:"full"},
+    stairsU:{name:"U Merdiven",icon:"↕",cost:"full"},
+    stairsSpiral:{name:"Sarmal Merdiven",icon:"⟳",cost:"full"},
+    stairsTriangle:{name:"Üçgen Sarmal Merdiven",icon:"◢",cost:"full"}
   };
   const COSTS={
     full:{twig:50,wood:200,stone:300,metal:200,armored:25},
     half:{twig:25,wood:100,stone:150,metal:100,armored:13},
     opening:{twig:35,wood:140,stone:210,metal:140,armored:18},
-    triangle:{twig:13,wood:50,stone:75,metal:50,armored:7}
+    triangle:{twig:13,wood:50,stone:75,metal:50,armored:7},
+    triangleBase:{twig:25,wood:100,stone:150,metal:100,armored:13}
   };
   const GRADE_INFO={
     twig:{name:"Dal / Twig",resource:"wood",label:"Odun",color:0x9b7148,health:10},
@@ -142,12 +185,16 @@
     metal:{name:"Sac Metal",resource:"metal",label:"Metal Parçası",color:0x718694,health:1000},
     armored:{name:"Zırhlı",resource:"hqm",label:"Yüksek Kaliteli Metal",color:0x4d5969,health:2000}
   };
+  const GRADE_MATERIALS={};
+  const DETAIL_MATERIALS={};
+  const GENERATOR_STYLES=["compact","courtyard","split","tower"];
   const RESOURCE_NAMES={wood:"Odun",stone:"Taş",metal:"Metal Parçası",hqm:"Yüksek Kaliteli Metal"};
   const STORAGE_KEY="dgh_rust_base_planner_v1";
   const validTypes=new Set(Object.keys(TYPES));
   let pieces=[],selectedId=null,activeTool="select",activeGrade="stone",activeLevel=0;
   let undoStack=[],redoStack=[],toastTimer=null,topView=false,three=null,controls=null,renderer=null,scene=null,camera=null,raycaster=null,groundPlane=null,ghost=null,ghostMaterial=null,buildingGroup=null,selectedGroup=null;
   let pointerDown=null,currentWorld={x:0,z:0},resizeObserver=null;
+  let generationToken=0,generationPaused=false,generationActive=false,generationLastPlan=[];
   const uid=()=> "bp_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
   function loadLocal(){
     try{
@@ -181,7 +228,7 @@
   function setTool(tool){
     activeTool=validTypes.has(tool)||tool==="select"?tool:"select";
     mount.querySelectorAll(".bp-tool").forEach(button=>button.classList.toggle("active",button.dataset.tool===activeTool));
-    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],triangleFloor:["ÜÇGEN ZEMİN","Destekli hücrenin üstüne üçgen zemin yerleştir."],floorFrame:["ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne zemin çerçevesi yerleştir."],roof:["ÇATI","En az iki destek duvarı olan hücrenin üstüne çatı yerleştir."],stairs:["MERDİVEN","Destekli bir hücreye merdiven yerleştir."]};
+    const titles={select:["SEÇİM MODU","Bir parçayı seç. Kamerayı döndürmek için boş alanda sürükle."],foundation:["KARE TEMEL","3 metrelik ızgaraya tıklayarak kare temel yerleştir."],triangle:["ÜÇGEN TEMEL","Izgarada boş bir hücre seçerek üçgen temel yerleştir."],wall:["DUVAR","Bir temel hücresinin kenarına dokun; duvar o kenara oturur."],doorway:["KAPI AÇIKLIĞI","Destekli bir hücrenin kenarına dokun."],window:["PENCERELİ DUVAR","Destekli bir hücrenin kenarına dokun."],wallFrame:["DUVAR ÇERÇEVESİ","Destekli bir hücrenin kenarına dokun."],halfWall:["YARIM DUVAR","Destekli bir hücrenin kenarına dokun."],lowWall:["ALÇAK DUVAR","Destekli bir hücrenin kenarına dokun."],floor:["KAT / ZEMİN","En az iki destek duvarı olan hücrenin üstüne zemin yerleştir."],triangleFloor:["ÜÇGEN ZEMİN","Destekli hücrenin üstüne üçgen zemin yerleştir."],floorFrame:["ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne zemin çerçevesi yerleştir."],triangleFloorFrame:["ÜÇGEN ZEMİN ÇERÇEVESİ","Destekli hücrenin üstüne üçgen çerçeveyi yerleştir."],roof:["KARE ÇATI","Destekli hücrenin üst yüzeyine çatı yerleştir."],triangleRoof:["ÜÇGEN ÇATI","Üçgen destek alanının üzerine çatı yerleştir."],foundationSteps:["TEMEL BASAMAĞI","Bir temel kenarına basamak yerleştir."],ramp:["RAMPA","Destekli temel veya zemin kenarına rampa yerleştir."],steps:["BASAMAK","Temel veya zemine yarım kat basamak yerleştir."],stairs:["ESKİ MERDİVEN","Destekli bir hücreye merdiven yerleştir."],stairsL:["L MERDİVEN","Destekli bir hücreye L merdiven yerleştir."],stairsU:["U MERDİVEN","Destekli bir hücreye U merdiven yerleştir."],stairsSpiral:["SARMAL MERDİVEN","Destekli bir hücreye sarmal merdiven yerleştir."],stairsTriangle:["ÜÇGEN SARMAL MERDİVEN","Destekli hücreye üçgen sarmal merdiven yerleştir."]};
     $$("#bpHintTitle").textContent=titles[activeTool][0];$$("#bpHintText").textContent=titles[activeTool][1];
     updateGhostVisibility();
   }
@@ -273,14 +320,16 @@
       return d;
     }
     if(TYPES[activeTool]?.surface){
-      const walls=countWalls(cx,cz,activeLevel);
-      if(walls<2){d.valid=false;d.reason="Zemin/çatı için aynı hücrede en az iki destek duvarı gerekir."}
+      const supported=hasSupport(cx,cz,activeLevel)||countWalls(cx,cz,activeLevel)>=2;
+      if(!supported){d.valid=false;d.reason="Bu yüzey için altında temel veya destekli kat bulunmalı."}
       if(pieces.some(p=>TYPES[p.type]?.surface&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede bu katın üst yüzeyi zaten var."}
       return d;
     }
-    if(activeTool==="stairs"){
-      if(!hasSupport(cx,cz,activeLevel)){d.valid=false;d.reason="Merdiven için destekli bir hücre seç."}
-      if(pieces.some(p=>p.type==="stairs"&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede zaten merdiven var."}
+    const placeableOnSupport=["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle","ramp","steps","foundationSteps"];
+    if(placeableOnSupport.includes(activeTool)){
+      if(!hasSupport(cx,cz,activeLevel)){d.valid=false;d.reason="Bu parça için altında temel veya destekli zemin bulunmalı."}
+      d.side=edgeForPoint(world.x,world.z,cx,cz);
+      if(pieces.some(p=>placeableOnSupport.includes(p.type)&&p.level===activeLevel&&p.x===cx&&p.z===cz)){d.valid=false;d.reason="Bu hücrede zaten bir merdiven veya bağlantı parçası var."}
       return d;
     }
     return d;
@@ -289,7 +338,7 @@
     if(!descriptor?.valid){showToast(descriptor?.reason||"Bu konuma parça yerleştirilemez.");return}
     pushHistory();
     const piece={id:uid(),type:descriptor.type,x:descriptor.x,z:descriptor.z,level:descriptor.level,grade:descriptor.grade};
-    if(descriptor.side){piece.side=descriptor.side;piece.cellX=descriptor.cellX;piece.cellZ=descriptor.cellZ;}
+    if(descriptor.side){piece.side=descriptor.side;if(Number.isFinite(descriptor.cellX)){piece.cellX=descriptor.cellX;piece.cellZ=descriptor.cellZ;}}
     pieces.push(piece);selectedId=piece.id;renderPieces();updateSummary();renderInspector();saveLocal();showToast(TYPES[piece.type].name+" yerleştirildi.");
   }
   function removeSelected(){
@@ -325,8 +374,8 @@
     const unsupported=pieces.filter(piece=>{
       if(TYPES[piece.type]?.base)return false;
       if(TYPES[piece.type]?.wall)return !hasSupport(piece.cellX,piece.cellZ,piece.level);
-      if(piece.type==="stairs")return !hasSupport(piece.x,piece.z,piece.level);
-      if(TYPES[piece.type]?.surface)return countWalls(piece.x,piece.z,piece.level)<2;
+      if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle","ramp","steps","foundationSteps"].includes(piece.type))return !hasSupport(piece.x,piece.z,piece.level);
+      if(TYPES[piece.type]?.surface)return !hasSupport(piece.x,piece.z,piece.level)&&countWalls(piece.x,piece.z,piece.level)<2;
       return false;
     }).length;
     const score=pieces.length?Math.round(100*(pieces.length-unsupported)/pieces.length):100;
@@ -375,6 +424,186 @@
     cells.forEach(([x,z])=>pieces.push({id:uid(),type:"floor",x,z,level:0,grade:"stone"}));
     renderPieces();syncUI();saveLocal();setTool("select");showToast("2×2 örnek plan oluşturuldu. Parçaları seçip değiştirebilirsin.");
   }
+
+  function seededRandom(seed){
+    let value=seed>>>0;
+    return function(){
+      value+=0x6D2B79F5;
+      let t=value;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);
+      return ((t^(t>>>14))>>>0)/4294967296;
+    };
+  }
+  function buildGeneratedPlan(size,floorCount,requestedStyle){
+    const seed=((Date.now()>>>0)^Math.floor(Math.random()*0xffffffff))>>>0;
+    const random=seededRandom(seed);
+    const choose=list=>list[Math.floor(random()*list.length)];
+    const style=requestedStyle==="random"?choose(GENERATOR_STYLES):requestedStyle;
+    const cells=[];
+    const offset=Math.floor(size/2)*3;
+    for(let row=0;row<size;row++)for(let col=0;col<size;col++){
+      cells.push({x:col*3-offset,z:row*3-offset,row,col});
+    }
+    const cellMap=new Map(cells.map(cell=>[cell.x+"|"+cell.z,cell]));
+    const phases=[];
+    const add=(type,cell,level,phase,extra={})=>{
+      phases.push({id:uid(),type,x:cell.x,z:cell.z,level,grade:activeGrade,phase,...extra});
+    };
+    const edgeKeys=new Set();
+    const addWall=(cell,side,type,level,phase)=>{
+      const edge=edgePosition(cell.x,cell.z,side);
+      const key=level+"|"+edge.x.toFixed(3)+"|"+edge.z.toFixed(3);
+      if(edgeKeys.has(key))return;
+      edgeKeys.add(key);
+      add(type,{x:edge.x,z:edge.z},level,phase,{side,cellX:cell.x,cellZ:cell.z});
+    };
+    const directions=[["N",0,-1],["E",1,0],["S",0,1],["W",-1,0]];
+    const boundary=[];
+    for(const cell of cells)for(const [side,dc,dr] of directions){
+      const neighbor=cellMap.get((cell.x+dc*3)+"|"+(cell.z+dr*3));
+      if(!neighbor)boundary.push({cell,side});
+    }
+    const entrance=choose(boundary);
+    const windowCandidates=boundary.filter(edge=>!(edge.cell.x===entrance.cell.x&&edge.cell.z===entrance.cell.z&&edge.side===entrance.side));
+    const windowEdges=new Set();
+    const windowCount=Math.min(windowCandidates.length,Math.max(2,Math.floor(size*.85)));
+    for(let i=0;i<windowCount;i++){
+      const index=Math.floor(random()*windowCandidates.length);
+      const edge=windowCandidates.splice(index,1)[0];
+      if(edge)windowEdges.add(edge.cell.x+"|"+edge.cell.z+"|"+edge.side);
+    }
+    // Foundation grid: real 3 m snapping cells, aligned with the manual placement tools.
+    for(const cell of cells)add("foundation",cell,0,"Temeller döşeniyor");
+    // A small, variable triangle annex prevents every generated plan from sharing the same silhouette.
+    const wing=choose(cells.filter(cell=>cell.row===0||cell.col===0||cell.row===size-1||cell.col===size-1));
+    const wingSide=choose(["N","E","S","W"]);
+    const wingPos=edgePosition(wing.x,wing.z,wingSide);
+    const wingCell={x:wingPos.x*2-wing.x,z:wingPos.z*2-wing.z};
+    if(random()>.28)add("triangle",wingCell,0,"Üçgen ek alan kuruluyor");
+    for(let level=0;level<floorCount;level++){
+      // Exterior skin and openings.
+      for(const edge of boundary){
+        const key=edge.cell.x+"|"+edge.cell.z+"|"+edge.side;
+        let type="wall";
+        if(level===0&&edge.cell.x===entrance.cell.x&&edge.cell.z===entrance.cell.z&&edge.side===entrance.side)type="doorway";
+        else if(windowEdges.has(key)&&random()>.18)type="window";
+        else if(random()>.91)type="wallFrame";
+        addWall(edge.cell,edge.side,type,level,level===0?"Dış duvarlar örülüyor":"Üst kat duvarları yükseliyor");
+      }
+      // Interior partitions are generated from adjacency rather than saved templates.
+      for(const cell of cells){
+        for(const [side,dc,dr] of [["E",1,0],["S",0,1]]){
+          const neighbor=cellMap.get((cell.x+dc*3)+"|"+(cell.z+dr*3));
+          if(!neighbor)continue;
+          const probability=style==="split"?.52:style==="courtyard"?.3:style==="tower"?.26:.18;
+          if(random()<probability){
+            const kind=random();
+            const type=kind<.14?"doorway":kind<.22?"wallFrame":kind<.31?"halfWall":"wall";
+            addWall(cell,side,type,level,"İç bölmeler yerleştiriliyor");
+          }
+        }
+      }
+      if(level<floorCount-1){
+        for(const cell of cells)add("floor",cell,level,"Kat bağlantıları kuruluyor");
+      }else{
+        for(const cell of cells){
+          const isCourtyard=style==="courtyard"&&size>=3&&cell.row===Math.floor(size/2)&&cell.col===Math.floor(size/2);
+          if(isCourtyard)continue;
+          if(random()<.08)add("triangleRoof",cell,level,"Çatı parçaları kapatılıyor");
+          else add("roof",cell,level,"Çatı parçaları kapatılıyor");
+        }
+      }
+    }
+    // Vertical circulation: each multi-storey plan gets one randomized real stair form.
+    if(floorCount>1){
+      const center=choose(cells.filter(cell=>cell.row>=Math.floor(size/2)-1&&cell.row<=Math.floor(size/2)+1&&cell.col>=Math.floor(size/2)-1&&cell.col<=Math.floor(size/2)+1));
+      add(choose(["stairsL","stairsU","stairsSpiral","stairsTriangle"]),center,0,"Kat geçişleri bağlanıyor");
+    }
+    // Pick either steps or a ramp at the entrance side.
+    const approach=edgePosition(entrance.cell.x,entrance.cell.z,entrance.side);
+    const approachCell={x:approach.x*2-entrance.cell.x,z:approach.z*2-entrance.cell.z};
+    add(random()>.5?"ramp":"steps",approachCell,0,"Giriş bağlantısı tamamlanıyor",{side:entrance.side});
+    // Place an occasional low wall or half wall around a balcony/roof edge for visual variety.
+    if(random()>.35){
+      const balcony=choose(boundary.filter(edge=>edge.side==="N"||edge.side==="S"));
+      if(balcony)addWall(balcony.cell,balcony.side==="N"?"S":"N",random()>.5?"lowWall":"halfWall",floorCount-1,"Son detaylar ekleniyor");
+    }
+    return {seed,style,steps:phases};
+  }
+  const generatorSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function setGeneratorUI(active,paused=false){
+    $("#bpGenerate").disabled=active;
+    $("#bpGenPause").disabled=!active;
+    $("#bpGenStop").disabled=!active;
+    $("#bpGenAgain").disabled=active||!generationLastPlan.length;
+    $("#bpGenPause").textContent=paused?"▶ DEVAM ET":"Ⅱ DURAKLAT";
+  }
+  function updateGeneratorProgress(done,total,phase,seed){
+    const percent=total?Math.round(done/total*100):0;
+    $("#bpGenProgress").style.width=percent+"%";
+    $("#bpGenCount").textContent=done+" / "+total+" PARÇA";
+    $("#bpGenStatus").textContent=percent===100?"ÜS TAMAMLANDI":phase.toLocaleUpperCase("tr-TR");
+    $("#bpGenLog").textContent=percent===100?"Oluşturma tamamlandı. Plan otomatik kaydedildi.":phase+" · "+percent+"%";
+    $("#bpGenSeed").textContent="SEED: "+(seed||"—");
+  }
+  async function generateRandomBase(){
+    if(generationActive)return;
+    const size=Math.max(2,Math.min(8,Number($("#bpGenSize").value)||3));
+    const floors=Math.max(1,Math.min(3,Number($("#bpGenFloors").value)||1));
+    const requestedStyle=$("#bpGenStyle").value;
+    const result=buildGeneratedPlan(size,floors,requestedStyle);
+    generationLastPlan=result.steps.map(piece=>({...piece}));
+    pushHistory();pieces=[];selectedId=null;
+    if(buildingGroup)while(buildingGroup.children.length)buildingGroup.remove(buildingGroup.children[0]);
+    if(selectedGroup)while(selectedGroup.children.length)selectedGroup.remove(selectedGroup.children[0]);
+    updateSummary();renderInspector();syncHistoryButtons();saveLocal();
+    generationActive=true;generationPaused=false;
+    const token=++generationToken;
+    setGeneratorUI(true,false);
+    updateGeneratorProgress(0,result.steps.length,"Üretim motoru başlatıldı",result.seed);
+    showToast(size+"×"+size+" ölçüsünde yeni "+result.style+" üs tasarlanıyor.");
+    let currentPhase="";
+    for(let index=0;index<result.steps.length;index++){
+      if(token!==generationToken)break;
+      while(generationPaused&&token===generationToken)await generatorSleep(120);
+      if(token!==generationToken)break;
+      const piece=result.steps[index];
+      pieces.push(piece);
+      if(buildingGroup&&three)buildingGroup.add(makePieceGroup(piece));
+      if(piece.phase!==currentPhase){
+        currentPhase=piece.phase;
+        $("#bpGenLog").textContent=currentPhase+"…";
+      }
+      const done=index+1;
+      if(done%3===0||done===result.steps.length){
+        updateGeneratorProgress(done,result.steps.length,currentPhase,result.seed);
+        updateSummary();
+        if(done%15===0)saveLocal();
+      }
+      await generatorSleep(size>=7?14:20);
+    }
+    if(token!==generationToken)return;
+    generationActive=false;generationPaused=false;
+    setGeneratorUI(false,false);
+    updateGeneratorProgress(pieces.length,result.steps.length,"Üs tamamlandı",result.seed);
+    renderPieces();syncUI();saveLocal();
+    if(pieces.length&&camera&&controls)focusCamera();
+    showToast("Farklı üs tasarımı tamamlandı. Plan kaydedildi.");
+  }
+  function pauseGenerator(){
+    if(!generationActive)return;
+    generationPaused=!generationPaused;
+    setGeneratorUI(true,generationPaused);
+    $("#bpGenStatus").textContent=generationPaused?"ÜRETİM DURAKLATILDI":"ÜRETİM DEVAM EDİYOR";
+  }
+  function stopGenerator(){
+    if(!generationActive)return;
+    generationToken++;generationActive=false;generationPaused=false;
+    setGeneratorUI(false,false);saveLocal();syncUI();
+    $("#bpGenStatus").textContent="ÜRETİM DURDURULDU";
+    $("#bpGenLog").textContent="O ana kadar oluşturulan parçalar korunup kaydedildi.";
+    showToast("Üretim durduruldu. Kısmi plan kaydedildi.");
+  }
+
   function download(name,data,type){
     const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
@@ -456,55 +685,241 @@
     function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
     animate();renderPieces();syncUI();
   }
+
+  function makeGradeTexture(grade){
+    const canvas=document.createElement("canvas");canvas.width=512;canvas.height=512;
+    const ctx=canvas.getContext("2d");
+    const palettes={
+      twig:["#4b3020","#8c6240","#b08558"],wood:["#37251d","#785034","#b17b4c"],
+      stone:["#373b40","#747a7e","#aaa9a1"],metal:["#383b3e","#77604f","#b07b55"],
+      armored:["#202b34","#4b5964","#82909a"]
+    };
+    const colors=palettes[grade]||palettes.stone;
+    ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,512);
+    if(grade==="twig"){
+      for(let i=0;i<34;i++){
+        const y=i*16+Math.random()*8;
+        ctx.strokeStyle=i%3===0?colors[2]:colors[1];ctx.lineWidth=3+Math.random()*5;
+        ctx.beginPath();ctx.moveTo(-20,y);ctx.lineTo(532,y-18+Math.random()*35);ctx.stroke();
+      }
+      for(let i=-12;i<540;i+=23){
+        ctx.strokeStyle=i%2? "#c29362":"#6b492e";ctx.lineWidth=3+Math.random()*3;
+        ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+Math.sin(i)*42,512);ctx.stroke();
+      }
+      for(let i=0;i<90;i++){
+        const x=Math.random()*512,y=Math.random()*512;
+        ctx.strokeStyle="#d3a16a55";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+18,y-7);ctx.stroke();
+      }
+    }else if(grade==="wood"){
+      for(let x=0;x<512;x+=64){
+        ctx.fillStyle=x%128===0?"#6c472f":"#805636";ctx.fillRect(x+2,0,60,512);
+        ctx.strokeStyle="#221913";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,512);ctx.stroke();
+        for(let j=0;j<22;j++){
+          const y=Math.random()*512;ctx.strokeStyle="#d09a6250";ctx.lineWidth=1.5;
+          ctx.beginPath();ctx.moveTo(x+6,y);ctx.bezierCurveTo(x+18,y-9,x+40,y+10,x+58,y-2);ctx.stroke();
+        }
+        ctx.fillStyle="#211912";ctx.beginPath();ctx.arc(x+30,Math.random()*512,3,0,Math.PI*2);ctx.fill();
+      }
+    }else if(grade==="stone"){
+      ctx.fillStyle="#292e33";ctx.fillRect(0,0,512,512);
+      let row=0;
+      for(let y=0;y<512;y+=64){
+        let x=row%2?-38:-4;
+        while(x<540){
+          const w=75+Math.random()*65,h=48+Math.random()*12;
+          ctx.fillStyle=colors[1];ctx.fillRect(x+3,y+3,w-6,h-6);
+          ctx.fillStyle="#b8b8ae35";ctx.fillRect(x+7,y+7,w-18,4);
+          ctx.fillStyle="#24292d";ctx.fillRect(x,y,w,3);ctx.fillRect(x,y,3,h);
+          ctx.fillStyle="#454a4e";ctx.fillRect(x+2,y+h-4,w-4,4);
+          x+=w;
+        }
+        row++;
+      }
+      for(let i=0;i<1200;i++){ctx.fillStyle=Math.random()>.5?"#ffffff0d":"#00000012";ctx.fillRect(Math.random()*512,Math.random()*512,2,2);}
+    }else if(grade==="metal"){
+      ctx.fillStyle="#55473f";ctx.fillRect(0,0,512,512);
+      for(let x=0;x<512;x+=32){
+        ctx.fillStyle=x%64===0?"#77736b":"#3c4145";ctx.fillRect(x,0,19,512);
+        ctx.fillStyle="#b58a61";ctx.fillRect(x+19,0,4,512);
+        ctx.fillStyle="#20262b";ctx.fillRect(x+23,0,7,512);
+        ctx.fillStyle="#9d583d55";ctx.fillRect(x+4,Math.random()*400,6,Math.random()*130);
+      }
+      for(let y=22;y<512;y+=96){
+        ctx.fillStyle="#20262b";ctx.fillRect(0,y,512,3);
+        for(let x=14;x<512;x+=64){ctx.fillStyle="#c39a70";ctx.beginPath();ctx.arc(x,y+6,3.2,0,Math.PI*2);ctx.fill();}
+      }
+    }else{
+      ctx.fillStyle="#26323b";ctx.fillRect(0,0,512,512);
+      for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
+        ctx.fillStyle=(x+y)%256?"#3c4953":"#53616a";ctx.fillRect(x+4,y+4,120,120);
+        ctx.strokeStyle="#1a242c";ctx.lineWidth=8;ctx.strokeRect(x+9,y+9,110,110);
+        ctx.strokeStyle="#8e9aa2";ctx.lineWidth=2;ctx.strokeRect(x+15,y+15,98,98);
+        for(const [bx,by] of [[18,18],[110,18],[18,110],[110,110]]){
+          ctx.fillStyle="#151e25";ctx.beginPath();ctx.arc(x+bx,y+by,6,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle="#9aa8b1";ctx.beginPath();ctx.arc(x+bx,y+by,2.4,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+    const texture=new three.CanvasTexture(canvas);
+    texture.colorSpace=three.SRGBColorSpace;
+    texture.wrapS=texture.wrapT=three.RepeatWrapping;
+    texture.anisotropy=4;texture.needsUpdate=true;
+    return texture;
+  }
   function materialFor(grade){
-    const colors={twig:0x9b7148,wood:0xa57849,stone:0x92969d,metal:0x718694,armored:0x4d5969};
-    return new three.MeshStandardMaterial({color:colors[grade]||colors.stone,roughness:grade==="metal"?.5:.88,metalness:grade==="metal"?.62:grade==="armored"?.78:.05});
+    if(GRADE_MATERIALS[grade])return GRADE_MATERIALS[grade];
+    const colors={twig:0x9b7148,wood:0xa57849,stone:0x92969d,metal:0x9b8b7e,armored:0x71808c};
+    const map=makeGradeTexture(grade);
+    const material=new three.MeshStandardMaterial({
+      color:colors[grade]||colors.stone,map,roughness:grade==="metal"?.63:grade==="armored"?.48:.91,
+      metalness:grade==="metal"?.44:grade==="armored"?.78:.03
+    });
+    GRADE_MATERIALS[grade]=material;return material;
+  }
+  function detailMaterial(key,color,metalness=.08,roughness=.86){
+    if(!DETAIL_MATERIALS[key])DETAIL_MATERIALS[key]=new three.MeshStandardMaterial({color,metalness,roughness});
+    return DETAIL_MATERIALS[key];
   }
   function addBox(group,w,h,d,material,x,y,z,rotation=0,id=null){
     const mesh=new three.Mesh(new three.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.rotation.y=rotation;
     mesh.castShadow=true;mesh.receiveShadow=true;if(id)mesh.userData.pieceId=id;group.add(mesh);return mesh;
   }
+  function addRod(group,start,end,radius,material,id){
+    const a=new three.Vector3(...start),b=new three.Vector3(...end),delta=new three.Vector3().subVectors(b,a);
+    const mesh=new three.Mesh(new three.CylinderGeometry(radius,radius,delta.length(),6),material);
+    mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new three.Vector3(0,1,0),delta.normalize());
+    mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.pieceId=id;group.add(mesh);return mesh;
+  }
   function makeTriangleGeometry(){
     const shape=new three.Shape();shape.moveTo(-1.5,-.866);shape.lineTo(1.5,-.866);shape.lineTo(0,1.732);shape.closePath();
     const geo=new three.ExtrudeGeometry(shape,{depth:.35,bevelEnabled:false,steps:1});geo.rotateX(-Math.PI/2);return geo;
   }
+  function makeRampGeometry(){
+    const shape=new three.Shape();shape.moveTo(-1.5,0);shape.lineTo(1.5,0);shape.lineTo(1.5,.8);shape.closePath();
+    return new three.ExtrudeGeometry(shape,{depth:3,bevelEnabled:false,steps:1});
+  }
+  function addWallSurfaceDetails(group,piece,id,height,trim){
+    const grade=piece.grade,face=-.125;
+    if(grade==="twig"){
+      const branch=detailMaterial("twig-branches",0x986a43,.02,1);
+      for(let y=.12;y<height-.08;y+=.46){
+        addRod(group,[-1.43,y,face],[1.43,y+.06,face],.035,branch,id);
+        addRod(group,[-1.4,y,face],[1.35,y+.34,face],.022,branch,id);
+        addRod(group,[1.4,y,face],[-1.35,y+.34,face],.022,branch,id);
+      }
+      for(let x=-1.35;x<=1.35;x+=.45)addRod(group,[x,.08,face],[x,.08+height,face],.035,branch,id);
+    }else if(grade==="wood"){
+      const seam=detailMaterial("wood-seams",0x251a13,.02,1);
+      for(let x=-1.28;x<=1.28;x+=.42)addBox(group,.025,height-.12,.025,seam,x,height/2,face-.012,0,id);
+      for(let i=0;i<7;i++){
+        const y=.22+(height-.42)*i/7;
+        addRod(group,[-1.38,y,face-.025],[1.38,y+.015,face-.025],.012,trim,id);
+      }
+    }else if(grade==="stone"){
+      const mortar=detailMaterial("stone-mortar",0x343a3f,.02,1);
+      for(let y=.55;y<height-.1;y+=.72)addBox(group,2.88,.035,.035, mortar,0,y,face-.022,0,id);
+      for(let row=0;row<Math.ceil(height/.72);row++){
+        const offset=row%2?.48:0;
+        for(let x=-1.35+offset;x<1.4;x+=.92)addBox(group,.035,.66,.035,mortar,x,.36+row*.72,face-.025,0,id);
+      }
+    }else if(grade==="metal"){
+      const ridge=detailMaterial("metal-ridge",0x3a4246,.65,.5);
+      for(let x=-1.35;x<=1.35;x+=.34){
+        addBox(group,.055,height-.1,.09,ridge,x,height/2,face-.02,0,id);
+        if(Math.abs(x)>1.1){for(let y=.3;y<height-.1;y+=.75)addBox(group,.12,.045,.05,trim,x,y,face-.08,0,id);}
+      }
+    }else{
+      const plate=detailMaterial("armored-plate",0x46535e,.83,.38);
+      addBox(group,2.72,height-.28,.055,plate,0,height/2,face-.025,0,id);
+      for(let x=-.9;x<=.91;x+=.9)for(let y=.38;y<height-.1;y+=1.05){
+        const bolt=new three.Mesh(new three.CylinderGeometry(.035,.035,.018,10),trim);
+        bolt.rotation.x=Math.PI/2;bolt.position.set(x,y,face-.07);bolt.userData.pieceId=id;group.add(bolt);
+      }
+      addBox(group,2.74,.06,.08,trim,0,height-.16,face-.075,0,id);
+    }
+  }
   function makePieceGroup(piece){
     const group=new three.Group(),mat=materialFor(piece.grade),id=piece.id,baseY=piece.level*3;
-    const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,0,id);
+    const orientation=piece.side?((piece.side==="E"||piece.side==="W")?Math.PI/2:0):(Number.isFinite(piece.rotation)?piece.rotation:0);
+    const partRotation=TYPES[piece.type]?.wall?0:orientation;
+    const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,partRotation,id);
+    const supportMaterial=detailMaterial("support-"+piece.grade,piece.grade==="armored"?0x36434c:piece.grade==="metal"?0x4d5559:piece.grade==="stone"?0x62676b:0x593d27,piece.grade==="armored"?.55:.08,.86);
     if(piece.type==="foundation"){
       add(3,.35,3,piece.x,.175,piece.z);
-      const trim=new three.MeshStandardMaterial({color:piece.grade==="metal"?0x35414c:piece.grade==="stone"?0x626a73:0x513b2b,roughness:.9});
-      addBox(group,2.9,.07,.08,trim,piece.x,.31,piece.z-1.43,0,id);addBox(group,2.9,.07,.08,trim,piece.x,.31,piece.z+1.43,0,id);
+      addBox(group,2.92,.07,.09,supportMaterial,piece.x,.32,piece.z-1.43,0,id);
+      addBox(group,2.92,.07,.09,supportMaterial,piece.x,.32,piece.z+1.43,0,id);
+      addBox(group,.09,.07,2.78,supportMaterial,piece.x-1.43,.32,piece.z,0,id);
+      addBox(group,.09,.07,2.78,supportMaterial,piece.x+1.43,.32,piece.z,0,id);
     }else if(piece.type==="triangle"){
       const mesh=new three.Mesh(makeTriangleGeometry(),mat);mesh.position.set(piece.x,0,piece.z);mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
     }else if(TYPES[piece.type]?.wall){
       const edge=edgePosition(piece.cellX,piece.cellZ,piece.side||"N");group.position.set(edge.x,baseY,edge.z);group.rotation.y=edge.rotation;
       const h=piece.type==="halfWall"?1.5:piece.type==="lowWall"?.7:3;
       if(piece.type==="doorway"){
-        add(.2,h-.2,.18,-1.38,h/2,0);add(.2,h-.2,.18,1.38,h/2,0);add(3,.35,.18,0,h-.175,0);add(3,.12,.18,0,.06,0);
+        add(.22,h-.18,.2,-1.38,h/2,0);add(.22,h-.18,.2,1.38,h/2,0);
+        add(3,.24,.2,0,h-.12,0);add(3,.12,.22,0,.06,0);
+        addRod(group,[-1.24,.17,-.14],[-1.24,h-.24,-.14],.045,supportMaterial,id);
+        addRod(group,[1.24,.17,-.14],[1.24,h-.24,-.14],.045,supportMaterial,id);
       }else if(piece.type==="window"){
-        add(.2,3,.18,-1.4,1.5,0);add(.2,3,.18,1.4,1.5,0);add(3,.85,.18,0,.425,0);add(3,.85,.18,0,2.575,0);
+        add(.22,3,.2,-1.4,1.5,0);add(.22,3,.2,1.4,1.5,0);
+        add(3,.72,.2,0,.36,0);add(3,.72,.2,0,2.64,0);
+        add(2.7,.08,.12,0,1.5,-.06);
       }else if(piece.type==="wallFrame"){
-        add(.18,3,.18,-1.4,1.5,0);add(.18,3,.18,1.4,1.5,0);add(3,.18,.18,0,2.91,0);add(3,.14,.18,0,.07,0);
+        add(.22,3,.2,-1.4,1.5,0);add(.22,3,.2,1.4,1.5,0);
+        add(3,.2,.2,0,2.9,0);add(3,.13,.2,0,.065,0);
       }else{
-        add(3,h,.18,0,h/2,0);
-        const trim=new three.MeshStandardMaterial({color:piece.grade==="metal"?0x35414c:piece.grade==="stone"?0x626a73:0x513b2b,roughness:.9});
-        addBox(group,.11,h,.22,trim,-1.42,h/2,0,0,id);addBox(group,.11,h,.22,trim,1.42,h/2,0,0,id);
+        add(3,h,.19,0,h/2,0);
+        addBox(group,.14,h,.23,supportMaterial,-1.43,h/2,0,0,id);addBox(group,.14,h,.23,supportMaterial,1.43,h/2,0,0,id);
+        addWallSurfaceDetails(group,piece,id,h,supportMaterial);
       }
-    }else if(piece.type==="floor"||piece.type==="roof"||piece.type==="floorFrame"||piece.type==="triangleFloor"){
+    }else if(piece.type==="floor"||piece.type==="roof"||piece.type==="floorFrame"||piece.type==="triangleFloor"||piece.type==="triangleFloorFrame"||piece.type==="triangleRoof"){
       const y=(piece.level+1)*3-.1;
-      if(piece.type==="triangleFloor"){
+      if(piece.type==="triangleFloor"||piece.type==="triangleRoof"){
         const tri=new three.Mesh(makeTriangleGeometry(),mat);tri.position.set(piece.x,y,piece.z);tri.userData.pieceId=id;tri.castShadow=true;tri.receiveShadow=true;group.add(tri);
+      }else if(piece.type==="triangleFloorFrame"){
+        const vertices=[[-1.5,-.866],[1.5,-.866],[0,1.732]];
+        for(let i=0;i<3;i++){
+          const a=vertices[i],b=vertices[(i+1)%3];
+          addRod(group,[piece.x+a[0],y,piece.z+a[1]],[piece.x+b[0],y,piece.z+b[1]],.08,mat,id);
+        }
       }else if(piece.type==="floorFrame"){
         addBox(group,3,.13,.16,mat,piece.x,y,piece.z-1.42,0,id);addBox(group,3,.13,.16,mat,piece.x,y,piece.z+1.42,0,id);
         addBox(group,.16,.13,2.84,mat,piece.x-1.42,y,piece.z,0,id);addBox(group,.16,.13,2.84,mat,piece.x+1.42,y,piece.z,0,id);
       }else add(3,.2,3,piece.x,y,piece.z);
-      if(piece.type==="roof"){
-        const trim=new three.MeshStandardMaterial({color:0x4b515e,metalness:.3,roughness:.7});
-        for(let i=-1;i<=1;i++)addBox(group,2.95,.025,.025,trim,piece.x,y+.115,piece.z+i*.95,0,id);
+      if(piece.type==="roof"||piece.type==="triangleRoof"){
+        const ridge=new three.MeshStandardMaterial({color:0x4b5660,metalness:.42,roughness:.55});
+        for(let i=-1;i<=1;i++)addBox(group,2.95,.035,.035,ridge,piece.x,y+.13,piece.z+i*.95,0,id);
       }
-    }else if(piece.type==="stairs"){
-      for(let i=0;i<6;i++)add(2.3,.22,.62,piece.x,baseY+.25+i*.42,piece.z+1.1-i*.42);
+    }else if(piece.type==="foundationSteps"||piece.type==="steps"){
+      const count=piece.type==="foundationSteps"?4:3;
+      for(let i=0;i<count;i++){
+        const height=.18+i*.17;
+        add(2.7,height,.62,piece.x,baseY+height/2,piece.z+1.05-i*.53);
+      }
+    }else if(piece.type==="ramp"){
+      const mesh=new three.Mesh(makeRampGeometry(),mat);mesh.position.set(piece.x,baseY,piece.z-1.5);mesh.rotation.y=orientation;mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+      for(let i=0;i<5;i++)addBox(group,3,.025,.035,supportMaterial,piece.x,baseY+.1+i*.15,piece.z-1.25+i*.62,0,id);
+    }else if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle"].includes(piece.type)){
+      if(piece.type==="stairsSpiral"||piece.type==="stairsTriangle"){
+        const steps=piece.type==="stairsSpiral"?8:6;
+        for(let i=0;i<steps;i++){
+          const angle=i*Math.PI*2/steps,r=piece.type==="stairsSpiral"?1.05:.95;
+          const w=piece.type==="stairsSpiral"?1.05:1.2;
+          const step=new three.Mesh(piece.type==="stairsTriangle"?makeTriangleGeometry():new three.BoxGeometry(w,.2,1.05),mat);
+          step.position.set(piece.x+Math.cos(angle)*r,baseY+.18+i*.32,piece.z+Math.sin(angle)*r);
+          step.rotation.y=-angle;step.userData.pieceId=id;step.castShadow=true;step.receiveShadow=true;group.add(step);
+        }
+        add(.22,2.25,.22,piece.x,baseY+1.15,piece.z);
+      }else if(piece.type==="stairsL"){
+        for(let i=0;i<4;i++)add(1.15,.2,.65,piece.x-1.0+i*.55,baseY+.2+i*.42,piece.z+.9);
+        for(let i=0;i<3;i++)add(.65,.2,1.15,piece.x+1.0,baseY+1.85+i*.0,piece.z+.35-i*.55);
+      }else if(piece.type==="stairsU"){
+        for(let i=0;i<4;i++)add(1.05,.2,.62,piece.x-.9,baseY+.2+i*.42,piece.z+.85-i*.03);
+        add(2.2,.2,.65,piece.x,baseY+1.9,piece.z-.35);
+        for(let i=0;i<4;i++)add(1.05,.2,.62,piece.x+.9,baseY+1.7-i*.42,piece.z-.85+i*.03);
+      }else{
+        for(let i=0;i<6;i++)add(2.25,.22,.62,piece.x,baseY+.25+i*.42,piece.z+1.1-i*.42);
+      }
     }
     group.userData.pieceId=id;return group;
   }
@@ -530,8 +945,14 @@
       const edge=edgePosition(desc.cellX,desc.cellZ,desc.side);x=edge.x;z=edge.z;rotation=edge.rotation;
       height=desc.type==="halfWall"?1.5:desc.type==="lowWall"?.7:3;y=desc.level*3+height/2;depth=.18;
     }else if(TYPES[desc.type]?.surface){height=.2;depth=3;y=(desc.level+1)*3-.1;}
-    else if(desc.type==="stairs"){height=1.6;y=desc.level*3+.8;}
-    const geo=new three.BoxGeometry(width,height,depth),mesh=new three.Mesh(geo,ghostMaterial);
+    else if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle"].includes(desc.type)){height=2.4;y=desc.level*3+1.2;}
+    else if(desc.type==="ramp"){height=.8;y=desc.level*3+.4;}
+    else if(desc.type==="steps"||desc.type==="foundationSteps"){height=.9;y=desc.level*3+.45;}
+    let geo;
+    if(["triangle","triangleFloor","triangleRoof","triangleFloorFrame"].includes(desc.type))geo=makeTriangleGeometry();
+    else if(desc.type==="ramp")geo=makeRampGeometry();
+    else geo=new three.BoxGeometry(width,height,depth);
+    const mesh=new three.Mesh(geo,ghostMaterial);
     mesh.position.set(x,y,z);mesh.rotation.y=rotation;ghost.add(mesh);
   }
   function showGhost(desc){
@@ -544,7 +965,7 @@
     if(event.ctrlKey&&event.key.toLowerCase()==="z"){event.preventDefault();event.shiftKey?redo():undo();return}
     if(event.key==="Delete"||event.key==="Backspace"){removeSelected();return}
     if(event.key==="Escape"){selectPiece(null);setTool("select");return}
-    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",y:"triangleFloor",j:"floorFrame",r:"roof",s:"stairs"};
+    const map={v:"select",f:"foundation",t:"triangle",w:"wall",d:"doorway",n:"window",g:"wallFrame",h:"halfWall",l:"lowWall",c:"floor",y:"triangleFloor",j:"floorFrame",r:"roof",u:"triangleRoof",s:"stairs",b:"foundationSteps",a:"ramp",p:"steps",k:"triangleFloorFrame",1:"stairsL",2:"stairsU",3:"stairsSpiral",4:"stairsTriangle"};
     const next=map[event.key.toLowerCase()];if(next)setTool(next);
   }
   mount.querySelectorAll(".bp-tool").forEach(button=>button.addEventListener("click",()=>setTool(button.dataset.tool)));
@@ -557,8 +978,12 @@
   $$("#bpTeam").addEventListener("input",updateSummary);
   $$("#bpUndo").addEventListener("click",undo);$$("#bpRedo").addEventListener("click",redo);$$("#bpDelete").addEventListener("click",removeSelected);
   $$("#bpNew").addEventListener("click",()=>{if(!pieces.length)return;pushHistory();pieces=[];selectedId=null;renderPieces();syncUI();saveLocal();showToast("Boş plan oluşturuldu.");});
-  $$("#bpSample").addEventListener("click",makeStarter);
-  $$("#bpSave").addEventListener("click",()=>saveLocal(false));
+  $("#bpSample").addEventListener("click",makeStarter);
+  $("#bpGenerate").addEventListener("click",generateRandomBase);
+  $("#bpGenPause").addEventListener("click",pauseGenerator);
+  $("#bpGenStop").addEventListener("click",stopGenerator);
+  $("#bpGenAgain").addEventListener("click",generateRandomBase);
+  $("#bpSave").addEventListener("click",()=>saveLocal(false));
   $$("#bpExport").addEventListener("click",exportPlan);
   $$("#bpImport").addEventListener("click",()=>$$('#bpFile').click());
   $$("#bpFile").addEventListener("change",event=>{const file=event.target.files?.[0];if(file)importPlan(file);event.target.value="";});
