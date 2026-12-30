@@ -119,6 +119,15 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     res.json({ token, user:cleanUser(row) });
   } catch(err) { next(err); }
 });
+app.get("/api/bootstrap/status",async(_req,res,next)=>{
+  try{
+    const [admins,claim]=await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS count FROM users WHERE role='admin'"),
+      pool.query("SELECT COUNT(*)::int AS count FROM admin_bootstrap_claims")
+    ]);
+    res.json({enabled:Boolean(process.env.ADMIN_BOOTSTRAP_TOKEN),hasAdmin:admins.rows[0].count>0,claimed:claim.rows[0].count>0});
+  }catch(err){next(err);}
+});
 app.get("/api/me", auth, (req,res)=>res.json({user:req.user}));
 app.post("/api/me/password",auth,authLimiter,async(req,res,next)=>{
   try{
