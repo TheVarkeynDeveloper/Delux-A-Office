@@ -98,6 +98,8 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     const username = String(req.body?.username || "").trim();
     const email = String(req.body?.email || "").trim();
     const password = String(req.body?.password || "");
+    const termsAccepted = req.body?.termsAccepted === true;
+    if (!termsAccepted) return res.status(400).json({ error:"Kayıt olmak için kullanım koşullarını kabul etmelisiniz." });
     if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) return res.status(400).json({ error:"Kullanıcı adı 3-32 karakter olmalı; harf, rakam ve alt çizgi kullanın." });
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error:"Geçerli bir e-posta adresi girin." });
     if (password.length < 10 || password.length > 128) return res.status(400).json({ error:"Şifre 10-128 karakter arasında olmalı." });
