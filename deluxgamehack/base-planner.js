@@ -195,7 +195,7 @@
   function resourceCosts(piece,includeTwig=true){
     const base=COSTS[costKey(piece.type)]||COSTS.full;
     const result={wood:0,stone:0,metal:0,hqm:0};
-    if(includeTwig)result.wood+=base.twig;
+    if(includeTwig||piece.grade==="twig")result.wood+=base.twig;
     if(piece.grade!=="twig")result[GRADE_INFO[piece.grade].resource]+=base[piece.grade];
     return result;
   }
@@ -313,7 +313,7 @@
     host.innerHTML="";
     const icon=document.createElement("div");icon.className="bp-inspector-icon";icon.textContent=meta.icon;
     const title=document.createElement("h4");title.textContent=meta.name;
-    const detail=document.createElement("small");detail.textContent=grade.name+" · "+(piece.level+1)+". kat";
+    const detail=document.createElement("small");detail.textContent=grade.name+" · "+grade.health.toLocaleString("tr-TR")+" HP · "+(piece.level+1)+". kat";
     const costLine=document.createElement("div");costLine.className="bp-cost-list";
     Object.entries(cost).filter(([,v])=>v>0).forEach(([key,value])=>{const row=document.createElement("div");row.className="bp-cost-row";const left=document.createElement("span");left.textContent=RESOURCE_NAMES[key];const right=document.createElement("b");right.textContent=moneyInt(value);row.append(left,right);costLine.append(row)});
     const actions=document.createElement("div");actions.className="bp-inspector-actions";
