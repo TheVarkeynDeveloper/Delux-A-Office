@@ -176,12 +176,16 @@ async function initializeDatabase() {
       subtotal INTEGER NOT NULL CHECK (subtotal >= 0),
       discount INTEGER NOT NULL CHECK (discount >= 0),
       total INTEGER NOT NULL CHECK (total >= 0),
+      game_server TEXT NOT NULL DEFAULT '',
+      player_name TEXT NOT NULL DEFAULT '',
       customer_note TEXT NOT NULL DEFAULT '',
       admin_note TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewing','approved','declined','fulfilled')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE store_orders ADD COLUMN IF NOT EXISTS game_server TEXT NOT NULL DEFAULT '';
+    ALTER TABLE store_orders ADD COLUMN IF NOT EXISTS player_name TEXT NOT NULL DEFAULT '';
     CREATE INDEX IF NOT EXISTS store_orders_user_idx ON store_orders(user_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS store_orders_status_idx ON store_orders(status,created_at DESC);
   `);
@@ -543,20 +547,19 @@ app.get("/api/admin/tickets",auth,founderOnly,async(req,res,next)=>{
 });
 
 const STORE_PRODUCTS = [
-  {id:"neon-texture-kit",title:"Neon Texture Kit",category:"Oyun Tasarımı",icon:"🧩",description:"Özgün neon arayüz ve doku tasarımları için başlangıç paketi.",listPrice:99,salePrice:59,tag:"%40 İNDİRİM"},
-  {id:"crosshair-studio-pack",title:"Crosshair Studio Seti",category:"Tasarım",icon:"🎯",description:"Crosshair Studio için özgün nişangâh preset koleksiyonu.",listPrice:49,salePrice:29,tag:"%41 İNDİRİM"},
-  {id:"game-guide-bundle",title:"Oyun Rehberi Paketi",category:"Rehber",icon:"📘",description:"Kaynak yönetimi, performans ve başlangıç için özgün rehber içerikleri.",listPrice:69,salePrice:39,tag:"%43 İNDİRİM"},
-  {id:"neon-ui-theme",title:"Neon UI Tema Paketi",category:"Arayüz",icon:"🌌",description:"Kişisel projelerde kullanılabilecek özgün koyu neon arayüz bileşenleri.",listPrice:79,salePrice:49,tag:"%38 İNDİRİM"},
-  {id:"creator-brand-kit",title:"Creator Brand Kit",category:"Tasarım",icon:"🎨",description:"Özgün logo, banner ve sosyal medya tasarım şablonları.",listPrice:89,salePrice:59,tag:"%34 İNDİRİM"},
-  {id:"security-checklist",title:"Güvenlik Kontrol Seti",category:"Eğitim",icon:"🛡️",description:"Kendi hesapların ve izinli projelerin için savunma odaklı kontrol listeleri.",listPrice:39,salePrice:19,tag:"%51 İNDİRİM"}
+  {id:"wood",title:"Odun",category:"Rust Kaynağı",icon:"🪵",description:"Sunucunda ekibimiz tarafından toplanıp oyun içi envanterine teslim edilir.",listPricePer10k:25,salePricePer10k:19,tag:"%24 İNDİRİM"},
+  {id:"stone",title:"Taş",category:"Rust Kaynağı",icon:"🪨",description:"İstediğin miktar sunucunda toplanır ve oyun içi teslim edilir.",listPricePer10k:30,salePricePer10k:24,tag:"%20 İNDİRİM"},
+  {id:"metal-ore",title:"Metal Cevheri",category:"Rust Kaynağı",icon:"⛏️",description:"Metal cevheri miktarını seç; ekibimiz sunucunda toplayıp teslim etsin.",listPricePer10k:45,salePricePer10k:35,tag:"%22 İNDİRİM"},
+  {id:"sulfur-ore",title:"Kükürt Cevheri",category:"Rust Kaynağı",icon:"🟡",description:"Kükürt cevheri, seçtiğin miktarda oyun içi teslimat için hazırlanır.",listPricePer10k:60,salePricePer10k:49,tag:"%18 İNDİRİM"}
 ];
 const storeStatusSet = new Set(["pending","reviewing","approved","declined","fulfilled"]);
 function cleanStoreOrder(row) {
   return {
     id:Number(row.id), items:Array.isArray(row.items)?row.items:[],
     subtotal:Number(row.subtotal)||0, discount:Number(row.discount)||0, total:Number(row.total)||0,
-    status:row.status, customerNote:decryptField(row.customer_note||""),
-    adminNote:decryptField(row.admin_note||""), createdAt:row.created_at, updatedAt:row.updated_at,
+    status:row.status, gameServer:decryptField(row.game_server||""), playerName:decryptField(row.player_name||""),
+    customerNote:decryptField(row.customer_note||""), adminNote:decryptField(row.admin_note||""),
+    createdAt:row.created_at, updatedAt:row.updated_at,
     ...(row.username?{username:decryptField(row.username)}:{})
   };
 }
@@ -564,28 +567,36 @@ app.get("/api/store/products",(_req,res)=>res.json({products:STORE_PRODUCTS,curr
 app.post("/api/store/orders",auth,writeLimiter,async(req,res,next)=>{
   try {
     const raw=Array.isArray(req.body?.items)?req.body.items:[];
+    const gameServer=String(req.body?.gameServer||"").trim();
+    const playerName=String(req.body?.playerName||"").trim();
     const note=String(req.body?.note||"").trim();
-    if(!raw.length||raw.length>12||note.length>500)return res.status(400).json({error:"Sepet içeriğini veya notunu kontrol edin."});
-    const quantities=new Map();
+    if(!raw.length||raw.length>4||gameServer.length<3||gameServer.length>150||playerName.length<2||playerName.length>32||note.length>500||/[\u0000-\u001f]/.test(gameServer+playerName+note)) {
+      return res.status(400).json({error:"Sunucu adresini, oyun içi kullanıcı adını ve sepetini kontrol et."});
+    }
+    const amounts=new Map();
     for(const item of raw){
       const id=String(item?.id||"");
-      const quantity=Number(item?.quantity);
-      if(!STORE_PRODUCTS.some(product=>product.id===id)||!Number.isInteger(quantity)||quantity<1||quantity>5)return res.status(400).json({error:"Ürün veya adet bilgisi geçersiz. Ürün başına en fazla 5 adet seçilebilir."});
-      quantities.set(id,(quantities.get(id)||0)+quantity);
-      if(quantities.get(id)>5)return res.status(400).json({error:"Bir üründen en fazla 5 adet talep edilebilir."});
+      const amount=Number(item?.amount);
+      if(!STORE_PRODUCTS.some(product=>product.id===id)||!Number.isInteger(amount)||amount<10000||amount>100000||amount%10000!==0) {
+        return res.status(400).json({error:"Her kaynak için 10.000 ile 100.000 arasında, 10.000'lik adımlarla miktar seç."});
+      }
+      const combinedAmount=(amounts.get(id)||0)+amount;
+      if(combinedAmount>100000)return res.status(400).json({error:"Bir kaynak türü için üst sınır 100.000."});
+      amounts.set(id,combinedAmount);
     }
-    const items=[...quantities.entries()].map(([id,quantity])=>{
+    const items=[...amounts.entries()].map(([id,amount])=>{
       const product=STORE_PRODUCTS.find(item=>item.id===id);
-      return {id:product.id,title:product.title,category:product.category,quantity,listPrice:product.listPrice,unitPrice:product.salePrice};
+      const units=amount/10000;
+      return {id:product.id,title:product.title,category:product.category,amount,listPrice:product.listPricePer10k*units,unitPrice:product.salePricePer10k*units};
     });
-    const subtotal=items.reduce((sum,item)=>sum+item.listPrice*item.quantity,0);
-    const total=items.reduce((sum,item)=>sum+item.unitPrice*item.quantity,0);
+    const subtotal=items.reduce((sum,item)=>sum+item.listPrice,0);
+    const total=items.reduce((sum,item)=>sum+item.unitPrice,0);
     const discount=subtotal-total;
     const result=await pool.query(
-      "INSERT INTO store_orders(user_id,items,subtotal,discount,total,customer_note) VALUES($1,$2::jsonb,$3,$4,$5,$6) RETURNING *",
-      [req.user.id,JSON.stringify(items),subtotal,discount,total,encryptField(note)]
+      "INSERT INTO store_orders(user_id,items,subtotal,discount,total,game_server,player_name,customer_note) VALUES($1,$2::jsonb,$3,$4,$5,$6,$7,$8) RETURNING *",
+      [req.user.id,JSON.stringify(items),subtotal,discount,total,encryptField(gameServer),encryptField(playerName),encryptField(note)]
     );
-    res.status(201).json({order:cleanStoreOrder(result.rows[0]),message:"Satın alma talebin yönetici kuyruğuna iletildi. Bu aşamada ödeme alınmadı."});
+    res.status(201).json({order:cleanStoreOrder(result.rows[0]),message:"Kaynak talebin yönetici ekibine iletildi. Ekip sunucu bilgilerini kontrol edip teslimat için seninle iletişime geçecek."});
   } catch(err){next(err);}
 });
 app.get("/api/me/store-orders",auth,async(req,res,next)=>{
