@@ -363,7 +363,7 @@ app.get("/api/admin/overview",auth,founderOnly,async(req,res,next)=>{
       pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE created_at>=NOW()-INTERVAL '7 days')::int AS last_7_days FROM download_events"),
       pool.query("SELECT COUNT(*) FILTER(WHERE expires_at>NOW())::int AS active FROM user_sessions"),
       pool.query("SELECT id,username,email,role,membership_tier,created_at FROM users ORDER BY created_at DESC,id DESC LIMIT 8"),
-      pool.query("SELECT to_char(day,'YYYY-MM-DD') AS day,COUNT(u.id)::int AS total FROM generate_series(date_trunc('day',NOW())-INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') day LEFT JOIN users u ON u.created_at>=day AND u.created_at<day+INTERVAL '1 day' GROUP BY day ORDER BY day")
+      pool.query("SELECT to_char(day,'YYYY-MM-DD') AS day,COUNT(u.id)::int AS total FROM generate_series(date_trunc('day',NOW())-INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') AS gs(day) LEFT JOIN users u ON u.created_at>=day AND u.created_at<day+INTERVAL '1 day' GROUP BY day ORDER BY day")
     ]);
     res.json({accounts:accounts.rows[0],games:games.rows[0],tickets:tickets.rows[0],downloads:downloads.rows[0],activeSessions:sessions.rows[0].active,recentUsers:recentUsers.rows.map(row=>({...row,username:decryptField(row.username),email:decryptField(row.email)})),registrationTrend:registrationTrend.rows});
   }catch(err){next(err);}
