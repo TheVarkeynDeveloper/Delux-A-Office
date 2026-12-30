@@ -495,9 +495,11 @@ body.dgh-dashboard-active .dgh-dashboard.show{display:block!important;max-width:
 @media(max-width:680px){.dgh-user-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dgh-user-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dgh-user-detail-top{align-items:flex-start;flex-direction:column}.dgh-user-toolbar .btn{width:100%}.dgh-user-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.dgh-user-pager{justify-content:space-between}body.dgh-dashboard-active .hero.dgh-auth-hero{padding:0 10px}.dgh-control{grid-template-columns:1fr;min-height:0}.dgh-control-sidebar{padding:12px;border-right:0;border-bottom:1px solid #ffffff17}.dgh-control-brand{padding-bottom:12px}.dgh-nav-label{margin-top:12px}.dgh-side-nav{display:flex;overflow-x:auto;padding-bottom:3px}.dgh-side-nav button{flex:0 0 auto;width:auto;min-height:38px;padding:0 10px;font-size:9px}.dgh-side-nav button span{display:none}.dgh-control-sidebar .dgh-logout{margin-top:12px}.dgh-workspace{padding:18px 12px 22px}.dgh-workspace-head{align-items:flex-start}.dgh-workspace-head h2{font-size:25px}.dgh-account-badges{justify-content:flex-end}.dgh-role-chip,.dgh-membership-chip{max-width:125px;padding:7px 8px;font-size:7px}.dgh-dashboard-stats{grid-template-columns:1fr}.dgh-bootstrap-card{align-items:stretch;flex-direction:column}.dgh-publish-form .admin-grid{grid-template-columns:1fr}.dgh-list-surface .admin-game-row{align-items:flex-start;flex-direction:column}.dgh-list-surface .admin-game-row .field,.dgh-list-surface .admin-game-row button{width:100%}}
 </style>
 <link rel="stylesheet" href="/store.css">
+<link rel="stylesheet" href="/base-planner.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body><div class="shell">
-<header class="top"><a class="brand" href="#home">♛ DELUX <i>GAME</i> <em>HACK</em></a><nav class="nav"><a class="active" href="#home">⌂ Ana Sayfa</a><a href="#games">🎮 Oyunlar</a><a href="#store">✦ Kaynaklar</a><a href="#features">⬟ Özellikler</a><a href="#security">🛡 Güvenlik</a><a href="#about">ⓘ Hakkında</a><a href="#support">☏ Destek</a><a class="nav-signup" href="#register">✦ Kayıt Ol</a></nav><div class="online" id="systemStatus">● Bağlantı kontrol ediliyor<br><small>API durumu sorgulanıyor</small></div></header>
+<header class="top"><a class="brand" href="#home">♛ DELUX <i>GAME</i> <em>HACK</em></a><nav class="nav"><a class="active" href="#home">⌂ Ana Sayfa</a><a href="#games">🎮 Oyunlar</a><a href="#store">✦ Kaynaklar</a><a href="#base-planner">🧱 3D Yapı Sistemi</a><a href="#features">⬟ Özellikler</a><a href="#security">🛡 Güvenlik</a><a href="#about">ⓘ Hakkında</a><a href="#support">☏ Destek</a><a class="nav-signup" href="#register">✦ Kayıt Ol</a></nav><div class="online" id="systemStatus">● Bağlantı kontrol ediliyor<br><small>API durumu sorgulanıyor</small></div></header>
 <main>
 <section class="hero dgh-auth-hero" id="home">
   <div class="dgh-auth-grid">
@@ -660,6 +662,18 @@ body.dgh-dashboard-active .dgh-dashboard.show{display:block!important;max-width:
 <article class="game"><div class="symbol">🏰</div><h3>Kingdom Rush</h3><div class="chips"><span class="chip">Mobil / PC</span><span class="chip">Strateji</span><span class="chip">Rehber</span></div><p>Kule savunma stratejileri, bölüm rehberleri ve geliştirici onaylı modlar.</p><button class="btn ghost" data-game="kingdom">Detayları Gör</button></article>
 <article class="game"><div class="symbol">🎮</div><h3>Yakında Eklenecek</h3><div class="chips"><span class="chip">Mobil</span><span class="chip">PC</span><span class="chip">Yeni oyunlar</span></div><p>Yeni oyunlar ve doğrulanmış içerikler yayınlandıkça burada listelenecek.</p><button class="btn ghost" data-game="soon">Duyuruları Gör</button></article>
 </div><div class="legal">İçerik politikası: Bu platform yalnızca yayınlama izni bulunan modları, oyun geliştiricilerinin onayladığı eklentileri, tek oyunculu yardımcı araçları ve eğitim amaçlı rehberleri barındırır. Anti-cheat atlatma, hesap ele geçirme, zararlı yazılım veya çevrimiçi oyunculara haksız avantaj sağlayan içerikler yayınlanmaz.</div></section>
+
+<section class="section wrap bp-section" id="base-planner">
+  <div class="bp-heading">
+    <div>
+      <div class="bp-kicker">DELUX / RUST BUILD LAB</div>
+      <h2>3D <span>YAPI SİSTEMİ</span></h2>
+      <p>Rust üssünü üç boyutlu tasarla. Temel, duvar, kapı, pencere, kat ve çatı parçalarını ızgaraya oturt; malzeme maliyetini ve günlük bakım tahminini anında gör.</p>
+    </div>
+    <div class="bp-heading-badge">3D BASE ARCHITECT · BETA</div>
+  </div>
+  <div id="basePlannerMount"><div class="bp-start-state"><b>3D yapı editörü yükleniyor</b>İnteraktif sahne hazırlanıyor…</div></div>
+</section>
 <section class="section wrap" id="features"><div class="eyebrow">Platform özellikleri</div><h2>Oyun deneyimin için tek merkez</h2><div class="feature-grid"><div class="feature">⚡ <b>Şeffaf içerik kayıtları</b><span>Yayın öncesi kaynak, izin notu ve uygun içeriklerde SHA-256 bilgisi.</span></div><div class="feature">📱 <b>Mobil ve PC desteği</b><span>Telefon, tablet ve masaüstünde uyumlu arayüz.</span></div><div class="feature">🧭 <b>Kurulum rehberleri</b><span>Her içerik için anlaşılır kurulum ve uyumluluk notları.</span></div></div></section>
 <section class="section wrap" id="security"><div class="eyebrow">Güvenlik</div><h2>Güvenli kullanım ilkeleri</h2><div class="feature-grid"><div class="feature"><b>Hesap güvenliği</b><span>Parolalar sunucuda bcrypt ile hashlenir; oturumlar sunucu tarafında doğrulanır.</span></div><div class="feature"><b>Dosya şeffaflığı</b><span>İçeriklerde sürüm, kaynak ve bilinen riskler açıkça belirtilmelidir.</span></div><div class="feature"><b>Topluluk güvenliği</b><span>Şüpheli dosyalar ve kötüye kullanım bildirimleri incelenir.</span></div></div></section>
 <section class="section wrap" id="about"><div class="eyebrow">Hakkında</div><h2>DELUX GAME HACK</h2><p class="muted">Oyuncuların güvenilir rehberlere ve izinli oyun araçlarına ulaşabilmesi için tasarlanmış bağımsız topluluk platformu.</p></section>
@@ -968,4 +982,5 @@ loadGames();
 document.querySelectorAll("[data-game]").forEach(button=>button.addEventListener("click",()=>{const game=button.dataset.game;inform(game==="oxide"?"OXIDE: içerik listesi henüz yönetim panelinden yayınlanmadı.":game==="kingdom"?"Kingdom Rush: içerik listesi henüz yönetim panelinden yayınlanmadı.":"Yeni oyun duyuruları hazırlanıyor.");document.getElementById("account").scrollIntoView({behavior:"smooth"})}));
 </script>
 <script src="/store.js"></script>
+<script src="/base-planner.js"></script>
 </body></html>
