@@ -55,10 +55,25 @@ async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS games_status_updated_idx ON games(status,updated_at DESC);
+    CREATE TABLE IF NOT EXISTS game_guide_sections (
+      id BIGSERIAL PRIMARY KEY, game_slug TEXT NOT NULL REFERENCES games(slug) ON DELETE CASCADE,
+      title TEXT NOT NULL, body TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE(game_slug,sort_order)
+    );
     INSERT INTO games(slug,title,description,platform,category,icon,status,version,permission_note) VALUES
     ('oxide-survival-island','OXIDE: Survival Island','Özgün başlangıç rehberi: hayatta kalma temelleri, kaynak yönetimi, ekipman planlaması ve performans ayarları. İndirilebilir mod dosyası içermez.','Mobil','Hayatta kalma','☣️','published','Rehber 1.0','Özgün bilgilendirici rehber; üçüncü taraf oyun dosyası dağıtımı veya oyun içi müdahale içermez.'),
     ('kingdom-rush','Kingdom Rush','Özgün strateji rehberi: kule yerleşimi, dalga planlaması, kahraman seçimi ve bölüm taktikleri. İndirilebilir mod dosyası içermez.','Mobil / PC','Strateji','🏰','published','Rehber 1.0','Özgün bilgilendirici rehber; üçüncü taraf oyun dosyası dağıtımı veya oyun içi müdahale içermez.')
     ON CONFLICT(slug) DO NOTHING;
+    INSERT INTO game_guide_sections(game_slug,title,body,sort_order) VALUES
+    ('oxide-survival-island','İlk oturum planı','Haritayı acele etmeden tanı. Güvenli ve kolay erişilen bölgeleri not al; ilk hedefini temel barınma ve düzenli kaynak toplama olarak belirle. Her oturum için küçük bir hedef seçmek ilerlemeyi takip etmeyi kolaylaştırır.',1),
+    ('oxide-survival-island','Kaynak ve envanter düzeni','Envanterini sık kullandığın temel ihtiyaçlara göre düzenle. Gereksiz eşyaları taşımak yerine ihtiyaç listesi oluştur; kaynakları tek seferde tüketmek yerine sonraki oturumlar için paylaştır. Üretim tariflerini oyun içi resmi rehberden kontrol et.',2),
+    ('oxide-survival-island','Performans ve kontrol ayarları','Cihazına uygun grafik kalitesini seç; kare hızı, dokunmatik hassasiyet ve ses ayarlarını tek tek değiştirerek etkilerini gözlemle. Kontrolleri değiştirdikten sonra güvenli bir alanda alışma süresi ayır.',3),
+    ('oxide-survival-island','Hesap ve topluluk güvenliği','Hesap bilgilerini başka oyuncularla paylaşma. Yalnızca oyunun resmi kanallarından edinilen güncellemeleri kullan; kaynağı ve dosya bütünlüğü doğrulanamayan üçüncü taraf paketleri yükleme.',4),
+    ('kingdom-rush','Harita ve dalga okuma','Bir bölüme başlamadan önce düşman yollarını ve kavşakları incele. Birden fazla yolun birleştiği noktalar, farklı kule rollerini birlikte kullanmak için elverişli yerler sunar. Her dalganın ardından düzenini yeniden değerlendir.',1),
+    ('kingdom-rush','Kule rollerini dengeleme','Tek bir kule türüne bağlı kalma. Alan etkisi, tek hedefe odaklanma, yavaşlatma ve yol üzerinde geciktirme gibi farklı oyun içi rolleri haritanın ihtiyacına göre dengele. Dar geçitlerde kapsama alanlarını üst üste bindirmek verimliliği artırabilir.',2),
+    ('kingdom-rush','Kahraman ve yükseltme planı','Kahramanını haritadaki boşlukları kapatacak şekilde konumlandır. Yükseltme puanlarını en sık kullandığın stratejiye göre dağıt; her yükseltmenin maliyetini ve sonraki dalgalara etkisini karşılaştır.',3),
+    ('kingdom-rush','Bölüm tekrarından öğrenme','Zorlandığın dalgayı not et ve bir sonraki denemede yalnızca bir değişkeni değiştir. Böylece kule yerleşimi, yükseltme sırası ve kaynak kullanımı arasındaki farkı daha net görebilirsin.',4)
+    ON CONFLICT(game_slug,sort_order) DO NOTHING;
     CREATE TABLE IF NOT EXISTS download_events (
       id BIGSERIAL PRIMARY KEY, game_slug TEXT NOT NULL, user_id TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -144,7 +159,8 @@ app.get("/api/games/:slug", async (req,res,next)=>{
   try{
     const result=await pool.query("SELECT * FROM games WHERE slug=$1 AND status='published'",[req.params.slug]);
     if(!result.rowCount)return res.status(404).json({error:"Oyun bulunamadı."});
-    res.json({game:cleanGame(result.rows[0])});
+    const guide=await pool.query("SELECT title,body,sort_order FROM game_guide_sections WHERE game_slug=$1 ORDER BY sort_order",[req.params.slug]);
+    res.json({game:cleanGame(result.rows[0]),sections:guide.rows});
   }catch(err){next(err);}
 });
 app.post("/api/games/:slug/download",auth,writeLimiter,async(req,res,next)=>{
