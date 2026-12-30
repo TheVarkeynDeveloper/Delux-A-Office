@@ -78,3 +78,10 @@
 .store-pending-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:auto;border-radius:12px;background:#ff315e;color:#fff;font-size:9px}
 @media(max-width:900px){.store-layout{grid-template-columns:1fr}.store-cart{position:static}.store-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.store-shell{padding-top:40px}.store-heading{padding:20px;align-items:flex-start}.store-heading-mark{width:65px;height:65px;border-radius:18px;font-size:22px}.store-heading-mark small{font-size:7px}.store-products{grid-template-columns:1fr}.store-admin-controls{grid-template-columns:1fr}.store-product p{min-height:0}}
+
+/* Rust resource delivery form */
+.store-delivery-fields{display:grid;gap:3px}
+.store-cart .store-note-label{display:block;margin:12px 0 6px;color:#c6b9cb;font-size:10px}
+.store-cart input,.store-cart select{width:100%;min-height:40px;padding:10px;border:1px solid #48334d;border-radius:8px;background:#08060d;color:#fff;font:11px Inter,sans-serif}
+.store-cart input{resize:none}
+.store-cart select option{background:#100b16;color:#fff}
