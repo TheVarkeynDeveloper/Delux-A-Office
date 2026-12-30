@@ -10,26 +10,65 @@ const app = express();
 const { Pool } = pg;
 const required = ["DATABASE_URL", "FRONTEND_ORIGIN"];
 for (const key of required) if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 5, idleTimeoutMillis: 30000 });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 8, idleTimeoutMillis: 30000 });
 const origin = process.env.FRONTEND_ORIGIN.replace(/\/$/, "");
 app.disable("x-powered-by");
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin, methods: ["GET","POST"], allowedHeaders: ["Content-Type","Authorization"] }));
-app.use(express.json({ limit: "12kb" }));
+app.use(cors({ origin, methods: ["GET","POST","PATCH"], allowedHeaders: ["Content-Type","Authorization"] }));
+app.use(express.json({ limit: "24kb" }));
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin." } });
+const writeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla istek gönderdiniz. Daha sonra tekrar deneyin." } });
 const hashToken = token => crypto.createHash("sha256").update(token).digest("hex");
 const makeToken = () => crypto.randomBytes(32).toString("base64url");
-const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, createdAt: row.created_at });
+const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, role: row.role || "user", createdAt: row.created_at });
+const cleanGame = row => ({ id: row.id, slug: row.slug, title: row.title, description: row.description, platform: row.platform, category: row.category, icon: row.icon, status: row.status, version: row.version, sourceUrl: row.source_url, checksum: row.checksum, permissionNote: row.permission_note, createdAt: row.created_at, updatedAt: row.updated_at });
 async function auth(req, res, next) {
   try {
     const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token || token.length > 200) return res.status(401).json({ error: "Oturum bulunamadı." });
-    const result = await pool.query("SELECT u.id,u.username,u.email,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()", [hashToken(token)]);
+    const result = await pool.query("SELECT u.id,u.username,u.email,u.role,u.created_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()", [hashToken(token)]);
     if (!result.rowCount) return res.status(401).json({ error: "Oturum süresi dolmuş. Tekrar giriş yapın." });
     req.user = cleanUser(result.rows[0]); req.tokenHash = hashToken(token); next();
   } catch (err) { next(err); }
 }
-app.get("/health", async (_req,res) => { await pool.query("SELECT 1"); res.json({ ok:true, service:"deluxgamehack-api" }); });
+function admin(req,res,next) {
+  if (req.user?.role !== "admin") return res.status(403).json({ error:"Bu işlem için yönetici yetkisi gerekiyor." });
+  next();
+}
+const slugify = value => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
+const allowedPlatforms = new Set(["Mobil","PC","Mobil / PC"]);
+const allowedStatuses = new Set(["draft","published","archived"]);
+async function initializeDatabase() {
+  await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user';
+    CREATE TABLE IF NOT EXISTS games (
+      id BIGSERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT 'Mobil / PC',
+      category TEXT NOT NULL DEFAULT 'Genel', icon TEXT NOT NULL DEFAULT '🎮',
+      status TEXT NOT NULL DEFAULT 'draft', version TEXT NOT NULL DEFAULT '1.0',
+      source_url TEXT NOT NULL DEFAULT '', checksum TEXT NOT NULL DEFAULT '',
+      permission_note TEXT NOT NULL DEFAULT '', created_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS games_status_updated_idx ON games(status,updated_at DESC);
+    CREATE TABLE IF NOT EXISTS download_events (
+      id BIGSERIAL PRIMARY KEY, game_slug TEXT NOT NULL, user_id TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS download_events_user_idx ON download_events(user_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS support_tickets (
+      id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL, subject TEXT NOT NULL,
+      message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+      admin_reply TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS support_tickets_user_idx ON support_tickets(user_id,created_at DESC);
+  `);
+}
+app.get("/health", async (_req,res) => {
+  await pool.query("SELECT 1");
+  res.json({ ok:true, service:"deluxgamehack-api", database:"connected" });
+});
 app.post("/api/register", authLimiter, async (req,res,next) => {
   try {
     const username = String(req.body?.username || "").trim();
@@ -39,7 +78,7 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error:"Geçerli bir e-posta adresi girin." });
     if (password.length < 10 || password.length > 128) return res.status(400).json({ error:"Şifre 10-128 karakter arasında olmalı." });
     const passwordHash = await bcrypt.hash(password, 12);
-    const result = await pool.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,username,email,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash]);
+    const result = await pool.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id,username,email,role,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash]);
     const token = makeToken();
     await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     res.status(201).json({ token, user:cleanUser(result.rows[0]) });
@@ -50,7 +89,7 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
     const identity = String(req.body?.identity || "").trim().toLowerCase();
     const password = String(req.body?.password || "");
     if (!identity || !password || identity.length > 254 || password.length > 128) return res.status(400).json({ error:"Kullanıcı adı/e-posta ve şifre gerekli." });
-    const result = await pool.query("SELECT id,username,email,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [identity]);
+    const result = await pool.query("SELECT id,username,email,role,password_hash,created_at FROM users WHERE username_norm=$1 OR email_norm=$1 LIMIT 1", [identity]);
     if (!result.rowCount || !(await bcrypt.compare(password,result.rows[0].password_hash))) return res.status(401).json({ error:"Giriş bilgileri hatalı." });
     const row=result.rows[0], token=makeToken();
     await pool.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [row.id,hashToken(token)]);
@@ -59,6 +98,89 @@ app.post("/api/login", authLimiter, async (req,res,next) => {
 });
 app.get("/api/me", auth, (req,res)=>res.json({user:req.user}));
 app.post("/api/logout", auth, async (req,res,next)=>{try{await pool.query("DELETE FROM user_sessions WHERE token_hash=$1",[req.tokenHash]);res.json({ok:true});}catch(err){next(err);}});
-app.use((err,_req,res,_next)=>{ console.error("API error:",err.message); res.status(500).json({error:"Sunucuda bir hata oluştu. Lütfen daha sonra tekrar deneyin."}); });
+app.get("/api/games", async (req,res,next)=>{
+  try {
+    const search=String(req.query.q||"").trim().slice(0,80), platform=String(req.query.platform||"").trim();
+    const values=[],where=["status='published'"];
+    if(search){values.push("%"+search+"%");where.push("(title ILIKE $"+values.length+" OR description ILIKE $"+values.length+" OR category ILIKE $"+values.length+")");}
+    if(allowedPlatforms.has(platform)){values.push(platform);where.push("platform=$"+values.length);}
+    const result=await pool.query("SELECT * FROM games WHERE "+where.join(" AND ")+" ORDER BY updated_at DESC LIMIT 100",values);
+    res.json({games:result.rows.map(cleanGame)});
+  }catch(err){next(err);}
+});
+app.get("/api/games/:slug", async (req,res,next)=>{
+  try{
+    const result=await pool.query("SELECT * FROM games WHERE slug=$1 AND status='published'",[req.params.slug]);
+    if(!result.rowCount)return res.status(404).json({error:"Oyun bulunamadı."});
+    res.json({game:cleanGame(result.rows[0])});
+  }catch(err){next(err);}
+});
+app.post("/api/games/:slug/download",auth,writeLimiter,async(req,res,next)=>{
+  try{
+    const result=await pool.query("SELECT slug,source_url,status FROM games WHERE slug=$1",[req.params.slug]);
+    if(!result.rowCount||result.rows[0].status!=="published")return res.status(404).json({error:"İçerik bulunamadı."});
+    if(!result.rows[0].source_url)return res.status(409).json({error:"Bu oyun için henüz doğrulanmış bir indirme bağlantısı eklenmedi."});
+    await pool.query("INSERT INTO download_events(game_slug,user_id) VALUES($1,$2)",[req.params.slug,String(req.user.id)]);
+    res.json({url:result.rows[0].source_url});
+  }catch(err){next(err);}
+});
+app.get("/api/me/downloads",auth,async(req,res,next)=>{
+  try{
+    const result=await pool.query("SELECT d.game_slug,d.created_at,g.title FROM download_events d LEFT JOIN games g ON g.slug=d.game_slug WHERE d.user_id=$1 ORDER BY d.created_at DESC LIMIT 100",[String(req.user.id)]);
+    res.json({downloads:result.rows});
+  }catch(err){next(err);}
+});
+app.post("/api/support",auth,writeLimiter,async(req,res,next)=>{
+  try{
+    const subject=String(req.body?.subject||"").trim(),message=String(req.body?.message||"").trim();
+    if(subject.length<4||subject.length>120||message.length<10||message.length>4000)return res.status(400).json({error:"Konu 4-120, mesaj 10-4000 karakter olmalı."});
+    const result=await pool.query("INSERT INTO support_tickets(user_id,subject,message) VALUES($1,$2,$3) RETURNING id,subject,message,status,created_at",[String(req.user.id),subject,message]);
+    res.status(201).json({ticket:result.rows[0]});
+  }catch(err){next(err);}
+});
+app.get("/api/me/tickets",auth,async(req,res,next)=>{
+  try{const result=await pool.query("SELECT id,subject,message,status,admin_reply,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[String(req.user.id)]);res.json({tickets:result.rows});}
+  catch(err){next(err);}
+});
+app.get("/api/admin/overview",auth,admin,async(req,res,next)=>{
+  try{
+    const [users,games,tickets,downloads]=await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS count FROM users"),
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status='published')::int AS published FROM games"),
+      pool.query("SELECT COUNT(*) FILTER(WHERE status='open')::int AS open FROM support_tickets"),
+      pool.query("SELECT COUNT(*)::int AS count FROM download_events")
+    ]);
+    res.json({users:users.rows[0].count,games:games.rows[0],openTickets:tickets.rows[0].open,downloads:downloads.rows[0].count});
+  }catch(err){next(err);}
+});
+app.get("/api/admin/games",auth,admin,async(req,res,next)=>{
+  try{const result=await pool.query("SELECT * FROM games ORDER BY updated_at DESC LIMIT 200");res.json({games:result.rows.map(cleanGame)});}
+  catch(err){next(err);}
+});
+app.post("/api/admin/games",auth,admin,writeLimiter,async(req,res,next)=>{
+  try{
+    const title=String(req.body?.title||"").trim(),description=String(req.body?.description||"").trim(),platform=String(req.body?.platform||"Mobil / PC"),category=String(req.body?.category||"Genel").trim(),icon=String(req.body?.icon||"🎮").slice(0,12),version=String(req.body?.version||"1.0").slice(0,30),sourceUrl=String(req.body?.sourceUrl||"").trim(),checksum=String(req.body?.checksum||"").trim(),permissionNote=String(req.body?.permissionNote||"").trim(),status=String(req.body?.status||"draft");
+    if(title.length<2||title.length>100||description.length>4000||category.length>60||!allowedPlatforms.has(platform)||!allowedStatuses.has(status))return res.status(400).json({error:"Oyun bilgilerini kontrol edin."});
+    if(sourceUrl){let u;try{u=new URL(sourceUrl)}catch{return res.status(400).json({error:"İndirme adresi geçersiz."})}if(u.protocol!=="https:")return res.status(400).json({error:"İndirme adresi HTTPS olmalı."});}
+    if(status==="published"&&permissionNote.length<12)return res.status(400).json({error:"Yayın için izin/lisans açıklaması zorunludur."});
+    const slug=slugify(req.body?.slug||title);if(!slug)return res.status(400).json({error:"Geçerli bir URL adı gerekli."});
+    const result=await pool.query("INSERT INTO games(slug,title,description,platform,category,icon,status,version,source_url,checksum,permission_note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(slug) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,platform=EXCLUDED.platform,category=EXCLUDED.category,icon=EXCLUDED.icon,status=EXCLUDED.status,version=EXCLUDED.version,source_url=EXCLUDED.source_url,checksum=EXCLUDED.checksum,permission_note=EXCLUDED.permission_note,updated_at=NOW() RETURNING *",[slug,title,description,platform,category,icon,status,version,sourceUrl,checksum,permissionNote,String(req.user.id)]);
+    res.status(201).json({game:cleanGame(result.rows[0])});
+  }catch(err){if(err.code==="23505")return res.status(409).json({error:"Bu oyun URL adı zaten kullanılıyor."});next(err);}
+});
+app.patch("/api/admin/tickets/:id",auth,admin,async(req,res,next)=>{
+  try{
+    const status=String(req.body?.status||"open"),reply=String(req.body?.reply||"").trim();
+    if(!["open","in_progress","resolved"].includes(status)||reply.length>4000)return res.status(400).json({error:"Talep durumu veya yanıt geçersiz."});
+    const result=await pool.query("UPDATE support_tickets SET status=$1,admin_reply=$2,updated_at=NOW() WHERE id=$3 RETURNING id,status,admin_reply,updated_at",[status,reply,req.params.id]);
+    if(!result.rowCount)return res.status(404).json({error:"Destek talebi bulunamadı."});
+    res.json({ticket:result.rows[0]});
+  }catch(err){next(err);}
+});
+app.get("/api/admin/tickets",auth,admin,async(req,res,next)=>{
+  try{const result=await pool.query("SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 200");res.json({tickets:result.rows});}
+  catch(err){next(err);}
+});
+app.use((err,_req,res,_next)=>{console.error("API error:",err.message);res.status(500).json({error:"Sunucuda bir hata oluştu. Lütfen daha sonra tekrar deneyin."});});
 const port=Number(process.env.PORT||10000);
-app.listen(port,"0.0.0.0",()=>console.log(`DELUX GAME HACK API listening on ${port}`));
+initializeDatabase().then(()=>app.listen(port,"0.0.0.0",()=>console.log(`DELUX GAME HACK API listening on ${port}`))).catch(err=>{console.error("Database initialization failed:",err);process.exit(1);});
