@@ -557,8 +557,9 @@ function cleanStoreOrder(row) {
   return {
     id:Number(row.id), items:Array.isArray(row.items)?row.items:[],
     subtotal:Number(row.subtotal)||0, discount:Number(row.discount)||0, total:Number(row.total)||0,
-    status:row.status, customerNote:decryptField(row.customer_note||""),
-    adminNote:decryptField(row.admin_note||""), createdAt:row.created_at, updatedAt:row.updated_at,
+    status:row.status, gameServer:decryptField(row.game_server||""), playerName:decryptField(row.player_name||""),
+    customerNote:decryptField(row.customer_note||""), adminNote:decryptField(row.admin_note||""),
+    createdAt:row.created_at, updatedAt:row.updated_at,
     ...(row.username?{username:decryptField(row.username)}:{})
   };
 }
@@ -579,8 +580,9 @@ app.post("/api/store/orders",auth,writeLimiter,async(req,res,next)=>{
       if(!STORE_PRODUCTS.some(product=>product.id===id)||!Number.isInteger(amount)||amount<10000||amount>100000||amount%10000!==0) {
         return res.status(400).json({error:"Her kaynak için 10.000 ile 100.000 arasında, 10.000'lik adımlarla miktar seç."});
       }
-      amounts.set(id,Math.min(100000,(amounts.get(id)||0)+amount));
-      if(amounts.get(id)>100000)return res.status(400).json({error:"Bir kaynak türü için üst sınır 100.000."});
+      const combinedAmount=(amounts.get(id)||0)+amount;
+      if(combinedAmount>100000)return res.status(400).json({error:"Bir kaynak türü için üst sınır 100.000."});
+      amounts.set(id,combinedAmount);
     }
     const items=[...amounts.entries()].map(([id,amount])=>{
       const product=STORE_PRODUCTS.find(item=>item.id===id);
