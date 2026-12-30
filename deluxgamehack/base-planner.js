@@ -840,9 +840,9 @@
   }
   function makePieceGroup(piece){
     const group=new three.Group(),mat=materialFor(piece.grade),id=piece.id,baseY=piece.level*3;
-    if(piece.side)group.rotation.y=(piece.side==="E"||piece.side==="W")?Math.PI/2:0;
-    else if(Number.isFinite(piece.rotation))group.rotation.y=piece.rotation;
-    const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,0,id);
+    const orientation=piece.side?((piece.side==="E"||piece.side==="W")?Math.PI/2:0):(Number.isFinite(piece.rotation)?piece.rotation:0);
+    const partRotation=TYPES[piece.type]?.wall?0:orientation;
+    const add=(w,h,d,x,y,z)=>addBox(group,w,h,d,mat,x,y,z,partRotation,id);
     const supportMaterial=detailMaterial("support-"+piece.grade,piece.grade==="armored"?0x36434c:piece.grade==="metal"?0x4d5559:piece.grade==="stone"?0x62676b:0x593d27,piece.grade==="armored"?.55:.08,.86);
     if(piece.type==="foundation"){
       add(3,.35,3,piece.x,.175,piece.z);
@@ -897,7 +897,7 @@
         add(2.7,height,.62,piece.x,baseY+height/2,piece.z+1.05-i*.53);
       }
     }else if(piece.type==="ramp"){
-      const mesh=new three.Mesh(makeRampGeometry(),mat);mesh.position.set(piece.x,baseY,piece.z-1.5);mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+      const mesh=new three.Mesh(makeRampGeometry(),mat);mesh.position.set(piece.x,baseY,piece.z-1.5);mesh.rotation.y=orientation;mesh.userData.pieceId=id;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
       for(let i=0;i<5;i++)addBox(group,3,.025,.035,supportMaterial,piece.x,baseY+.1+i*.15,piece.z-1.25+i*.62,0,id);
     }else if(["stairs","stairsL","stairsU","stairsSpiral","stairsTriangle"].includes(piece.type)){
       if(piece.type==="stairsSpiral"||piece.type==="stairsTriangle"){
