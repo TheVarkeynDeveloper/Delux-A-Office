@@ -20,6 +20,7 @@ app.use(cors({ origin, methods: ["GET","POST","PATCH"], allowedHeaders: ["Conten
 app.use(express.json({ limit: "24kb" }));
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin." } });
 const writeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla istek gönderdiniz. Daha sonra tekrar deneyin." } });
+const visitorLimiter = rateLimit({ windowMs: 60 * 1000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Ziyaretçi sinyali sınırına ulaşıldı." } });
 const hashToken = token => crypto.createHash("sha256").update(token).digest("hex");
 const makeToken = () => crypto.randomBytes(32).toString("base64url");
 const encryptionKeyHex = String(process.env.APP_DATA_ENCRYPTION_KEY || "");
@@ -69,6 +70,7 @@ function founderOnly(req,res,next) {
 const slugify = value => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
 const allowedPlatforms = new Set(["Mobil","PC","Mobil / PC"]);
 const allowedStatuses = new Set(["draft","published","archived"]);
+let lastVisitorCleanupAt=0;
 async function migratePrivateData() {
   const client = await pool.connect();
   try {
@@ -150,6 +152,20 @@ async function initializeDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS support_tickets_user_idx ON support_tickets(user_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS site_visitor_identities (
+      visitor_key_hash TEXT PRIMARY KEY,
+      first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS site_visitor_sessions (
+      session_key_hash TEXT PRIMARY KEY,
+      visitor_key_hash TEXT NOT NULL REFERENCES site_visitor_identities(visitor_key_hash) ON DELETE CASCADE,
+      current_path TEXT NOT NULL DEFAULT '/',
+      started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS site_visitor_sessions_last_seen_idx ON site_visitor_sessions(last_seen_at DESC);
+    CREATE INDEX IF NOT EXISTS site_visitor_sessions_started_idx ON site_visitor_sessions(started_at DESC);
   `);
   await migratePrivateData();
   // Migrate the one-time legacy bootstrap administrator to the permanent Founder role.
@@ -353,6 +369,61 @@ app.post("/api/support",auth,writeLimiter,async(req,res,next)=>{
 app.get("/api/me/tickets",auth,async(req,res,next)=>{
   try{const result=await pool.query("SELECT id,subject,message,status,admin_reply,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[String(req.user.id)]);res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
+});
+app.post("/api/analytics/heartbeat",visitorLimiter,async(req,res,next)=>{
+  try{
+    const visitorId=String(req.body?.visitorId||"").toLowerCase();
+    const sessionId=String(req.body?.sessionId||"").toLowerCase();
+    const uuidV4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    if(!uuidV4.test(visitorId)||!uuidV4.test(sessionId))return res.status(400).json({error:"Geçersiz ziyaretçi oturumu."});
+    const userAgent=String(req.get("user-agent")||"");
+    if(/bot|crawler|spider|slurp|preview|headless|curl|wget|uptime|monitor/i.test(userAgent))return res.status(202).json({tracked:false});
+    const rawPath=String(req.body?.path||"/").slice(0,240);
+    const currentPath=(rawPath.startsWith("/")?rawPath.split("?")[0].replace(/[\\u0000-\\u001f\\u007f]/g,"").slice(0,180):"/")||"/";
+    const visitorHash=crypto.createHmac("sha256",blindIndexKey).update(visitorId).digest("hex");
+    const sessionHash=crypto.createHmac("sha256",blindIndexKey).update(sessionId).digest("hex");
+    const client=await pool.connect();
+    try{
+      await client.query("BEGIN");
+      await client.query(
+        "INSERT INTO site_visitor_identities(visitor_key_hash) VALUES($1) ON CONFLICT(visitor_key_hash) DO UPDATE SET last_seen_at=NOW() WHERE site_visitor_identities.last_seen_at < NOW()-INTERVAL '1 minute'",
+        [visitorHash]
+      );
+      await client.query(
+        "INSERT INTO site_visitor_sessions(session_key_hash,visitor_key_hash,current_path) VALUES($1,$2,$3) ON CONFLICT(session_key_hash) DO UPDATE SET visitor_key_hash=EXCLUDED.visitor_key_hash,current_path=EXCLUDED.current_path,last_seen_at=NOW()",
+        [sessionHash,visitorHash,currentPath]
+      );
+      await client.query("COMMIT");
+    }catch(err){
+      try{await client.query("ROLLBACK")}catch{}
+      throw err;
+    }finally{client.release()}
+    if(Date.now()-lastVisitorCleanupAt>12*60*60*1000){
+      lastVisitorCleanupAt=Date.now();
+      pool.query("DELETE FROM site_visitor_sessions WHERE last_seen_at<NOW()-INTERVAL '30 days'").catch(err=>console.error("Visitor cleanup failed:",err.message));
+    }
+    res.status(202).json({tracked:true});
+  }catch(err){next(err)}
+});
+app.get("/api/admin/live-analytics",auth,founderOnly,async(_req,res,next)=>{
+  try{
+    const [live,lastDay,total,pages]=await Promise.all([
+      pool.query("SELECT COUNT(DISTINCT visitor_key_hash)::int AS visitors,COUNT(*)::int AS sessions FROM site_visitor_sessions WHERE last_seen_at>=NOW()-INTERVAL '90 seconds'"),
+      pool.query("SELECT COUNT(DISTINCT visitor_key_hash)::int AS visitors,COUNT(*)::int AS sessions FROM site_visitor_sessions WHERE started_at>=NOW()-INTERVAL '24 hours'"),
+      pool.query("SELECT COUNT(*)::int AS visitors FROM site_visitor_identities"),
+      pool.query("SELECT current_path AS path,COUNT(DISTINCT visitor_key_hash)::int AS visitors FROM site_visitor_sessions WHERE last_seen_at>=NOW()-INTERVAL '90 seconds' GROUP BY current_path ORDER BY visitors DESC LIMIT 6")
+    ]);
+    res.json({
+      onlineVisitors:live.rows[0].visitors,
+      activeSessions:live.rows[0].sessions,
+      visitors24h:lastDay.rows[0].visitors,
+      sessions24h:lastDay.rows[0].sessions,
+      totalVisitors:total.rows[0].visitors,
+      topPages:pages.rows,
+      activeWindowSeconds:90,
+      generatedAt:new Date().toISOString()
+    });
+  }catch(err){next(err)}
 });
 app.get("/api/admin/overview",auth,founderOnly,async(req,res,next)=>{
   try{
