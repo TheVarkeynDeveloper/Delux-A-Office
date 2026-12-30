@@ -27,6 +27,7 @@ if (!/^[a-f0-9]{64}$/i.test(encryptionKeyHex)) throw new Error("APP_DATA_ENCRYPT
 const masterDataKey = Buffer.from(encryptionKeyHex, "hex");
 const dataEncryptionKey = crypto.createHmac("sha256", masterDataKey).update("delux-data-encryption-v1").digest();
 const blindIndexKey = crypto.createHmac("sha256", masterDataKey).update("delux-data-index-v1").digest();
+const encryptionReady = dataEncryptionKey.length === 32 && blindIndexKey.length === 32;
 const isEncrypted = value => typeof value === "string" && value.startsWith("enc:v1:");
 function encryptField(value) {
   const iv = crypto.randomBytes(12);
@@ -170,8 +171,8 @@ app.get("/health", async (_req,res) => {
   const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, to_regclass('vip_invite_claims') IS NOT NULL AS vip_invite_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
   const row=result.rows[0];
   const membershipReady=await pool.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='membership_tier') AS ready").then(r=>r.rows[0].ready);
-  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.vip_invite_ready&&row.recovery_ready&&membershipReady;
-  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, vipInviteReady:row.vip_invite_ready, recoveryReady:row.recovery_ready, membershipReady });
+  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.vip_invite_ready&&row.recovery_ready&&membershipReady&&encryptionReady;
+  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, vipInviteReady:row.vip_invite_ready, recoveryReady:row.recovery_ready, membershipReady, encryptionReady });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
   let client;
@@ -421,7 +422,7 @@ app.patch("/api/admin/games/:slug",auth,admin,writeLimiter,async(req,res,next)=>
     res.json({game:cleanGame(result.rows[0])});
   }catch(err){next(err);}
 });
-app.patch("/api/admin/tickets/:id",auth,admin,async(req,res,next)=>{
+app.patch("/api/admin/tickets/:id",auth,founderOnly,async(req,res,next)=>{
   try{
     const status=String(req.body?.status||"open"),reply=String(req.body?.reply||"").trim();
     if(!["open","in_progress","resolved"].includes(status)||reply.length>4000)return res.status(400).json({error:"Talep durumu veya yanıt geçersiz."});
@@ -430,7 +431,7 @@ app.patch("/api/admin/tickets/:id",auth,admin,async(req,res,next)=>{
     res.json({ticket:cleanTicket(result.rows[0])});
   }catch(err){next(err);}
 });
-app.get("/api/admin/tickets",auth,admin,async(req,res,next)=>{
+app.get("/api/admin/tickets",auth,founderOnly,async(req,res,next)=>{
   try{const result=await pool.query("SELECT * FROM support_tickets ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC LIMIT 200");res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
 });
