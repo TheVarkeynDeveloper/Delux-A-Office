@@ -46,11 +46,6 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, username TEXT NOT NULL, username_norm TEXT NOT NULL UNIQUE, email TEXT NOT NULL, email_norm TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, recovery_code_hash TEXT, role TEXT NOT NULL DEFAULT 'user', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_code_hash TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS membership_tier TEXT NOT NULL DEFAULT 'normal';
-    DO $ BEGIN
-      IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_membership_tier_check' AND conrelid='users'::regclass) THEN
-        ALTER TABLE users ADD CONSTRAINT users_membership_tier_check CHECK (membership_tier IN ('normal','vip'));
-      END IF;
-    END $;
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
