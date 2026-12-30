@@ -56,7 +56,6 @@
               <button class="bp-tool" data-tool="triangleFloor"><span class="bp-tool-icon">◢</span><b>Üçgen Zemin</b><small>Y</small></button>
               <button class="bp-tool" data-tool="floorFrame"><span class="bp-tool-icon">▧</span><b>Zemin Çerçevesi</b><small>J</small></button>
               <button class="bp-tool" data-tool="roof"><span class="bp-tool-icon">⌂</span><b>Çatı</b><small>R</small></button>
-              <button class="bp-tool" data-tool="foundationSteps"><span class="bp-tool-icon">▰</span><b>Temel Basamağı</b><small>B</small></button>
               <button class="bp-tool" data-tool="ramp"><span class="bp-tool-icon">◢</span><b>Rampa</b><small>A</small></button>
               <button class="bp-tool" data-tool="steps"><span class="bp-tool-icon">▥</span><b>Basamak</b><small>P</small></button>
               <button class="bp-tool" data-tool="triangleFloorFrame"><span class="bp-tool-icon">◫</span><b>Üçgen Zemin Çerçevesi</b><small>K</small></button>
@@ -65,7 +64,7 @@
               <button class="bp-tool" data-tool="stairsU"><span class="bp-tool-icon">↕</span><b>U Merdiven</b><small>2</small></button>
               <button class="bp-tool" data-tool="stairsSpiral"><span class="bp-tool-icon">⟳</span><b>Sarmal Merdiven</b><small>3</small></button>
               <button class="bp-tool" data-tool="stairsTriangle"><span class="bp-tool-icon">◢</span><b>Üçgen Sarmal Merdiven</b><small>4</small></button>
-              <button class="bp-tool" data-tool="stairs"><span class="bp-tool-icon">▥</span><b>Eski Merdiven</b><small>S</small></button>
+
             </div>
           </div>
           <div class="bp-tool-group">
@@ -150,7 +149,7 @@
   const moneyInt=value=>new Intl.NumberFormat("tr-TR",{maximumFractionDigits:0}).format(Math.ceil(value||0));
   const TYPES={
     foundation:{name:"Kare Temel",icon:"▰",cost:"full",base:true},
-    triangle:{name:"Üçgen Temel",icon:"◢",cost:"triangle",base:true},
+    triangle:{name:"Üçgen Temel",icon:"◢",cost:"triangleBase",base:true},
     wall:{name:"Duvar",icon:"▥",cost:"full",wall:true},
     doorway:{name:"Kapı Açıklığı",icon:"↗",cost:"opening",wall:true},
     window:{name:"Pencereli Duvar",icon:"▣",cost:"opening",wall:true},
@@ -176,7 +175,8 @@
     full:{twig:50,wood:200,stone:300,metal:200,armored:25},
     half:{twig:25,wood:100,stone:150,metal:100,armored:13},
     opening:{twig:35,wood:140,stone:210,metal:140,armored:18},
-    triangle:{twig:13,wood:50,stone:75,metal:50,armored:7}
+    triangle:{twig:13,wood:50,stone:75,metal:50,armored:7},
+    triangleBase:{twig:25,wood:100,stone:150,metal:100,armored:13}
   };
   const GRADE_INFO={
     twig:{name:"Dal / Twig",resource:"wood",label:"Odun",color:0x9b7148,health:10},
@@ -501,10 +501,7 @@
         }
       }
       if(level<floorCount-1){
-        for(const cell of cells){
-          if(style==="courtyard"&&size>=3&&cell.row===Math.floor(size/2)&&cell.col===Math.floor(size/2)&&random()>.2)continue;
-          add("floor",cell,level,"Kat bağlantıları kuruluyor");
-        }
+        for(const cell of cells)add("floor",cell,level,"Kat bağlantıları kuruluyor");
       }else{
         for(const cell of cells){
           const isCourtyard=style==="courtyard"&&size>=3&&cell.row===Math.floor(size/2)&&cell.col===Math.floor(size/2);
