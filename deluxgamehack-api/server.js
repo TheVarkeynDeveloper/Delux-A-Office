@@ -354,15 +354,18 @@ app.get("/api/me/tickets",auth,async(req,res,next)=>{
   try{const result=await pool.query("SELECT id,subject,message,status,admin_reply,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",[String(req.user.id)]);res.json({tickets:result.rows.map(cleanTicket)});}
   catch(err){next(err);}
 });
-app.get("/api/admin/overview",auth,admin,async(req,res,next)=>{
+app.get("/api/admin/overview",auth,founderOnly,async(req,res,next)=>{
   try{
-    const [users,games,tickets,downloads]=await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS count FROM users"),
-      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status='published')::int AS published FROM games"),
-      pool.query("SELECT COUNT(*) FILTER(WHERE status='open')::int AS open FROM support_tickets"),
-      pool.query("SELECT COUNT(*)::int AS count FROM download_events")
+    const [accounts,games,tickets,downloads,sessions,recentUsers,registrationTrend]=await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE membership_tier='vip')::int AS vip,COUNT(*) FILTER(WHERE membership_tier='normal' OR membership_tier IS NULL)::int AS normal,COUNT(*) FILTER(WHERE created_at>=NOW()-INTERVAL '7 days')::int AS new_last_7_days,COUNT(*) FILTER(WHERE created_at>=NOW()-INTERVAL '30 days')::int AS new_last_30_days FROM users"),
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE status='published')::int AS published,COUNT(*) FILTER(WHERE status='draft')::int AS drafts,COUNT(*) FILTER(WHERE status='archived')::int AS archived FROM games"),
+      pool.query("SELECT COUNT(*) FILTER(WHERE status='open')::int AS open,COUNT(*) FILTER(WHERE status='in_progress')::int AS in_progress,COUNT(*) FILTER(WHERE status='resolved')::int AS resolved FROM support_tickets"),
+      pool.query("SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE created_at>=NOW()-INTERVAL '7 days')::int AS last_7_days FROM download_events"),
+      pool.query("SELECT COUNT(*) FILTER(WHERE expires_at>NOW())::int AS active FROM user_sessions"),
+      pool.query("SELECT id,username,email,role,membership_tier,created_at FROM users ORDER BY created_at DESC,id DESC LIMIT 8"),
+      pool.query("SELECT to_char(day,'YYYY-MM-DD') AS day,COUNT(u.id)::int AS total FROM generate_series(date_trunc('day',NOW())-INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') day LEFT JOIN users u ON u.created_at>=day AND u.created_at<day+INTERVAL '1 day' GROUP BY day ORDER BY day")
     ]);
-    res.json({users:users.rows[0].count,games:games.rows[0],openTickets:tickets.rows[0].open,downloads:downloads.rows[0].count});
+    res.json({accounts:accounts.rows[0],games:games.rows[0],tickets:tickets.rows[0],downloads:downloads.rows[0],activeSessions:sessions.rows[0].active,recentUsers:recentUsers.rows.map(row=>({...row,username:decryptField(row.username),email:decryptField(row.email)})),registrationTrend:registrationTrend.rows});
   }catch(err){next(err);}
 });
 app.get("/api/admin/users",auth,founderOnly,async(req,res,next)=>{
@@ -387,6 +390,20 @@ app.get("/api/admin/users",auth,founderOnly,async(req,res,next)=>{
     ]);
     const total=countQuery.rows[0].total;
     res.json({users:rows.rows.map(row=>({...row,username:decryptField(row.username),email:decryptField(row.email)})),summary:summary.rows[0],pagination:{page,limit,total,totalPages:Math.max(1,Math.ceil(total/limit))}});
+  }catch(err){next(err);}
+});
+app.get("/api/admin/users/:id",auth,founderOnly,async(req,res,next)=>{
+  try{
+    if(!/^[0-9]{1,18}$/.test(String(req.params.id)))return res.status(400).json({error:"Geçersiz hesap numarası."});
+    const userQuery=await pool.query("SELECT u.id,u.username,u.email,u.role,u.membership_tier,u.created_at,COALESCE(d.total_downloads,0)::int AS total_downloads,COALESCE(t.total_tickets,0)::int AS total_tickets,COALESCE(t.open_tickets,0)::int AS open_tickets,COALESCE(s.active_sessions,0)::int AS active_sessions,s.last_session_at FROM users u LEFT JOIN (SELECT user_id,COUNT(*)::int AS total_downloads FROM download_events GROUP BY user_id) d ON d.user_id=u.id::text LEFT JOIN (SELECT user_id,COUNT(*)::int AS total_tickets,COUNT(*) FILTER(WHERE status IN ('open','in_progress'))::int AS open_tickets FROM support_tickets GROUP BY user_id) t ON t.user_id=u.id::text LEFT JOIN (SELECT user_id,COUNT(*) FILTER(WHERE expires_at>NOW())::int AS active_sessions,MAX(created_at) AS last_session_at FROM user_sessions GROUP BY user_id) s ON s.user_id=u.id WHERE u.id=$1",[req.params.id]);
+    if(!userQuery.rowCount)return res.status(404).json({error:"Hesap bulunamadı."});
+    const [downloads,tickets,sessions]=await Promise.all([
+      pool.query("SELECT d.game_slug,d.created_at,g.title FROM download_events d LEFT JOIN games g ON g.slug=d.game_slug WHERE d.user_id=$1 ORDER BY d.created_at DESC LIMIT 20",[String(req.params.id)]),
+      pool.query("SELECT id,subject,status,created_at,updated_at FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20",[String(req.params.id)]),
+      pool.query("SELECT created_at,expires_at,(expires_at>NOW()) AS active FROM user_sessions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10",[req.params.id])
+    ]);
+    const user=userQuery.rows[0];
+    res.json({user:{...user,username:decryptField(user.username),email:decryptField(user.email)},downloads:downloads.rows,tickets:tickets.rows.map(row=>({...row,subject:decryptField(row.subject)})),sessions:sessions.rows});
   }catch(err){next(err);}
 });
 app.get("/api/admin/games",auth,admin,async(req,res,next)=>{
