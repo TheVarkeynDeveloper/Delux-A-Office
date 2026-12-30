@@ -21,6 +21,7 @@ app.use(express.json({ limit: "24kb" }));
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin." } });
 const writeLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { error: "Çok fazla istek gönderdiniz. Daha sonra tekrar deneyin." } });
 const hashToken = token => crypto.createHash("sha256").update(token).digest("hex");
+const VIP_INVITE_CODE_HASH = "d490e1ef1567b720f221df0ab4d77739ff2d19a87a7846fdfd65f2c727692e42";
 const makeToken = () => crypto.randomBytes(32).toString("base64url");
 const cleanUser = row => ({ id: row.id, username: row.username, email: row.email, role: row.role || "user", membershipTier: row.membership_tier || "normal", createdAt: row.created_at });
 const cleanGame = row => ({ id: row.id, slug: row.slug, title: row.title, description: row.description, platform: row.platform, category: row.category, icon: row.icon, status: row.status, version: row.version, sourceUrl: row.source_url, checksum: row.checksum, permissionNote: row.permission_note, createdAt: row.created_at, updatedAt: row.updated_at });
@@ -49,6 +50,7 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS user_sessions (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
     CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS admin_bootstrap_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+    CREATE TABLE IF NOT EXISTS vip_invite_claims (id SMALLINT PRIMARY KEY DEFAULT 1 CHECK(id=1), claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), claimed_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL);
     CREATE TABLE IF NOT EXISTS games (
       id BIGSERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT 'Mobil / PC',
@@ -106,11 +108,11 @@ async function initializeDatabase() {
   await pool.query("UPDATE users SET membership_tier='vip' WHERE role='founder' AND membership_tier<>'vip'");
 }
 app.get("/health", async (_req,res) => {
-  const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
+  const result=await pool.query("SELECT current_database() AS database, current_schema() AS schema, to_regclass('users') IS NOT NULL AS users_ready, to_regclass('games') IS NOT NULL AS games_ready, to_regclass('game_guide_sections') IS NOT NULL AS guides_ready, to_regclass('admin_bootstrap_claims') IS NOT NULL AS admin_setup_ready, to_regclass('vip_invite_claims') IS NOT NULL AS vip_invite_ready, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='recovery_code_hash') AS recovery_ready");
   const row=result.rows[0];
   const membershipReady=await pool.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='membership_tier') AS ready").then(r=>r.rows[0].ready);
-  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.recovery_ready&&membershipReady;
-  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, recoveryReady:row.recovery_ready, membershipReady });
+  const ready=row.users_ready&&row.games_ready&&row.guides_ready&&row.admin_setup_ready&&row.vip_invite_ready&&row.recovery_ready&&membershipReady;
+  res.status(ready?200:503).json({ ok:ready, service:"deluxgamehack-api", database:"connected", schema:row.schema, usersReady:row.users_ready, gamesReady:row.games_ready, guidesReady:row.guides_ready, adminSetupReady:row.admin_setup_ready, vipInviteReady:row.vip_invite_ready, recoveryReady:row.recovery_ready, membershipReady });
 });
 app.post("/api/register", authLimiter, async (req,res,next) => {
   let client;
@@ -119,6 +121,15 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     const email = String(req.body?.email || "").trim();
     const password = String(req.body?.password || "");
     const termsAccepted = req.body?.termsAccepted === true;
+    const vipInviteCode = String(req.body?.vipInviteCode || "").trim().toUpperCase();
+    const hasVipInviteCode = vipInviteCode.length > 0;
+    if (hasVipInviteCode) {
+      const suppliedHash = Buffer.from(hashToken(vipInviteCode), "hex");
+      const expectedHash = Buffer.from(VIP_INVITE_CODE_HASH, "hex");
+      if (!/^DELUX-VIP-[A-F0-9]{32}$/.test(vipInviteCode) || suppliedHash.length !== expectedHash.length || !crypto.timingSafeEqual(suppliedHash, expectedHash)) {
+        return res.status(400).json({ error:"VIP davet kodu geçersiz." });
+      }
+    }
     if (!termsAccepted) return res.status(400).json({ error:"Kayıt olmak için kullanım koşullarını kabul etmelisiniz." });
     if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) return res.status(400).json({ error:"Kullanıcı adı 3-32 karakter olmalı; harf, rakam ve alt çizgi kullanın." });
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error:"Geçerli bir e-posta adresi girin." });
@@ -133,11 +144,21 @@ app.post("/api/register", authLimiter, async (req,res,next) => {
     const counts = await client.query("SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE role IN ('admin','founder'))::int AS admins FROM users");
     let role = "user";
     let membershipTier = "normal";
+    if (hasVipInviteCode) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('delux_game_hack_vip_invite'))");
+      const vipClaim = await client.query("INSERT INTO vip_invite_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
+      if (!vipClaim.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error:"Bu VIP davet kodu daha önce kullanılmış." });
+      }
+      membershipTier = "vip";
+    }
     if (counts.rows[0].total === 0 && counts.rows[0].admins === 0) {
       const claim = await client.query("INSERT INTO admin_bootstrap_claims(id) VALUES(1) ON CONFLICT DO NOTHING RETURNING id");
       if (claim.rowCount) { role = "founder"; membershipTier = "vip"; }
     }
     const result = await client.query("INSERT INTO users(username,username_norm,email,email_norm,password_hash,recovery_code_hash,role,membership_tier) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,email,role,membership_tier,created_at", [username,username.toLowerCase(),email,email.toLowerCase(),passwordHash,recoveryHash,role,membershipTier]);
+    if (hasVipInviteCode) await client.query("UPDATE vip_invite_claims SET claimed_user_id=$1 WHERE id=1", [result.rows[0].id]);
     await client.query("INSERT INTO user_sessions(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [result.rows[0].id,hashToken(token)]);
     await client.query("COMMIT");
     res.status(201).json({ token, user:cleanUser(result.rows[0]), firstAdmin:role==="admin"||role==="founder", firstFounder:role==="founder", firstVip:membershipTier==="vip", recoveryCode });
