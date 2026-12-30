@@ -77,7 +77,7 @@ function addDashboardViews(){
  }
  const workspace=document.querySelector(".dgh-workspace");
  if(workspace&&!document.getElementById("view-store-orders")){
-  workspace.insertAdjacentHTML("beforeend",'<section class="dgh-dashboard-view store-dashboard-view" id="view-store-orders"><div class="dgh-view-heading"><span>DELUX / STORE</span><h3>Mağaza Siparişlerim</h3><p>Oluşturduğun satın alma taleplerini ve yönetici yanıtlarını buradan takip et.</p></div><div id="myStoreOrders" class="store-order-list"><p class="store-empty">Sipariş geçmişi yükleniyor…</p></div></section><section class="dgh-dashboard-view store-dashboard-view" id="view-store-admin-orders"><div class="dgh-view-heading"><span>FOUNDER / COMMERCE</span><h3>Mağaza Talep Merkezi</h3><p>Yeni satın alma taleplerini incele, durumlarını güncelle ve kullanıcıya yönetici notu bırak.</p></div><div class="store-admin-toolbar"><span>CANLI TALEP KUYRUĞU</span><button type="button" id="storeAdminRefresh" class="store-refresh">YENİLE ↻</button></div><div id="adminStoreOrders" class="store-order-list"><p class="store-empty">Talepler yükleniyor…</p></div></section>');
+  workspace.insertAdjacentHTML("beforeend",'<section class="dgh-dashboard-view store-dashboard-view" id="view-store-orders"><div class="dgh-view-heading"><span>DELUX / STORE</span><h3>Mağaza Siparişlerim</h3><p>Oluşturduğun satın alma taleplerini ve yönetici yanıtlarını buradan takip et.</p></div><div id="myStoreOrders" class="store-order-list"><p class="store-empty">Sipariş geçmişi yükleniyor…</p></div></section><section class="dgh-dashboard-view store-dashboard-view" id="view-store-admin-orders"><div class="dgh-view-heading"><span>ADMIN / COMMERCE</span><h3>Mağaza Talep Merkezi</h3><p>Yeni satın alma taleplerini incele, durumlarını güncelle ve kullanıcıya yönetici notu bırak.</p></div><div class="store-admin-toolbar"><span>CANLI TALEP KUYRUĞU</span><button type="button" id="storeAdminRefresh" class="store-refresh">YENİLE ↻</button></div><div id="adminStoreOrders" class="store-order-list"><p class="store-empty">Talepler yükleniyor…</p></div></section>');
  }
 }
 function openDashboardView(view){
@@ -116,13 +116,13 @@ async function loadMyOrders(){
  try{const data=await api("/api/me/store-orders");host.innerHTML="";if(!(data.orders||[]).length){host.append(el("p","store-empty","Henüz mağaza talebin yok."));return}(data.orders||[]).forEach(order=>host.append(renderOrder(order,false)))}
  catch(error){host.textContent=error.message}
 }
-let lastPendingCount=0;
+let lastPendingCount=null;
 async function loadAdminOrders(){
  const host=document.getElementById("adminStoreOrders");if(!host||!getToken())return;
  try{
   const data=await api("/api/admin/store-orders");host.innerHTML="";
   const badge=document.getElementById("storePendingBadge");if(badge)badge.textContent=String(data.pendingCount||0);
-  if(data.pendingCount>lastPendingCount&&lastPendingCount>=0&&document.getElementById("view-store-admin-orders")?.classList.contains("active"))notify("Yeni mağaza talebi geldi.");
+  if(lastPendingCount!==null&&data.pendingCount>lastPendingCount&&document.getElementById("view-store-admin-orders")?.classList.contains("active"))notify("Yeni mağaza talebi geldi.");
   lastPendingCount=data.pendingCount||0;
   if(!(data.orders||[]).length){host.append(el("p","store-empty","Henüz satın alma talebi yok."));return}
   (data.orders||[]).forEach(order=>host.append(renderOrder(order,true)));
