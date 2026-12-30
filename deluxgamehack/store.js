@@ -9,32 +9,35 @@ const saveCart = () => { try { localStorage.setItem("dgh_store_cart",JSON.string
 const el = (tag,cls,text) => { const node=document.createElement(tag); if(cls)node.className=cls; if(text!==undefined)node.textContent=text; return node; };
 const store = el("section","section wrap store-shell");
 store.id = "store";
-store.innerHTML = '<div class="store-heading"><div><span class="store-kicker">DELUX DIGITAL MARKET / 01</span><h2>KAYNAKLAR <i>&</i> DİJİTAL ÜRÜNLER</h2><p>Özgün tasarım paketleri, rehberler ve oyun geliştirme kaynakları. İndirimli fiyatlarla talep oluştur.</p></div><div class="store-heading-mark">✦<small>DELUX<br>STORE</small></div></div><div class="store-layout"><div><div class="store-toolbar"><span>ÖNE ÇIKAN ÜRÜNLER</span><small>Fiyatlar TL · İndirimler sepette hesaplanır</small></div><div id="storeProducts" class="store-products"><div class="store-loading">Mağaza içerikleri yükleniyor…</div></div></div><aside class="store-cart"><div class="store-cart-head"><span>SEPETİN</span><b id="storeCartCount">0 ÜRÜN</b></div><div id="storeCartItems" class="store-cart-items"><p class="store-empty">Sepetin henüz boş.</p></div><div class="store-cart-summary"><div><span>Ara toplam</span><b id="storeSubtotal">₺0</b></div><div class="store-discount"><span>İndirim</span><b id="storeDiscount">−₺0</b></div><div class="store-total"><span>Talep toplamı</span><b id="storeTotal">₺0</b></div></div><label class="store-note-label" for="storeCustomerNote">Yöneticiye not (isteğe bağlı)</label><textarea id="storeCustomerNote" maxlength="500" placeholder="Ürünle ilgili belirtmek istediğin bir ayrıntı…"></textarea><button id="storeSubmit" class="store-submit" type="button">SATIN ALMA TALEBİ OLUŞTUR <span>↗</span></button><p class="store-disclaimer">Bu işlem ödeme almaz. Talebin yönetici paneline iletilir; onay ve teslimat bilgisi hesabındaki siparişler bölümünde görünür.</p></aside></div>';
+store.innerHTML = '<div class="store-heading"><div><span class="store-kicker">DELUX / RUST RESOURCE DELIVERY</span><h2>RUST <i>KAYNAKLARI</i></h2><p>Odun, taş, metal ve kükürt. Miktarı seç; ekibimiz belirttiğin sunucuya girip kaynakları oyun içinde toplasın ve karakterine teslim etsin.</p></div><div class="store-heading-mark">⛏<small>IN-GAME<br>DELIVERY</small></div></div><div class="store-layout"><div><div class="store-toolbar"><span>KAYNAK SEÇİMİ</span><small>10.000 – 100.000 · Fiyatlar TL</small></div><div id="storeProducts" class="store-products"><div class="store-loading">Kaynaklar yükleniyor…</div></div></div><aside class="store-cart"><div class="store-cart-head"><span>KAYNAK SEPETİN</span><b id="storeCartCount">0 KAYNAK</b></div><div id="storeCartItems" class="store-cart-items"><p class="store-empty">Henüz kaynak seçmedin.</p></div><div class="store-cart-summary"><div><span>Ara toplam</span><b id="storeSubtotal">₺0</b></div><div class="store-discount"><span>İndirim</span><b id="storeDiscount">−₺0</b></div><div class="store-total"><span>Toplam</span><b id="storeTotal">₺0</b></div></div><div class="store-delivery-fields"><label class="store-note-label" for="storeGameServer">Rust sunucu IP / adresi</label><input id="storeGameServer" maxlength="150" placeholder="Örn. oyun.sunucum.com:28015" autocomplete="off"><label class="store-note-label" for="storePlayerName">Oyun içi kullanıcı adın</label><input id="storePlayerName" maxlength="32" placeholder="Sunucudaki oyuncu adın" autocomplete="off"><label class="store-note-label" for="storeCustomerNote">Ek not (isteğe bağlı)</label><textarea id="storeCustomerNote" maxlength="500" placeholder="Teslimat için uygun olduğun saat vb."></textarea></div><button id="storeSubmit" class="store-submit" type="button">KAYNAK TALEBİ GÖNDER <span>↗</span></button><p class="store-disclaimer">Talep önce yönetici ekibine gider. Ekip sunucu ve oyuncu bilgilerini kontrol eder; teslimat yalnızca sunucu kurallarının izin verdiği şekilde yapılır. Sunucu şifreni burada paylaşma.</p></aside></div>';
 const features = document.getElementById("features");
 if(features) features.parentNode.insertBefore(store,features);
 const nav = document.querySelector(".nav");
 if(nav && !nav.querySelector('a[href="#store"]')) { const a=el("a","", "✦ Kaynaklar"); a.href="#store"; nav.insertBefore(a,nav.querySelector('a[href="#features"]')); }
 const productHost = store.querySelector("#storeProducts");
 const cartHost = store.querySelector("#storeCartItems");
+function amountLabel(amount){return new Intl.NumberFormat("tr-TR").format(amount);}
+function productTotal(product,amount){return product.salePricePer10k*(amount/10000);}
+function productListTotal(product,amount){return product.listPricePer10k*(amount/10000);}
 function renderCart(){
- const entries=Object.entries(cart).filter(([id,qty])=>byId(id)&&Number(qty)>0);
- const count=entries.reduce((sum,[,qty])=>sum+Number(qty),0);
+ const entries=Object.entries(cart).filter(([id,amount])=>byId(id)&&Number(amount)>=10000);
  let subtotal=0,total=0;
  cartHost.innerHTML="";
- if(!entries.length)cartHost.append(el("p","store-empty","Sepetin henüz boş. Ürün ekleyerek başlayabilirsin."));
- entries.forEach(([id,qty])=>{
-  const product=byId(id); const quantity=Number(qty);
-  subtotal+=product.listPrice*quantity; total+=product.salePrice*quantity;
+ if(!entries.length)cartHost.append(el("p","store-empty","Henüz kaynak seçmedin."));
+ entries.forEach(([id,amountValue])=>{
+  const product=byId(id),amount=Number(amountValue);
+  const lineList=productListTotal(product,amount),lineTotal=productTotal(product,amount);
+  subtotal+=lineList;total+=lineTotal;
   const row=el("div","store-cart-row");
   const info=el("div","store-cart-info");
-  info.append(el("b","",product.title),el("small","",money(product.salePrice)+" / adet"));
+  info.append(el("b","",product.title),el("small","",amountLabel(amount)+" adet · "+money(lineTotal)));
   const controls=el("div","store-qty");
-  const minus=el("button","","−");minus.type="button";minus.setAttribute("aria-label","Adedi azalt");minus.onclick=()=>{if(quantity<=1)delete cart[id];else cart[id]=quantity-1;saveCart();renderCart()};
-  const number=el("span","",String(quantity));
-  const plus=el("button","","+");plus.type="button";plus.setAttribute("aria-label","Adedi artır");plus.disabled=quantity>=5;plus.onclick=()=>{cart[id]=Math.min(5,quantity+1);saveCart();renderCart()};
+  const minus=el("button","","−");minus.type="button";minus.setAttribute("aria-label","Kaynak miktarını azalt");minus.disabled=amount<=10000;minus.onclick=()=>{if(amount<=10000)delete cart[id];else cart[id]=amount-10000;saveCart();renderCart()};
+  const number=el("span","",amountLabel(amount/1000)+"K");
+  const plus=el("button","","+");plus.type="button";plus.setAttribute("aria-label","Kaynak miktarını artır");plus.disabled=amount>=100000;plus.onclick=()=>{cart[id]=Math.min(100000,amount+10000);saveCart();renderCart()};
   controls.append(minus,number,plus);row.append(info,controls);cartHost.append(row);
  });
- store.querySelector("#storeCartCount").textContent=count+" ÜRÜN";
+ store.querySelector("#storeCartCount").textContent=entries.length+" KAYNAK";
  store.querySelector("#storeSubtotal").textContent=money(subtotal);
  store.querySelector("#storeDiscount").textContent="−"+money(subtotal-total);
  store.querySelector("#storeTotal").textContent=money(total);
@@ -50,13 +53,14 @@ function renderProducts(){
   const title=el("h3","",product.title);
   const desc=el("p","",product.description);
   const prices=el("div","store-prices");
-  prices.append(el("del","",money(product.listPrice)),el("strong","",money(product.salePrice)));
+  prices.append(el("del","",money(product.listPricePer10k)+" / 10 bin"),el("strong","",money(product.salePricePer10k)+" / 10 bin"));
   const actions=el("div","store-product-actions");
-  const qty=el("input","store-product-qty");qty.type="number";qty.min="1";qty.max="5";qty.step="1";qty.value="1";qty.setAttribute("aria-label","Adet");
+  const qty=el("select","store-product-qty");qty.setAttribute("aria-label",product.title+" miktarı");
+  for(let amount=10000;amount<=100000;amount+=10000){const option=el("option","",amountLabel(amount));option.value=String(amount);qty.append(option)}
   const add=el("button","store-add","SEPETE EKLE");add.type="button";
-  add.onclick=()=>{const amount=Math.max(1,Math.min(5,Number.parseInt(qty.value,10)||1));cart[product.id]=Math.min(5,(Number(cart[product.id])||0)+amount);saveCart();renderCart();add.textContent="EKLENDİ ✓";setTimeout(()=>add.textContent="SEPETE EKLE",1100)};
+  add.onclick=()=>{const amount=Number(qty.value);cart[product.id]=Math.min(100000,(Number(cart[product.id])||0)+amount);saveCart();renderCart();add.textContent="EKLENDİ ✓";setTimeout(()=>add.textContent="SEPETE EKLE",1100)};
   actions.append(qty,add);card.append(top,category,title,desc,prices,actions);productHost.append(card);
- });
+ }
 }
 function getToken(){return sessionStorage.getItem("delux_session")||localStorage.getItem("delux_session")||""}
 async function api(path,body,method){
@@ -94,11 +98,13 @@ function renderOrder(order,adminMode){
  const head=el("div","store-order-head");
  head.append(el("b","","#"+order.id+" · "+(adminMode?(order.username||"Üye"):"Talep")),el("span","store-status status-"+order.status,statusLabel(order.status)));
  const items=el("div","store-order-items");
- (order.items||[]).forEach(item=>items.append(el("div","",item.title+" × "+item.quantity+" · "+money(item.unitPrice*item.quantity))));
+ (order.items||[]).forEach(item=>items.append(el("div","",item.title+" · "+amountLabel(item.amount||((item.quantity||0)*10000))+" adet · "+money(item.unitPrice))));
  const totals=el("div","store-order-total");
  totals.append(el("span","","İndirim: −"+money(order.discount)),el("b","",money(order.total)));
  card.append(head,items,totals);
- if(order.customerNote)card.append(el("p","store-order-note","Kullanıcı notu: "+order.customerNote));
+ if(order.gameServer)card.append(el("p","store-order-note","Sunucu: "+order.gameServer));
+ if(order.playerName)card.append(el("p","store-order-note","Oyuncu: "+order.playerName));
+ if(order.customerNote)card.append(el("p","store-order-note","Ek not: "+order.customerNote));
  if(order.adminNote)card.append(el("p","store-order-note","Yönetici notu: "+order.adminNote));
  card.append(el("small","store-order-date",new Date(order.createdAt).toLocaleString("tr-TR")));
  if(adminMode){
@@ -134,11 +140,14 @@ store.querySelector("#storeSubmit").addEventListener("click",async()=>{
   if(typeof window.setAuthMode==="function")window.setAuthMode("login");
   document.getElementById("account")?.scrollIntoView({behavior:"smooth",block:"center"});return;
  }
- const items=Object.entries(cart).filter(([id,quantity])=>byId(id)&&Number(quantity)>0).map(([id,quantity])=>({id,quantity:Number(quantity)}));
+ const gameServer=store.querySelector("#storeGameServer").value.trim();
+ const playerName=store.querySelector("#storePlayerName").value.trim();
+ if(gameServer.length<3||playerName.length<2){notify("Sunucu adresini ve oyun içi kullanıcı adını doldur.");return}
+ const items=Object.entries(cart).filter(([id,amount])=>byId(id)&&Number(amount)>=10000).map(([id,amount])=>({id,amount:Number(amount)}));
  const button=store.querySelector("#storeSubmit");button.disabled=true;
  try{
-  const result=await api("/api/store/orders",{items,note:store.querySelector("#storeCustomerNote").value});
-  cart={};saveCart();renderCart();store.querySelector("#storeCustomerNote").value="";
+  const result=await api("/api/store/orders",{items,gameServer,playerName,note:store.querySelector("#storeCustomerNote").value});
+  cart={};saveCart();renderCart();store.querySelector("#storeCustomerNote").value="";store.querySelector("#storeGameServer").value="";store.querySelector("#storePlayerName").value="";
   notify(result.message||"Talebin yönetici paneline iletildi.");
   openDashboardView("store-orders");
   document.getElementById("account")?.scrollIntoView({behavior:"smooth",block:"start"});
