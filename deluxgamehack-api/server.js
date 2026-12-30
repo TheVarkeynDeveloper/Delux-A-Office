@@ -55,6 +55,10 @@ async function initializeDatabase() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS games_status_updated_idx ON games(status,updated_at DESC);
+    INSERT INTO games(slug,title,description,platform,category,icon,status,version,permission_note) VALUES
+    ('oxide-survival-island','OXIDE: Survival Island','Özgün başlangıç rehberi: hayatta kalma temelleri, kaynak yönetimi, ekipman planlaması ve performans ayarları. İndirilebilir mod dosyası içermez.','Mobil','Hayatta kalma','☣️','published','Rehber 1.0','Özgün bilgilendirici rehber; üçüncü taraf oyun dosyası dağıtımı veya oyun içi müdahale içermez.'),
+    ('kingdom-rush','Kingdom Rush','Özgün strateji rehberi: kule yerleşimi, dalga planlaması, kahraman seçimi ve bölüm taktikleri. İndirilebilir mod dosyası içermez.','Mobil / PC','Strateji','🏰','published','Rehber 1.0','Özgün bilgilendirici rehber; üçüncü taraf oyun dosyası dağıtımı veya oyun içi müdahale içermez.')
+    ON CONFLICT(slug) DO NOTHING;
     CREATE TABLE IF NOT EXISTS download_events (
       id BIGSERIAL PRIMARY KEY, game_slug TEXT NOT NULL, user_id TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
